@@ -1,0 +1,271 @@
+// Package remote owns the SSH transport and its SFTP and terminal channels.
+package remote
+
+import (
+	"context"
+	"crypto/ed25519"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
+	"golang.org/x/crypto/ssh/knownhosts"
+
+	"ssh-client/internal/sftp"
+)
+
+type Options struct {
+	Host, Port, User, KeyPath, Secret string
+}
+
+type Connection struct {
+	socket net.Conn
+	ssh    *ssh.Client
+	Files  *sftp.Client
+	Home   string
+}
+
+func (o Options) Address() (string, error) {
+	host := strings.TrimPrefix(strings.TrimSuffix(o.Host, "]"), "[")
+	if host == "" || o.User == "" || strings.ContainsAny(host, "/\\,[]*?!") ||
+		strings.ContainsFunc(host, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+		return "", errors.New("informe um host e um usuário válidos")
+	}
+	port, err := strconv.ParseUint(o.Port, 10, 16)
+	if err != nil || port == 0 {
+		return "", errors.New("informe uma porta entre 1 e 65535")
+	}
+	return net.JoinHostPort(host, strconv.FormatUint(port, 10)), nil
+}
+
+func ExpandHome(p string) (string, error) {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(p, "~"), "/")), nil
+	}
+	return p, nil
+}
+
+func hostVerifier() (ssh.HostKeyCallback, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, p := range []string{filepath.Join(home, ".ssh", "known_hosts"), "/etc/ssh/ssh_known_hosts"} {
+		if _, err := os.Stat(p); err == nil {
+			files = append(files, p)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+	}
+	if len(files) == 0 {
+		return nil, errors.New("nenhum arquivo known_hosts encontrado")
+	}
+	return verifyHostKeys(files...)
+}
+
+func verifyHostKeys(files ...string) (ssh.HostKeyCallback, error) {
+	verify, err := knownhosts.New(files...)
+	if err != nil {
+		return nil, err
+	}
+	return func(host string, addr net.Addr, key ssh.PublicKey) error {
+		err := verify(host, addr, key)
+		var unknown *knownhosts.KeyError
+		if errors.As(err, &unknown) && len(unknown.Want) == 0 {
+			return fmt.Errorf("host %s ausente no known_hosts (chave apresentada %s)", host, ssh.FingerprintSHA256(key))
+		}
+		if err != nil {
+			return fmt.Errorf("chave do host %s recusada (%s): %w", host, ssh.FingerprintSHA256(key), err)
+		}
+		return nil
+	}, nil
+}
+
+func preferredHostKeys(verify ssh.HostKeyCallback, address string, remote net.Addr, algorithms []string) []string {
+	// knownhosts reports the saved keys for an address when an unrelated key is checked.
+	probe, _ := ssh.NewPublicKey(make(ed25519.PublicKey, ed25519.PublicKeySize))
+	var match *knownhosts.KeyError
+	if !errors.As(verify(address, remote, probe), &match) || len(match.Want) == 0 {
+		return algorithms
+	}
+	wanted := make(map[string]bool, len(match.Want))
+	for _, known := range match.Want {
+		keyType := known.Key.Type()
+		wanted[keyType] = true
+		if keyType == ssh.KeyAlgoRSA {
+			wanted[ssh.KeyAlgoRSASHA256] = true
+			wanted[ssh.KeyAlgoRSASHA512] = true
+		}
+	}
+	sort.SliceStable(algorithms, func(i, j int) bool {
+		return wanted[algorithms[i]] && !wanted[algorithms[j]]
+	})
+	return algorithms
+}
+
+func authMethod(ctx context.Context, o Options) (ssh.AuthMethod, io.Closer, error) {
+	switch {
+	case o.KeyPath != "":
+		p, err := ExpandHome(o.KeyPath)
+		if err != nil {
+			return nil, nil, err
+		}
+		file, _, err := openRegular(p)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer file.Close()
+		const limit = 1 << 20
+		key, err := io.ReadAll(io.LimitReader(file, limit+1))
+		defer clear(key)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(key) > limit {
+			return nil, nil, errors.New("arquivo de chave privada acima de 1 MiB")
+		}
+		signer, err := ssh.ParsePrivateKey(key)
+		var locked *ssh.PassphraseMissingError
+		if errors.As(err, &locked) && o.Secret != "" {
+			pass := []byte(o.Secret)
+			defer clear(pass)
+			signer, err = ssh.ParsePrivateKeyWithPassphrase(key, pass)
+		}
+		if err != nil {
+			return nil, nil, fmt.Errorf("ler chave privada: %w", err)
+		}
+		return ssh.PublicKeys(signer), nil, nil
+	case o.Secret != "":
+		return ssh.Password(o.Secret), nil, nil
+	default:
+		p := os.Getenv("SSH_AUTH_SOCK")
+		if p == "" {
+			return nil, nil, errors.New("informe uma chave ou senha, ou inicie o ssh-agent")
+		}
+		c, err := (&net.Dialer{}).DialContext(ctx, "unix", p)
+		if err != nil {
+			return nil, nil, fmt.Errorf("conectar ao ssh-agent: %w", err)
+		}
+		if deadline, ok := ctx.Deadline(); ok {
+			_ = c.SetDeadline(deadline)
+		}
+		return ssh.PublicKeysCallback(agent.NewClient(c).Signers), c, nil
+	}
+}
+
+func Dial(ctx context.Context, o Options) (*Connection, error) {
+	address, err := o.Address()
+	if err != nil {
+		return nil, err
+	}
+	verify, err := hostVerifier()
+	if err != nil {
+		return nil, err
+	}
+	connect, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	auth, agentSocket, err := authMethod(connect, o)
+	if err != nil {
+		return nil, err
+	}
+	if agentSocket != nil {
+		defer agentSocket.Close()
+	}
+	socket, err := (&net.Dialer{}).DialContext(connect, "tcp", address)
+	if err != nil {
+		return nil, err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = socket.Close() })
+	ok := false
+	defer func() {
+		if !ok {
+			stop()
+			_ = socket.Close()
+		}
+	}()
+
+	deadline, _ := connect.Deadline()
+	_ = socket.SetDeadline(deadline)
+	algorithms := ssh.SupportedAlgorithms()
+	config := &ssh.ClientConfig{
+		Config: ssh.Config{
+			KeyExchanges: algorithms.KeyExchanges,
+			Ciphers:      algorithms.Ciphers,
+			MACs:         algorithms.MACs,
+		},
+		HostKeyAlgorithms: preferredHostKeys(verify, address, socket.RemoteAddr(), algorithms.HostKeys),
+		User:              o.User,
+		HostKeyCallback:   verify,
+		Auth:              []ssh.AuthMethod{auth},
+	}
+	transport, channels, requests, err := ssh.NewClientConn(socket, address, config)
+	if err != nil {
+		return nil, err
+	}
+	c := &Connection{socket: socket, ssh: ssh.NewClient(transport, channels, requests)}
+	// Keep the SSH connection usable if the server only permits shell access.
+	if err := c.openSFTP(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		_ = socket.SetDeadline(time.Time{})
+		ok = true
+		return c, fmt.Errorf("SFTP indisponível: %w", err)
+	}
+	_ = socket.SetDeadline(time.Time{})
+	ok = true
+	return c, nil
+}
+
+func (c *Connection) openSFTP() error {
+	session, err := c.ssh.NewSession()
+	if err != nil {
+		return err
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			_ = session.Close()
+		}
+	}()
+	in, err := session.StdinPipe()
+	if err != nil {
+		return err
+	}
+	out, err := session.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := session.RequestSubsystem("sftp"); err != nil {
+		return err
+	}
+	files, err := sftp.New(in, out)
+	if err != nil {
+		return err
+	}
+	home, err := files.RealPath(".")
+	if err != nil {
+		return err
+	}
+	c.Files, c.Home = files, home
+	ok = true
+	return nil
+}
+
+func (c *Connection) Deadline(t time.Time) { _ = c.socket.SetDeadline(t) }
+
+func (c *Connection) Wait() error { return c.ssh.Wait() }
