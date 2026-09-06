@@ -1,0 +1,100 @@
+package remote
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"os"
+	"path"
+	"path/filepath"
+	"unicode/utf8"
+
+	"golang.org/x/sys/unix"
+)
+
+const PreviewLimit = 64 << 10
+
+func (c *Connection) Preview(p string) (string, bool, error) {
+	var out bytes.Buffer
+	if err := c.Files.Read(p, &out, PreviewLimit+1); err != nil {
+		return "", false, err
+	}
+	data := out.Bytes()
+	truncated := len(data) > PreviewLimit
+	if truncated {
+		data = data[:PreviewLimit]
+		// A preview may end in the middle of a UTF-8 sequence.
+		for i := len(data) - 1; i >= max(0, len(data)-utf8.UTFMax); i-- {
+			if utf8.RuneStart(data[i]) {
+				if !utf8.FullRune(data[i:]) {
+					data = data[:i]
+				}
+				break
+			}
+		}
+	}
+	if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
+		return "", false, errors.New("prévia disponível apenas para texto UTF-8")
+	}
+	return string(data), truncated, nil
+}
+
+func (c *Connection) Download(remotePath, localPath string) error {
+	dest, err := ExpandHome(localPath)
+	if err != nil {
+		return err
+	}
+	// Publish only a complete download, and never replace an existing path.
+	tmp, err := os.CreateTemp(filepath.Dir(dest), ".ssh-client-download-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	copyErr := c.Files.Read(remotePath, tmp, -1)
+	if err := errors.Join(copyErr, tmp.Close()); err != nil {
+		return err
+	}
+	return os.Link(tmp.Name(), dest)
+}
+
+func (c *Connection) Upload(localPath, remoteDir string) error {
+	src, err := ExpandHome(localPath)
+	if err != nil {
+		return err
+	}
+	file, info, err := openRegular(src)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	// Retain the original length even if another process appends to the source.
+	var suffix [16]byte
+	rand.Read(suffix[:])
+	tmp := path.Join(remoteDir, ".ssh-client-upload-"+hex.EncodeToString(suffix[:]))
+	dest := path.Join(remoteDir, filepath.Base(src))
+	if err := c.Files.WriteNew(tmp, file, info.Size()); err != nil {
+		return err
+	}
+	if err := c.Files.Rename(tmp, dest); err != nil {
+		return errors.Join(err, c.Files.Remove(tmp, false))
+	}
+	return nil
+}
+
+func openRegular(p string) (*os.File, os.FileInfo, error) {
+	file, err := os.OpenFile(p, os.O_RDONLY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := file.Stat()
+	if err != nil {
+		_ = file.Close()
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		_ = file.Close()
+		return nil, nil, errors.New("selecione um arquivo local regular")
+	}
+	return file, info, nil
+}
