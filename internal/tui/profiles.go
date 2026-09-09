@@ -1,0 +1,47 @@
+package tui
+
+import (
+	"net"
+
+	tea "charm.land/bubbletea/v2"
+
+	"ssh-client/internal/settings"
+)
+
+func profileName(p settings.Profile) string {
+	return p.User + "@" + net.JoinHostPort(p.Host, p.Port)
+}
+
+func (m *Model) loadProfiles() {
+	profiles, err := m.store.Profiles()
+	m.settingsErr = err
+	if err == nil {
+		m.profiles = profiles
+		m.profileIndex = min(m.profileIndex, max(0, len(profiles)-1))
+	}
+}
+
+func (m *Model) profileKey(key string) tea.Cmd {
+	switch key {
+	case "esc", "p":
+		m.showProfiles = false
+	case "n":
+		return m.connectForm(settings.Profile{Port: "22"})
+	case "up", "k":
+		m.profileIndex = max(0, m.profileIndex-1)
+	case "down", "j":
+		m.profileIndex = min(max(0, len(m.profiles)-1), m.profileIndex+1)
+	case "enter", "delete":
+		if len(m.profiles) == 0 {
+			return nil
+		}
+		p := m.profiles[m.profileIndex]
+		if key == "enter" {
+			return m.connectForm(p)
+		}
+		cmd := m.start(forgetAction, "Esquecer servidor salvo", profileName(p), "", nil)
+		m.form.profile = p
+		return cmd
+	}
+	return nil
+}
