@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -20,7 +21,23 @@ func (c *Connection) Preview(p string) (string, bool, error) {
 	if err := c.Files.Read(p, &out, PreviewLimit+1); err != nil {
 		return "", false, err
 	}
-	data := out.Bytes()
+	return decodePreview(out.Bytes())
+}
+
+func PreviewLocal(p string) (string, bool, error) {
+	file, _, err := openRegular(p)
+	if err != nil {
+		return "", false, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, PreviewLimit+1))
+	if err != nil {
+		return "", false, err
+	}
+	return decodePreview(data)
+}
+
+func decodePreview(data []byte) (string, bool, error) {
 	truncated := len(data) > PreviewLimit
 	if truncated {
 		data = data[:PreviewLimit]
