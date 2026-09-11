@@ -1,6 +1,6 @@
 # SSH Client
 
-Cliente SSH e SFTP para terminal, escrito em Go com Bubble Tea, Bubbles e Lip Gloss. Cada aba mantém uma conexão independente e lembra a pasta que estava aberta.
+Cliente SSH e SFTP para terminal, escrito em Go com Bubble Tea, Bubbles e Lip Gloss. A barra lateral lista as sessões SSH. Cada sessão aberta mantém a própria pasta remota. O painel Local mostra a pasta do computador usada para navegar e transferir arquivos.
 
 ## Executar
 
@@ -18,9 +18,12 @@ Para gerar um binário local, use `go build -o ssh-client ./cmd/ssh-client`.
 | --- | --- |
 | `n` | Criar conexão |
 | `p` | Abrir servidores salvos. Use `Enter` para carregar um perfil ou `Delete` para esquecê-lo |
-| `Tab` / `Shift+Tab` | Alternar a conexão ativa |
+| `Tab` / `Shift+Tab` | Mover o foco entre Conexões, Local e Remoto |
+| `1` / `2` / `3` | Focar Conexões, Local ou Remoto |
+| `[` / `]` | Selecionar a sessão anterior ou a próxima |
+| `F5` | Enviar o arquivo selecionado no painel Local ou baixar o selecionado no Remoto |
 | `s` | Abrir o shell da conexão ativa. Use `exit` para voltar ao navegador SFTP |
-| `x` | Desconectar a aba ativa |
+| `x` | Desconectar a sessão selecionada e manter a aba |
 | `↑` / `↓` | Selecionar um item |
 | `Enter` | Abrir pasta ou pré-visualizar texto UTF-8 |
 | `←` / `Backspace` | Subir para a pasta pai |
@@ -28,10 +31,12 @@ Para gerar um binário local, use `go build -o ssh-client ./cmd/ssh-client`.
 | `m` | Criar pasta |
 | `d` / `u` | Baixar / enviar arquivo |
 | `F2` / `Delete` | Renomear / excluir item |
-| `t` | Alternar entre Oceano, Âmbar e Claro |
+| `t` | Alternar entre Sem tema, Oceano, Âmbar e Claro |
 | `?` / `q` | Ver atalhos / sair |
 
-O download pede o caminho local completo, incluindo o nome do arquivo. Os envios usam o nome do arquivo local na pasta remota atual. As transferências são de arquivos individuais e preservam destinos existentes. A prévia exibe até 64 KiB de texto. A exclusão exige confirmação e só remove pastas vazias.
+Na barra lateral, `●` indica uma sessão conectada, `◌` indica conexão em andamento e `○` indica sessão desconectada. Use `↑` e `↓` ou clique para selecionar uma sessão. Pressione `Enter` para reconectar uma aba inativa e `Delete` para remover uma aba. Nos painéis de arquivos, o mouse seleciona itens e a roda percorre a lista.
+
+O download sugere a pasta aberta no painel Local e permite editar o destino antes de confirmar. O envio usa o nome do arquivo local na pasta aberta no painel Remoto. As transferências são de arquivos individuais e preservam destinos existentes. A prévia exibe até 64 KiB de texto. A exclusão exige confirmação e só remove pastas vazias.
 
 ## Autenticação e preferências
 
@@ -40,6 +45,8 @@ O download pede o caminho local completo, incluindo o nome do arquivo. Os envios
 - **Agente SSH**. Deixe os dois campos vazios para usar as chaves do agente indicado por `SSH_AUTH_SOCK`.
 
 O servidor precisa constar em `~/.ssh/known_hosts` ou em `/etc/ssh/ssh_known_hosts`. Para uma primeira conexão, confirme a impressão digital por um canal confiável, como o console do provedor ou o administrador, antes de registrar a chave no OpenSSH. O cliente recusa chaves desconhecidas, alteradas ou revogadas.
+
+A primeira abertura usa as cores do terminal. Um tema escolhido com `t` é lembrado nas próximas execuções.
 
 O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema e os dados dos servidores autenticados (host, porta, usuário e caminho de chave). Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco.
 

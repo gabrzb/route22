@@ -3,11 +3,13 @@ package tui
 import (
 	"errors"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
@@ -19,6 +21,8 @@ type action int
 const (
 	connectAction action = iota
 	closeAction
+	disconnectAction
+	localGotoAction
 	gotoAction
 	mkdirAction
 	renameAction
@@ -35,14 +39,15 @@ type field struct {
 }
 
 type form struct {
-	profile settings.Profile
-	action  action
-	title   string
-	detail  string
-	target  string
-	fields  []field
-	focus   int
-	err     error
+	reconnect *tab
+	profile   settings.Profile
+	action    action
+	title     string
+	detail    string
+	target    string
+	fields    []field
+	focus     int
+	err       error
 }
 
 func input(label, value string, password bool) field {
@@ -73,9 +78,18 @@ func (m *Model) connectForm(p settings.Profile) tea.Cmd {
 func (m *Model) start(a action, title, detail, target string, fields []field) tea.Cmd {
 	f := &form{action: a, title: title, detail: detail, fields: fields, target: target}
 	m.form = f
-	f.resize(m.width)
+	f.resize(m.dialogWidth())
+	p := themes[m.theme]
+	styles := textinput.Styles{
+		Focused: textinput.StyleState{Prompt: colorStyle(p.accent)},
+		Blurred: textinput.StyleState{Text: colorStyle(p.muted)},
+		Cursor:  textinput.CursorStyle{Color: p.accent, Shape: tea.CursorBlock},
+	}
+	if p.accent == nil {
+		styles.Focused.Prompt = lipgloss.NewStyle().Bold(true)
+	}
 	for i := range fields {
-		fields[i].input.SetStyles(textinput.DefaultStyles(m.theme != 2))
+		fields[i].input.SetStyles(styles)
 	}
 	if len(fields) > 0 {
 		return f.fields[0].input.Focus()
@@ -135,7 +149,7 @@ func (m *Model) submit(f *form) tea.Cmd {
 		}
 		f.fields[4].input.Reset()
 		m.form = nil
-		return m.connect(o)
+		return m.connect(o, f.reconnect)
 	}
 
 	var value string
@@ -150,13 +164,36 @@ func (m *Model) submit(f *form) tea.Cmd {
 		f.err = errors.New("informe um nome sem barras, diferente de . e ..")
 		return nil
 	}
-	m.form = nil
-
 	t := m.current()
-	dir := t.dir
 	switch f.action {
 	case closeAction:
+		m.form = nil
 		m.closeTab()
+		return nil
+	case disconnectAction:
+		m.form = nil
+		t.disconnect()
+		t.report("Sessão desconectada", nil)
+		return nil
+	case localGotoAction:
+		target, err := remote.ExpandHome(value)
+		if err != nil {
+			f.err = err
+			return nil
+		}
+		if !filepath.IsAbs(target) && m.local.dir != "" {
+			target = filepath.Join(m.local.dir, target)
+		}
+		m.form = nil
+		return m.loadLocal(target)
+	}
+	if !filesReady(t) {
+		f.err = errors.New("a pasta remota já não está disponível")
+		return nil
+	}
+	m.form = nil
+	dir := t.dir
+	switch f.action {
 	case gotoAction:
 		if !path.IsAbs(value) {
 			value = path.Join(dir, value)
@@ -175,12 +212,16 @@ func (m *Model) submit(f *form) tea.Cmd {
 			return c.Files.Remove(f.target, f.action == deleteDirAction)
 		})
 	case uploadAction:
+		if len(f.fields) == 0 {
+			value = f.target
+		}
 		return t.change("Upload concluído", func(c *remote.Connection) error {
 			return c.Upload(value, dir)
 		})
 	case downloadAction:
 		return t.operation(10*time.Minute, func(c *remote.Connection) result {
-			return result{label: "Download concluído", err: c.Download(f.target, value)}
+			err := c.Download(f.target, value)
+			return result{label: "Download concluído", err: err, refreshLocal: err == nil}
 		})
 	}
 	return nil
@@ -193,19 +234,11 @@ func (m *Model) fileKey(t *tab, key string) tea.Cmd {
 		}
 		return nil
 	}
+	if cursor, ok := moveCursor(key, t.cursor, len(t.entries), m.layout().remote.Dy()-5); ok {
+		t.cursor = cursor
+		return nil
+	}
 	switch key {
-	case "up", "k":
-		t.cursor = max(0, t.cursor-1)
-	case "down", "j":
-		t.cursor = min(max(0, len(t.entries)-1), t.cursor+1)
-	case "pgup":
-		t.cursor = max(0, t.cursor-m.rows())
-	case "pgdown":
-		t.cursor = min(max(0, len(t.entries)-1), t.cursor+m.rows())
-	case "home":
-		t.cursor = 0
-	case "end":
-		t.cursor = max(0, len(t.entries)-1)
 	case "backspace", "left":
 		return t.list(path.Dir(t.dir))
 	case "r":
@@ -239,10 +272,17 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 		default:
 			t.report("O item selecionado não é uma pasta nem um arquivo regular", nil)
 		}
-	case "d":
+	case "d", "f5":
 		if e.IsFile() {
-			// Require a local destination chosen by the user, independent of the remote name.
-			return m.start(downloadAction, "Baixar arquivo", target, target, []field{input("Destino local (com nome)", "", false)})
+			dest := ""
+			if m.local.dir != "" {
+				candidate := filepath.Join(m.local.dir, e.Name)
+				// Prefill only when the terminal can present the full path faithfully.
+				if len(candidate) <= 4096 && candidate == safeLine(candidate) && sftp.ValidName(e.Name) {
+					dest = candidate
+				}
+			}
+			return m.start(downloadAction, "Baixar arquivo", target, target, []field{input("Destino local (com nome)", dest, false)})
 		}
 		t.report("Selecione um arquivo regular para baixar", nil)
 	case "f2":
@@ -258,4 +298,8 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 		return m.start(deleteFileAction, "Excluir arquivo", target, target, nil)
 	}
 	return nil
+}
+
+func filesReady(t *tab) bool {
+	return t != nil && t.conn != nil && t.conn.Files != nil && !t.busy && t.dir != ""
 }

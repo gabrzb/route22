@@ -1,0 +1,159 @@
+package tui
+
+import (
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"golang.org/x/sys/unix"
+
+	"ssh-client/internal/remote"
+)
+
+type localBrowser struct {
+	dir     string
+	entries []os.DirEntry
+	cursor  int
+	busy    bool
+	refresh bool
+	err     error
+}
+
+type localResult struct {
+	dir       string
+	entries   []os.DirEntry
+	err       error
+	title     string
+	content   string
+	truncated bool
+}
+
+func readLocal(dir string) ([]os.DirEntry, error) {
+	f, err := os.OpenFile(dir, os.O_RDONLY|unix.O_DIRECTORY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	const maxEntries = 20_000
+	entries, err := f.ReadDir(maxEntries + 1)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	if len(entries) > maxEntries {
+		return nil, errors.New("listagem acima de 20.000 entradas")
+	}
+	slices.SortFunc(entries, func(a, b os.DirEntry) int {
+		if a.IsDir() != b.IsDir() {
+			if a.IsDir() {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.Name(), b.Name())
+	})
+	return entries, nil
+}
+
+func (m *Model) loadLocal(dir string) tea.Cmd {
+	m.local.busy = true
+	m.local.err = nil
+	return func() tea.Msg {
+		absolute, err := filepath.Abs(dir)
+		if err != nil {
+			return localResult{err: err}
+		}
+		entries, err := readLocal(absolute)
+		return localResult{dir: absolute, entries: entries, err: err}
+	}
+}
+
+func (m *Model) refreshLocal() tea.Cmd {
+	if m.local.dir == "" {
+		return nil
+	}
+	if m.local.busy {
+		m.local.refresh = true
+		return nil
+	}
+	return m.loadLocal(m.local.dir)
+}
+
+func (m *Model) finishLocal(msg localResult) tea.Cmd {
+	l := &m.local
+	l.busy, l.err = false, msg.err
+	if msg.err == nil {
+		switch {
+		case msg.dir != "":
+			if msg.dir != l.dir {
+				l.cursor = 0
+			}
+			l.dir, l.entries = msg.dir, msg.entries
+			l.cursor = min(l.cursor, max(0, len(l.entries)-1))
+		case msg.title != "" && m.focus == localPane:
+			m.openPreview(msg.title, msg.content, msg.truncated)
+		}
+	}
+	if l.refresh {
+		l.refresh = false
+		return m.refreshLocal()
+	}
+	return nil
+}
+
+func (m *Model) localKey(key string) tea.Cmd {
+	l := &m.local
+	if l.busy {
+		return nil
+	}
+	if cursor, ok := moveCursor(key, l.cursor, len(l.entries), m.layout().local.Dy()-5); ok {
+		l.cursor = cursor
+		return nil
+	}
+	switch key {
+	case "r":
+		if l.dir == "" {
+			return m.Init()
+		}
+		return m.refreshLocal()
+	case "g":
+		return m.start(localGotoAction, "Ir para pasta local", l.dir, "", []field{input("Caminho local", "", false)})
+	case "backspace", "left":
+		if l.dir != "" {
+			return m.loadLocal(filepath.Dir(l.dir))
+		}
+	case "enter", "u", "f5":
+		if len(l.entries) == 0 {
+			return nil
+		}
+		entry := l.entries[l.cursor]
+		target := filepath.Join(l.dir, entry.Name())
+		if key == "enter" && entry.IsDir() {
+			return m.loadLocal(target)
+		}
+		if !entry.Type().IsRegular() {
+			l.err = errors.New("selecione um arquivo local regular")
+			return nil
+		}
+		if key == "enter" {
+			l.busy = true
+			l.err = nil
+			return func() tea.Msg {
+				content, truncated, err := remote.PreviewLocal(target)
+				return localResult{title: entry.Name(), content: content, truncated: truncated, err: err}
+			}
+		}
+		t := m.current()
+		if !filesReady(t) {
+			l.err = errors.New("abra uma pasta remota disponível para enviar o arquivo")
+			return nil
+		}
+		l.err = nil
+		return m.start(uploadAction, "Enviar arquivo", target+" → "+t.dir, target, nil)
+	}
+	return nil
+}
