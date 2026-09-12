@@ -1,0 +1,130 @@
+package tui
+
+import (
+	"image"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+const minWidth, minHeight = 44, 16
+
+func (m *Model) fitsTerminal() bool { return m.width >= minWidth && m.height >= minHeight }
+
+type pane int
+
+const (
+	sessionPane pane = iota
+	localPane
+	remotePane
+	paneCount
+)
+
+type layout struct {
+	sidebar, main, local, remote image.Rectangle
+}
+
+func (m *Model) layout() layout {
+	const top, bottom = 2, 3
+	height := max(12, m.height)
+	width := max(36, m.width)
+	side := min(30, max(15, width/4))
+	l := layout{
+		sidebar: image.Rect(0, top, side, height-bottom),
+		main:    image.Rect(side+1, top, width, height-bottom),
+	}
+	if width >= 76 || l.main.Dy() < 12 {
+		middle := l.main.Min.X + (l.main.Dx()-1)/2
+		l.local = image.Rect(l.main.Min.X, top, middle, height-bottom)
+		l.remote = image.Rect(middle+1, top, width, height-bottom)
+	} else {
+		middle := top + (l.main.Dy()-1)/2
+		l.local = image.Rect(l.main.Min.X, top, width, middle)
+		l.remote = image.Rect(l.main.Min.X, middle+1, width, height-bottom)
+	}
+	return l
+}
+
+func (m *Model) dialogWidth() int { return max(1, m.layout().main.Dx()-4) }
+
+func moveCursor(key string, cursor, count, page int) (int, bool) {
+	last := max(0, count-1)
+	step := max(1, page)
+	switch key {
+	case "up", "k":
+		return max(0, cursor-1), true
+	case "down", "j":
+		return min(last, cursor+1), true
+	case "pgup":
+		return max(0, cursor-step), true
+	case "pgdown":
+		return min(last, cursor+step), true
+	case "home":
+		return 0, true
+	case "end":
+		return last, true
+	}
+	return cursor, false
+}
+
+func windowStart(cursor, rows int) int { return max(0, cursor-max(1, rows)+1) }
+
+func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
+	if !m.fitsTerminal() {
+		return nil
+	}
+	mouse := msg.Mouse()
+	if _, click := msg.(tea.MouseClickMsg); click && mouse.Button != tea.MouseLeft {
+		return nil
+	}
+	point := image.Pt(mouse.X, mouse.Y)
+	if _, click := msg.(tea.MouseClickMsg); click && point.Y == m.height-1 && point.X < 8 {
+		return m.key("?")
+	}
+	l := m.layout()
+	var panel image.Rectangle
+	var cursor *int
+	count, first := 0, 4
+	switch {
+	case point.In(l.sidebar):
+		if _, click := msg.(tea.MouseClickMsg); click && len(m.tabs) > 0 &&
+			point.Y == l.sidebar.Min.Y+2 && point.X >= l.sidebar.Min.X+2 && point.X < l.sidebar.Min.X+8 {
+			return m.key("n")
+		}
+		m.focus, panel, cursor, count, first = sessionPane, l.sidebar, &m.active, len(m.tabs), 3
+	case !m.browsing() && point.In(l.main):
+		if _, ok := msg.(tea.MouseClickMsg); ok && point.X > l.main.Min.X && point.X < l.main.Max.X-1 {
+			actions := m.sessionActions()
+			index := point.Y - l.main.Min.Y - sessionActionRow
+			if index >= 0 && index < len(actions) {
+				return m.key(actions[index].key)
+			}
+		}
+	case m.browsing() && point.In(l.local):
+		m.focus, panel, cursor, count = localPane, l.local, &m.local.cursor, len(m.local.entries)
+	case m.browsing() && point.In(l.remote):
+		m.focus = remotePane
+		if t := m.current(); t != nil {
+			panel, cursor, count = l.remote, &t.cursor, len(t.entries)
+		}
+	}
+	if count == 0 {
+		return nil
+	}
+	rows := panel.Dy() - first - 1
+	line := point.Y - panel.Min.Y - first
+	if _, ok := msg.(tea.MouseClickMsg); ok && line >= 0 && line < rows {
+		index := windowStart(*cursor, rows) + line
+		if index < count {
+			*cursor = index
+		}
+	}
+	if _, ok := msg.(tea.MouseWheelMsg); ok {
+		switch mouse.Button {
+		case tea.MouseWheelUp:
+			*cursor = max(0, *cursor-3)
+		case tea.MouseWheelDown:
+			*cursor = min(count-1, *cursor+3)
+		}
+	}
+	return nil
+}

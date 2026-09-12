@@ -4,7 +4,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"net"
 	"strings"
 	"time"
 
@@ -17,24 +16,27 @@ import (
 )
 
 type tab struct {
-	id      int
-	name    string
-	cancel  context.CancelFunc
-	conn    *remote.Connection
-	dir     string
-	entries []sftp.Entry
-	cursor  int
-	busy    bool
-	notice  string
-	failed  bool
+	browsing bool
+	profile  settings.Profile
+	id       int
+	name     string
+	cancel   context.CancelFunc
+	conn     *remote.Connection
+	dir      string
+	entries  []sftp.Entry
+	cursor   int
+	busy     bool
+	notice   string
+	failed   bool
 }
 
 type Model struct {
+	focus        pane
+	local        localBrowser
 	store        *settings.Store
 	profiles     []settings.Profile
 	profileIndex int
 	showProfiles bool
-	showHelp     bool
 	settingsErr  error
 	ctx          context.Context
 	tabs         []*tab
@@ -90,10 +92,9 @@ func (t *tab) report(message string, err error) {
 }
 
 type connected struct {
-	id      int
-	conn    *remote.Connection
-	err     error
-	profile settings.Profile
+	id   int
+	conn *remote.Connection
+	err  error
 }
 
 type disconnected struct {
@@ -102,15 +103,16 @@ type disconnected struct {
 }
 
 type result struct {
-	id        int
-	label     string
-	dir       string
-	entries   []sftp.Entry
-	err       error
-	refresh   error
-	preview   string
-	view      bool
-	truncated bool
+	id           int
+	label        string
+	dir          string
+	entries      []sftp.Entry
+	err          error
+	refresh      error
+	preview      string
+	view         bool
+	truncated    bool
+	refreshLocal bool
 }
 
 type shellFinished struct {
@@ -118,24 +120,33 @@ type shellFinished struct {
 	err error
 }
 
-func (m *Model) connect(options remote.Options) tea.Cmd {
+func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.nextID++
 	id := m.nextID
-	address, _ := options.Address()
-	host, port, _ := net.SplitHostPort(address)
-	profile := settings.Profile{Host: host, Port: port, User: options.User, KeyPath: options.KeyPath}
-	t := &tab{id: id, name: options.User + "@" + address, cancel: cancel, busy: true, notice: "Conectando…"}
-	m.tabs = append(m.tabs, t)
-	m.active = len(m.tabs) - 1
+	if t == nil {
+		t = &tab{}
+		m.tabs = append(m.tabs, t)
+		m.active = len(m.tabs) - 1
+	}
+	t.id, t.profile, t.name = id, profile, profileName(profile)
+	t.cancel, t.busy = cancel, true
+	t.report("Conectando…", nil)
+	m.focus = sessionPane
 	return func() tea.Msg {
 		conn, err := remote.Dial(ctx, options)
-		return connected{id: id, conn: conn, err: err, profile: profile}
+		return connected{id: id, conn: conn, err: err}
 	}
 }
 
+func (t *tab) disconnect() {
+	t.cancel()
+	t.id, t.conn, t.busy, t.browsing = 0, nil, false, false
+	t.dir, t.entries, t.cursor = "", nil, 0
+}
+
 func (m *Model) closeTab() {
-	m.tabs[m.active].cancel()
+	m.current().disconnect()
 	m.tabs = append(m.tabs[:m.active], m.tabs[m.active+1:]...)
 	m.active = max(0, min(m.active, len(m.tabs)-1))
 }
@@ -145,12 +156,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		if m.form != nil {
-			m.form.resize(m.width)
+			m.form.resize(m.dialogWidth())
 		}
 		if m.preview != nil {
-			m.preview.SetWidth(max(1, m.width-4))
-			m.preview.SetHeight(max(1, m.height-8))
+			m.resizePreview()
 		}
+	case localResult:
+		return m, m.finishLocal(msg)
 	case connected:
 		t := m.find(msg.id)
 		if t == nil {
@@ -159,25 +171,20 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		t.busy = false
 		t.conn = msg.conn
 		t.report("Conectado", msg.err)
-		if t.conn != nil {
-			m.settingsErr = m.store.SaveProfile(msg.profile)
-			if m.showProfiles && m.settingsErr == nil {
-				m.loadProfiles()
-			}
+		if t.conn == nil {
+			t.disconnect()
+			return m, nil
 		}
-		if t.conn != nil {
-			id, conn := t.id, t.conn
-			wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
-			if conn.Files != nil {
-				return m, tea.Batch(wait, t.list(conn.Home))
-			}
-			return m, wait
+		m.settingsErr = m.store.SaveProfile(t.profile)
+		if m.showProfiles && m.settingsErr == nil {
+			m.loadProfiles()
 		}
+		id, conn := t.id, t.conn
+		wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
+		return m, wait
 	case disconnected:
 		if t := m.find(msg.id); t != nil {
-			t.conn = nil
-			t.busy = false
-			t.dir, t.entries = "", nil
+			t.disconnect()
 			if msg.err != nil {
 				t.report("", fmt.Errorf("conexão encerrada: %w", msg.err))
 			} else {
@@ -185,9 +192,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case result:
+		var refresh tea.Cmd
+		if msg.refreshLocal {
+			refresh = m.refreshLocal()
+		}
 		t := m.find(msg.id)
 		if t == nil || t.conn == nil {
-			return m, nil
+			return m, refresh
 		}
 		t.busy = false
 		t.report(msg.label, msg.err)
@@ -201,16 +212,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			t.dir, t.entries = msg.dir, msg.entries
 			t.cursor = min(t.cursor, max(0, len(t.entries)-1))
 		}
-		if msg.view && msg.err == nil && m.current() == t && m.form == nil && !m.showHelp && !m.showProfiles {
-			v := viewport.New(viewport.WithWidth(max(1, m.width-4)), viewport.WithHeight(max(1, m.height-8)))
-			v.SoftWrap = true
-			v.SetContent(safePreview(msg.preview))
-			m.preview = &v
-			m.title = msg.label
-			if msg.truncated {
-				m.title += " · primeiros 64 KiB"
-			}
+		if msg.view && msg.err == nil && m.current() == t && t.browsing && m.focus == remotePane {
+			m.openPreview(msg.label, msg.preview, msg.truncated)
 		}
+		return m, refresh
 	case shellFinished:
 		if t := m.find(msg.id); t != nil && t.conn != nil {
 			t.report("Sessão de terminal encerrada", msg.err)
@@ -218,6 +223,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
+		}
+		if !m.fitsTerminal() && msg.String() != "esc" {
+			if msg.String() == "q" && !m.overlay() {
+				return m, tea.Quit
+			}
+			return m, nil
 		}
 		if m.form != nil {
 			return m, m.formKey(msg)
@@ -231,16 +242,18 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			*m.preview, cmd = m.preview.Update(msg)
 			return m, cmd
 		}
-		if m.showHelp {
-			if msg.String() == "esc" || msg.String() == "?" {
-				m.showHelp = false
-			}
-			return m, nil
-		}
+
 		if m.showProfiles {
 			return m, m.profileKey(msg.String())
 		}
 		return m, m.key(msg.String())
+	case tea.MouseClickMsg, tea.MouseWheelMsg:
+		if click, ok := msg.(tea.MouseClickMsg); ok && m.form != nil {
+			return m, m.dialogClick(click.Mouse())
+		}
+		if !m.overlay() {
+			return m, m.mouse(msg.(tea.MouseMsg))
+		}
 	case tea.PasteMsg:
 		if m.form != nil && len(m.form.fields) > 0 {
 			f := m.form
@@ -261,23 +274,49 @@ func (m *Model) key(key string) tea.Cmd {
 		m.showProfiles = true
 		m.loadProfiles()
 	case "?":
-		m.showHelp = true
+		m.openPreview("Atalhos", helpText, false)
 	case "q":
 		return tea.Quit
 	case "t":
 		m.theme = (m.theme + 1) % len(themes)
 		m.settingsErr = m.store.SaveTheme(themes[m.theme].name)
-	case "tab":
+	case "tab", "shift+tab", "[", "]":
 		if t != nil {
-			m.active = (m.active + 1) % len(m.tabs)
+			delta := 1
+			if key == "[" || key == "shift+tab" {
+				delta = len(m.tabs) - 1
+			}
+			m.active = (m.active + delta) % len(m.tabs)
+			m.focus = sessionPane
 		}
-	case "shift+tab":
-		if t != nil {
-			m.active = (m.active + len(m.tabs) - 1) % len(m.tabs)
+	case "f":
+		return m.openSFTP(t)
+	case "e":
+		if t != nil && !t.busy {
+			return m.editSession(t)
+		}
+	case "esc":
+		if t != nil && t.browsing {
+			t.browsing = false
+			m.focus = sessionPane
+		}
+	case "f6":
+		if m.browsing() {
+			m.focus = (m.focus + 1) % paneCount
+		}
+	case "1":
+		m.focus = sessionPane
+	case "2":
+		if m.browsing() {
+			m.focus = localPane
+		}
+	case "3":
+		if m.browsing() {
+			m.focus = remotePane
 		}
 	case "x":
-		if t != nil {
-			return m.start(closeAction, "Desconectar", t.name, "", nil)
+		if t != nil && (t.conn != nil || t.busy) {
+			return m.start(disconnectAction, "Desconectar sessão", t.name, "", nil)
 		}
 	case "s":
 		if t != nil && t.conn != nil && !t.busy {
@@ -286,9 +325,81 @@ func (m *Model) key(key string) tea.Cmd {
 			})
 		}
 	default:
-		if t != nil && t.conn != nil && t.conn.Files != nil && !t.busy {
-			return m.fileKey(t, key)
+		if !m.browsing() {
+			return m.sessionKey(t, key)
 		}
+		switch m.focus {
+		case sessionPane:
+			return m.sessionKey(t, key)
+		case localPane:
+			return m.localKey(key)
+		case remotePane:
+			if t != nil && t.conn != nil && t.conn.Files != nil && !t.busy {
+				return m.fileKey(t, key)
+			}
+		}
+	}
+	return nil
+}
+
+func (m *Model) browsing() bool {
+	t := m.current()
+	return t != nil && t.browsing
+}
+
+func (m *Model) openSFTP(t *tab) tea.Cmd {
+	if t == nil || t.conn == nil || t.conn.Files == nil {
+		return nil
+	}
+	t.browsing = true
+	m.focus = remotePane
+	var local, remote tea.Cmd
+	if m.local.dir == "" && !m.local.busy {
+		local = m.loadLocalHome()
+	}
+	if t.dir == "" && !t.busy {
+		remote = t.list(t.conn.Home)
+	}
+	return tea.Batch(local, remote)
+}
+
+func (m *Model) openPreview(title, content string, truncated bool) {
+	if m.overlay() {
+		return
+	}
+	v := viewport.New()
+	v.SoftWrap = true
+	v.SetContent(safePreview(content))
+	m.preview = &v
+	m.resizePreview()
+	m.title = title
+	if truncated {
+		m.title += " · primeiros 64 KiB"
+	}
+}
+
+func (m *Model) resizePreview() {
+	m.preview.SetWidth(m.dialogWidth())
+	m.preview.SetHeight(max(1, m.layout().main.Dy()-5))
+}
+
+func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
+	if t == nil {
+		return nil
+	}
+	if cursor, ok := moveCursor(key, m.active, len(m.tabs), m.layout().sidebar.Dy()-4); ok {
+		m.active = cursor
+		return nil
+	}
+	switch key {
+	case "enter":
+		if t.conn == nil && !t.busy {
+			cmd := m.connectForm(t.profile)
+			m.form.session = t
+			return cmd
+		}
+	case "delete":
+		return m.start(deleteSessionAction, "Excluir sessão e perfil salvo", t.name, "", nil)
 	}
 	return nil
 }
