@@ -53,3 +53,27 @@ func TestSavedSettingsSurviveReopen(t *testing.T) {
 		t.Fatalf("deleted profile still present: %+v, error = %v", profiles, err)
 	}
 }
+
+func TestEditingProfileCannotOverwriteAnother(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	first := Profile{Host: "first.test", Port: "22", User: "deploy"}
+	second := Profile{Host: "second.test", Port: "22", User: "deploy", KeyPath: "~/first-key"}
+	for _, profile := range []Profile{first, second} {
+		if err := store.SaveProfile(profile); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conflict := second
+	conflict.KeyPath = "~/another-key"
+	if err := store.UpdateProfile(first, conflict); err == nil {
+		t.Fatal("editing a session replaced another saved profile")
+	}
+	profiles, err := store.Profiles()
+	if err != nil || !slices.Equal(profiles, []Profile{first, second}) {
+		t.Fatalf("conflicting edit changed profiles: %+v, err = %v", profiles, err)
+	}
+}

@@ -106,6 +106,41 @@ func (s *Store) SaveProfile(p Profile) error {
 	return err
 }
 
+// UpdateProfile replaces the saved endpoint or creates it if the session was never saved.
+func (s *Store) UpdateProfile(previous, next Profile) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	result, err := tx.Exec(`UPDATE OR IGNORE profiles SET host = ?, port = ?, username = ?, key_path = ?
+		WHERE host = ? AND port = ? AND username = ?`,
+		next.Host, next.Port, next.User, next.KeyPath, previous.Host, previous.Port, previous.User)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if changed == 0 {
+		result, err = tx.Exec(`INSERT OR IGNORE INTO profiles (host, port, username, key_path) VALUES (?, ?, ?, ?)`,
+			next.Host, next.Port, next.User, next.KeyPath)
+		if err != nil {
+			return err
+		}
+		changed, err = result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if changed == 0 {
+			return errors.New("já existe um perfil salvo para esse host, porta e usuário")
+		}
+	}
+	return tx.Commit()
+}
+
 func (s *Store) DeleteProfile(p Profile) error {
 	_, err := s.db.Exec("DELETE FROM profiles WHERE host = ? AND port = ? AND username = ?", p.Host, p.Port, p.User)
 	return err
