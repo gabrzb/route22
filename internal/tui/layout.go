@@ -24,7 +24,7 @@ type layout struct {
 }
 
 func (m *Model) layout() layout {
-	const top, bottom = 2, 4
+	const top, bottom = 2, 3
 	height := max(12, m.height)
 	width := max(36, m.width)
 	side := min(30, max(15, width/4))
@@ -77,16 +77,31 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		return nil
 	}
 	point := image.Pt(mouse.X, mouse.Y)
+	if _, click := msg.(tea.MouseClickMsg); click && point.Y == m.height-1 && point.X < 8 {
+		return m.key("?")
+	}
 	l := m.layout()
 	var panel image.Rectangle
 	var cursor *int
 	count, first := 0, 4
 	switch {
 	case point.In(l.sidebar):
+		if _, click := msg.(tea.MouseClickMsg); click && len(m.tabs) > 0 &&
+			point.Y == l.sidebar.Min.Y+2 && point.X >= l.sidebar.Min.X+2 && point.X < l.sidebar.Min.X+8 {
+			return m.key("n")
+		}
 		m.focus, panel, cursor, count, first = sessionPane, l.sidebar, &m.active, len(m.tabs), 3
-	case point.In(l.local):
+	case !m.browsing() && point.In(l.main):
+		if _, ok := msg.(tea.MouseClickMsg); ok && point.X > l.main.Min.X && point.X < l.main.Max.X-1 {
+			actions := m.sessionActions()
+			index := point.Y - l.main.Min.Y - sessionActionRow
+			if index >= 0 && index < len(actions) {
+				return m.key(actions[index].key)
+			}
+		}
+	case m.browsing() && point.In(l.local):
 		m.focus, panel, cursor, count = localPane, l.local, &m.local.cursor, len(m.local.entries)
-	case point.In(l.remote):
+	case m.browsing() && point.In(l.remote):
 		m.focus = remotePane
 		if t := m.current(); t != nil {
 			panel, cursor, count = l.remote, &t.cursor, len(t.entries)

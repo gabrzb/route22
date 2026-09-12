@@ -46,9 +46,6 @@ func (m *Model) View() tea.View {
 	p := themes[m.theme]
 	if !m.fitsTerminal() {
 		message := clip(fmt.Sprintf("Amplie o terminal para %d × %d.", minWidth, minHeight), m.width)
-		if m.overlay() {
-			message += "\n" + clip("Esc voltar", m.width)
-		}
 		return terminalView(message, false)
 	}
 	l := m.layout()
@@ -62,7 +59,7 @@ func (m *Model) View() tea.View {
 	if p.background != nil {
 		out = out.Background(p.background)
 	}
-	return terminalView(out.Render(header+"\n\n"+content+"\n"+m.footer()), !m.overlay())
+	return terminalView(out.Render(header+"\n\n"+content+"\n"+m.footer()), m.form != nil || !m.overlay())
 }
 
 func terminalView(content string, mouse bool) tea.View {
@@ -135,9 +132,11 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 	p := themes[m.theme]
 	muted := colorStyle(p.muted)
 	width, rows := rect.Dx()-4, rect.Dy()-4
-	lines := []string{m.heading("Conexões", focused), muted.Render("n Nova")}
+	lines := []string{m.heading("Conexões", focused), ""}
 	if len(m.tabs) == 0 {
 		lines = append(lines, muted.Render("Sem conexões"))
+	} else {
+		lines[1] = colorStyle(p.accent).Bold(true).Render("+ Nova")
 	}
 	start := windowStart(m.active, rows)
 	for i := start; i < min(len(m.tabs), start+rows); i++ {
@@ -160,10 +159,12 @@ func (m *Model) mainView(l layout) string {
 	case m.preview != nil:
 		lines := []string{m.heading(safeLine(m.title), true), ""}
 		lines = append(lines, strings.Split(m.preview.View(), "\n")...)
-		lines = append(lines, "↑↓ Rolar · Esc Voltar")
 		return m.box(l.main, lines, true)
 	case m.showProfiles:
 		return m.profilesView(l.main)
+	}
+	if !m.browsing() {
+		return m.sessionView(l.main)
 	}
 	local := m.localView(l.local)
 	remote := m.remoteView(l.remote)
@@ -220,35 +221,23 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	t := m.current()
 	focused := m.focus == remotePane
 	width, rows := rect.Dx()-4, rect.Dy()-5
-	dir := ""
-	if t != nil {
-		dir = t.dir
-	}
-	lines := m.fileHeader("Remoto", dir, width, focused)
+	lines := m.fileHeader("Remoto", t.dir, width, focused)
 	switch {
-	case t == nil:
-		lines = append(lines, "n Nova conexão")
-	case t.conn == nil && t.busy:
-		lines = append(lines, "Conectando…")
-	case t.conn == nil:
-		lines = append(lines, "Sessão desconectada", "1 · Enter Reconectar")
-	case t.conn.Files == nil:
-		lines = append(lines, "SFTP indisponível", "s Abrir terminal SSH")
 	case t.busy && t.dir == "":
 		lines = append(lines, "Carregando…")
-	case len(t.entries) == 0 && t.dir != "":
+	case t.dir == "":
+		lines = append(lines, "Pasta indisponível")
+	case len(t.entries) == 0:
 		lines = append(lines, "Pasta vazia")
 	}
-	if t != nil {
-		start := windowStart(t.cursor, rows)
-		for i := start; i < min(len(t.entries), start+rows); i++ {
-			entry := t.entries[i]
-			label := entryLabel(entry.Name, entry.IsDir(), entry.IsFile())
-			if entry.IsFile() && width >= 22 {
-				label = align(label, fmt.Sprintf("%d B", entry.Size), width-2)
-			}
-			lines = append(lines, m.row(label, width, i == t.cursor, focused))
+	start := windowStart(t.cursor, rows)
+	for i := start; i < min(len(t.entries), start+rows); i++ {
+		entry := t.entries[i]
+		label := entryLabel(entry.Name, entry.IsDir(), entry.IsFile())
+		if entry.IsFile() && width >= 22 {
+			label = align(label, fmt.Sprintf("%d B", entry.Size), width-2)
 		}
+		lines = append(lines, m.row(label, width, i == t.cursor, focused))
 	}
 	return m.box(rect, lines, focused)
 }
@@ -256,11 +245,6 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 func (m *Model) footer() string {
 	p := themes[m.theme]
 	statusStyle := colorStyle(p.muted)
-	global := " Tab Foco  [ ] Sessões  n Nova  p Salvos  s SSH  t Tema  ? Ajuda"
-	if m.width < 66 {
-		global = " Tab Foco  n Nova  p Salvos  t Tema  ? Ajuda"
-	}
-	context := " 1 Conexões   2 Local   3 Remoto"
 	status := ""
 	t := m.current()
 	if t != nil {
@@ -269,32 +253,21 @@ func (m *Model) footer() string {
 			statusStyle = colorStyle(p.error).Bold(true)
 		}
 	}
-	switch m.focus {
-	case sessionPane:
-		context = " ● Conectada   ◌ Conectando   ○ Desconectada"
-	case localPane:
-		context = " Enter Abrir   ← Voltar   g Ir   r Atualizar   F5 Enviar"
-		if m.local.err != nil {
-			status = m.local.err.Error()
-			statusStyle = colorStyle(p.error).Bold(true)
-		}
-	case remotePane:
-		context = " Enter Abrir   ← Voltar   g Ir   F5 Baixar   F2 Renomear   Del Excluir"
-	}
-	if m.overlay() {
-		global = " Esc Voltar"
-		context = ""
+	if m.browsing() && m.focus == localPane && m.local.err != nil {
+		status = m.local.err.Error()
+		statusStyle = colorStyle(p.error).Bold(true)
 	}
 	if m.settingsErr != nil {
 		status = "SQLite: " + m.settingsErr.Error()
 		statusStyle = colorStyle(p.error).Bold(true)
 	}
 	notice := strings.Split(ansi.Wrap(safeLine(status), m.width-2, ""), "\n")
-	lines := make([]string, 4)
+	lines := make([]string, 3)
 	for i := range min(2, len(notice)) {
 		lines[i] = " " + statusStyle.Render(clip(notice[i], m.width-2))
 	}
-	lines[2] = colorStyle(p.muted).Render(clip(context, m.width))
-	lines[3] = colorStyle(p.muted).Render(clip(global, m.width))
+	if !m.overlay() {
+		lines[2] = colorStyle(p.muted).Render(" ? Ajuda")
+	}
 	return strings.Join(lines, "\n")
 }

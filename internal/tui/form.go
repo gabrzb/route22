@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"net"
 	"path"
 	"path/filepath"
 	"strings"
@@ -20,7 +21,8 @@ type action int
 
 const (
 	connectAction action = iota
-	closeAction
+	editSessionAction
+	deleteSessionAction
 	disconnectAction
 	localGotoAction
 	gotoAction
@@ -39,15 +41,15 @@ type field struct {
 }
 
 type form struct {
-	reconnect *tab
-	profile   settings.Profile
-	action    action
-	title     string
-	detail    string
-	target    string
-	fields    []field
-	focus     int
-	err       error
+	session *tab
+	profile settings.Profile
+	action  action
+	title   string
+	detail  string
+	target  string
+	fields  []field
+	focus   int
+	err     error
 }
 
 func input(label, value string, password bool) field {
@@ -67,12 +69,42 @@ func (f *form) resize(width int) {
 	}
 }
 
+func profileFields(p settings.Profile) []field {
+	return []field{
+		input("Host", p.Host, false), input("Porta", p.Port, false), input("Usuário", p.User, false),
+		input("Chave privada (opcional)", p.KeyPath, false),
+	}
+}
+
 func (m *Model) connectForm(p settings.Profile) tea.Cmd {
 	m.showProfiles = false
-	return m.start(connectAction, "Nova conexão SSH", "Servidores autenticados ficam em Salvos. Senhas não são gravadas.", "", []field{
-		input("Host", p.Host, false), input("Porta", p.Port, false), input("Usuário", p.User, false),
-		input("Chave privada (opcional)", p.KeyPath, false), input("Senha ou passphrase (opcional)", "", true),
-	})
+	fields := append(profileFields(p), input("Senha ou passphrase (opcional)", "", true))
+	return m.start(connectAction, "Nova conexão SSH", "Servidores autenticados ficam em Salvos. Senhas não são gravadas.", "", fields)
+}
+
+func (m *Model) editSession(t *tab) tea.Cmd {
+	detail := ""
+	if t.conn != nil {
+		detail = "Se a configuração mudar, salvar encerra a conexão atual."
+	}
+	cmd := m.start(editSessionAction, "Editar configuração da sessão", detail, "", profileFields(t.profile))
+	m.form.session = t
+	return cmd
+}
+
+func (f *form) connection() (remote.Options, settings.Profile, error) {
+	o := remote.Options{
+		Host:    strings.TrimSpace(f.fields[0].input.Value()),
+		Port:    strings.TrimSpace(f.fields[1].input.Value()),
+		User:    strings.TrimSpace(f.fields[2].input.Value()),
+		KeyPath: f.fields[3].input.Value(),
+	}
+	address, err := o.Address()
+	if err != nil {
+		return o, settings.Profile{}, err
+	}
+	host, port, err := net.SplitHostPort(address)
+	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath}, err
 }
 
 func (m *Model) start(a action, title, detail, target string, fields []field) tea.Cmd {
@@ -135,21 +167,31 @@ func (m *Model) submit(f *form) tea.Cmd {
 		}
 		return nil
 	}
-	if f.action == connectAction {
-		o := remote.Options{
-			Host:    strings.TrimSpace(f.fields[0].input.Value()),
-			Port:    strings.TrimSpace(f.fields[1].input.Value()),
-			User:    strings.TrimSpace(f.fields[2].input.Value()),
-			KeyPath: f.fields[3].input.Value(),
-			Secret:  f.fields[4].input.Value(),
-		}
-		if _, err := o.Address(); err != nil {
+	if f.action == connectAction || f.action == editSessionAction {
+		options, profile, err := f.connection()
+		if err != nil {
 			f.err = err
 			return nil
 		}
+		if f.action == editSessionAction {
+			t := f.session
+			if err := m.store.UpdateProfile(t.profile, profile); err != nil {
+				f.err = err
+				return nil
+			}
+			if t.profile != profile {
+				t.disconnect()
+				t.profile, t.name = profile, profileName(profile)
+				m.focus = sessionPane
+			}
+			m.form = nil
+			t.report("Configuração salva", nil)
+			return nil
+		}
+		options.Secret = f.fields[4].input.Value()
 		f.fields[4].input.Reset()
 		m.form = nil
-		return m.connect(o, f.reconnect)
+		return m.connect(options, profile, f.session)
 	}
 
 	var value string
@@ -166,7 +208,11 @@ func (m *Model) submit(f *form) tea.Cmd {
 	}
 	t := m.current()
 	switch f.action {
-	case closeAction:
+	case deleteSessionAction:
+		if err := m.store.DeleteProfile(t.profile); err != nil {
+			f.err = err
+			return nil
+		}
 		m.form = nil
 		m.closeTab()
 		return nil

@@ -59,6 +59,14 @@ func readLocal(dir string) ([]os.DirEntry, error) {
 	return entries, nil
 }
 
+func (m *Model) loadLocalHome() tea.Cmd {
+	dir, err := os.UserHomeDir()
+	if err != nil {
+		dir = "."
+	}
+	return m.loadLocal(dir)
+}
+
 func (m *Model) loadLocal(dir string) tea.Cmd {
 	m.local.busy = true
 	m.local.err = nil
@@ -94,7 +102,7 @@ func (m *Model) finishLocal(msg localResult) tea.Cmd {
 			}
 			l.dir, l.entries = msg.dir, msg.entries
 			l.cursor = min(l.cursor, max(0, len(l.entries)-1))
-		case msg.title != "" && m.focus == localPane:
+		case msg.title != "" && m.browsing() && m.focus == localPane:
 			m.openPreview(msg.title, msg.content, msg.truncated)
 		}
 	}
@@ -117,7 +125,7 @@ func (m *Model) localKey(key string) tea.Cmd {
 	switch key {
 	case "r":
 		if l.dir == "" {
-			return m.Init()
+			return m.loadLocalHome()
 		}
 		return m.refreshLocal()
 	case "g":
