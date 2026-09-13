@@ -18,7 +18,9 @@ func (m *Model) sessionActions() []sessionAction {
 	var actions []sessionAction
 	switch {
 	case t.conn != nil:
-		if !t.busy {
+		if t.shell != nil {
+			actions = append(actions, sessionAction{"Retomar terminal SSH", "s"})
+		} else if !t.busy {
 			actions = append(actions, sessionAction{"Abrir terminal SSH", "s"})
 		}
 		if t.conn.Files != nil {

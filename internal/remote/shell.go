@@ -1,113 +1,106 @@
 package remote
 
 import (
+	"context"
 	"errors"
 	"io"
-	"os"
 	"time"
 
-	"github.com/muesli/cancelreader"
-	"golang.org/x/term"
+	"golang.org/x/crypto/ssh"
 )
 
-// Shell implements Bubble Tea's ExecCommand so the SSH channel owns the terminal
-// until the remote shell exits.
+type shellSize struct{ width, height int }
+
+// Shell is an interactive SSH channel with a server-side PTY.
 type Shell struct {
-	Connection *Connection
-	in         io.Reader
-	out        io.Writer
-	errOut     io.Writer
+	output *io.PipeReader
+	input  chan string
+	size   chan shellSize
+	done   chan struct{}
 }
 
-func (s *Shell) SetStdin(r io.Reader)  { s.in = r }
-func (s *Shell) SetStdout(w io.Writer) { s.out = w }
-func (s *Shell) SetStderr(w io.Writer) { s.errOut = w }
-
-func (s *Shell) Run() error {
-	terminal, ok := s.in.(*os.File)
-	if !ok || !term.IsTerminal(int(terminal.Fd())) {
-		return errors.New("o shell SSH precisa de um terminal interativo")
-	}
-	fd := int(terminal.Fd())
-	width, height, err := term.GetSize(fd)
-	if err != nil {
-		return err
-	}
-
-	c := s.Connection
+func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, error) {
 	c.Deadline(time.Now().Add(15 * time.Second))
 	defer c.Deadline(time.Time{})
+
 	session, err := c.ssh.NewSession()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer session.Close()
 	input, err := session.StdinPipe()
 	if err != nil {
-		return err
-	}
-	session.Stdout, session.Stderr = s.out, s.errOut
-
-	termType := os.Getenv("TERM")
-	if termType == "" {
-		termType = "xterm"
-	}
-	if err := session.RequestPty(termType, height, width, nil); err != nil {
-		return err
-	}
-	reader, err := cancelreader.NewReader(terminal)
-	if err != nil {
-		return err
-	}
-	defer reader.Close()
-	state, err := term.MakeRaw(fd)
-	if err != nil {
-		return err
-	}
-	defer term.Restore(fd, state)
-	if err := session.Shell(); err != nil {
-		return err
-	}
-	c.Deadline(time.Time{})
-
-	inputDone := make(chan struct{})
-	go func() {
-		defer close(inputDone)
-		_, _ = io.Copy(input, reader)
-		_ = input.Close()
-	}()
-	defer func() {
-		reader.Cancel()
-		// Closing the SSH channel also releases a blocked write from the reader.
 		_ = session.Close()
-		<-inputDone
-	}()
+		return nil, err
+	}
+	if err := session.RequestPty("xterm", height, width, ssh.TerminalModes{ssh.ECHO: 1}); err != nil {
+		_ = session.Close()
+		return nil, err
+	}
+	reader, writer := io.Pipe()
+	session.Stdout, session.Stderr = writer, writer
+	if err := session.Shell(); err != nil {
+		_ = reader.Close()
+		_ = writer.Close()
+		_ = session.Close()
+		return nil, err
+	}
 
-	stopResize := make(chan struct{})
-	resizeDone := make(chan struct{})
+	s := &Shell{output: reader, input: make(chan string, 128), size: make(chan shellSize, 1), done: make(chan struct{})}
+	stop := context.AfterFunc(ctx, func() {
+		_ = reader.Close()
+		_ = session.Close()
+	})
 	go func() {
-		defer close(resizeDone)
-		ticker := time.NewTicker(250 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-stopResize:
+		err := session.Wait()
+		stop()
+		_ = writer.CloseWithError(err)
+		close(s.done)
+	}()
+	go s.send(session, input)
+	return s, nil
+}
+
+func (s *Shell) Read(p []byte) (int, error) { return s.output.Read(p) }
+
+func (s *Shell) Send(text string) error {
+	if text == "" {
+		return nil
+	}
+	select {
+	case <-s.done:
+		return io.ErrClosedPipe
+	default:
+	}
+	select {
+	case s.input <- text:
+		return nil
+	default:
+		return errors.New("terminal ocupado: fila de entrada cheia")
+	}
+}
+
+// Resize replaces any pending size so the PTY receives the current dimensions.
+func (s *Shell) Resize(width, height int) {
+	select {
+	case <-s.size:
+	default:
+	}
+	s.size <- shellSize{width, height}
+}
+
+func (s *Shell) send(session *ssh.Session, input io.Writer) {
+	for {
+		select {
+		case <-s.done:
+			return
+		case size := <-s.size:
+			if session.WindowChange(size.height, size.width) != nil {
 				return
-			case <-ticker.C:
-				w, h, err := term.GetSize(fd)
-				if err == nil && (w != width || h != height) {
-					if session.WindowChange(h, w) != nil {
-						return
-					}
-					width, height = w, h
-				}
+			}
+		case text := <-s.input:
+			if _, err := io.WriteString(input, text); err != nil {
+				return
 			}
 		}
-	}()
-	err = session.Wait()
-	c.Deadline(time.Now().Add(2 * time.Second))
-	close(stopResize)
-	_ = session.Close()
-	<-resizeDone
-	return err
+	}
 }

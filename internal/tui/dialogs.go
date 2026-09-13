@@ -99,6 +99,7 @@ Tab / Shift+Tab    Próxima sessão / Sessão anterior
 ↑ ↓                Selecionar sessão na barra lateral
 n / p              Nova conexão / Servidores salvos
 s / f              Abrir terminal SSH / Abrir SFTP
+Ctrl+]             Sair do painel SSH mantendo o shell aberto
 e / x              Editar configuração / Desconectar
 Enter / Delete     Reconectar / Excluir sessão
 ● Conectada · ◌ Conectando · ○ Desconectada
