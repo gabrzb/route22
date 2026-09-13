@@ -59,7 +59,13 @@ func (m *Model) View() tea.View {
 	if p.background != nil {
 		out = out.Background(p.background)
 	}
-	return terminalView(out.Render(header+"\n\n"+content+"\n"+m.footer()), m.form != nil || !m.overlay())
+	v := terminalView(out.Render(header+"\n\n"+content+"\n"+m.footer()), m.form != nil || !m.overlay())
+	if m.shellFocused() && m.current().shell.screen != nil {
+		if cursor, visible := m.current().shell.screen.Cursor(); visible {
+			v.Cursor = tea.NewCursor(l.main.Min.X+2+cursor.X, l.main.Min.Y+2+cursor.Y)
+		}
+	}
+	return v
 }
 
 func terminalView(content string, mouse bool) tea.View {
@@ -162,6 +168,9 @@ func (m *Model) mainView(l layout) string {
 		return m.box(l.main, lines, true)
 	case m.showProfiles:
 		return m.profilesView(l.main)
+	}
+	if t := m.current(); t != nil && t.showShell {
+		return m.shellView(t, l.main)
 	}
 	if !m.browsing() {
 		return m.sessionView(l.main)

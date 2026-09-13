@@ -16,18 +16,21 @@ import (
 )
 
 type tab struct {
-	browsing bool
-	profile  settings.Profile
-	id       int
-	name     string
-	cancel   context.CancelFunc
-	conn     *remote.Connection
-	dir      string
-	entries  []sftp.Entry
-	cursor   int
-	busy     bool
-	notice   string
-	failed   bool
+	ctx       context.Context
+	shell     *shellPane
+	showShell bool
+	browsing  bool
+	profile   settings.Profile
+	id        int
+	name      string
+	cancel    context.CancelFunc
+	conn      *remote.Connection
+	dir       string
+	entries   []sftp.Entry
+	cursor    int
+	busy      bool
+	notice    string
+	failed    bool
 }
 
 type Model struct {
@@ -115,11 +118,6 @@ type result struct {
 	refreshLocal bool
 }
 
-type shellFinished struct {
-	id  int
-	err error
-}
-
 func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.nextID++
@@ -130,7 +128,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 		m.active = len(m.tabs) - 1
 	}
 	t.id, t.profile, t.name = id, profile, profileName(profile)
-	t.cancel, t.busy = cancel, true
+	t.ctx, t.cancel, t.busy = ctx, cancel, true
 	t.report("Conectando…", nil)
 	m.focus = sessionPane
 	return func() tea.Msg {
@@ -141,6 +139,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 
 func (t *tab) disconnect() {
 	t.cancel()
+	t.shell, t.showShell = nil, false
 	t.id, t.conn, t.busy, t.browsing = 0, nil, false, false
 	t.dir, t.entries, t.cursor = "", nil, 0
 }
@@ -161,6 +160,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.preview != nil {
 			m.resizePreview()
 		}
+		m.resizeShells()
 	case localResult:
 		return m, m.finishLocal(msg)
 	case connected:
@@ -216,11 +216,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.openPreview(msg.label, msg.preview, msg.truncated)
 		}
 		return m, refresh
-	case shellFinished:
-		if t := m.find(msg.id); t != nil && t.conn != nil {
-			t.report("Sessão de terminal encerrada", msg.err)
-		}
+	case shellOpened:
+		return m, m.finishShellOpen(msg)
+	case shellOutput:
+		return m, m.updateShell(msg)
 	case tea.KeyPressMsg:
+		if m.shellFocused() {
+			m.shellKey(msg)
+			return m, nil
+		}
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
@@ -255,6 +259,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.mouse(msg.(tea.MouseMsg))
 		}
 	case tea.PasteMsg:
+		if m.shellFocused() {
+			m.pasteShell(msg.Content)
+			return m, nil
+		}
 		if m.form != nil && len(m.form.fields) > 0 {
 			f := m.form
 			var cmd tea.Cmd
@@ -296,7 +304,10 @@ func (m *Model) key(key string) tea.Cmd {
 			return m.editSession(t)
 		}
 	case "esc":
-		if t != nil && t.browsing {
+		if t != nil && t.showShell {
+			t.showShell = false
+			m.focus = sessionPane
+		} else if t != nil && t.browsing {
 			t.browsing = false
 			m.focus = sessionPane
 		}
@@ -319,11 +330,7 @@ func (m *Model) key(key string) tea.Cmd {
 			return m.start(disconnectAction, "Desconectar sessão", t.name, "", nil)
 		}
 	case "s":
-		if t != nil && t.conn != nil && !t.busy {
-			return tea.Exec(&remote.Shell{Connection: t.conn}, func(err error) tea.Msg {
-				return shellFinished{id: t.id, err: err}
-			})
-		}
+		return m.openShell(t)
 	default:
 		if !m.browsing() {
 			return m.sessionKey(t, key)
@@ -344,14 +351,14 @@ func (m *Model) key(key string) tea.Cmd {
 
 func (m *Model) browsing() bool {
 	t := m.current()
-	return t != nil && t.browsing
+	return t != nil && t.browsing && !t.showShell
 }
 
 func (m *Model) openSFTP(t *tab) tea.Cmd {
 	if t == nil || t.conn == nil || t.conn.Files == nil {
 		return nil
 	}
-	t.browsing = true
+	t.browsing, t.showShell = true, false
 	m.focus = remotePane
 	var local, remote tea.Cmd
 	if m.local.dir == "" && !m.local.busy {

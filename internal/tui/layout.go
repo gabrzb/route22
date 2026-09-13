@@ -17,6 +17,7 @@ const (
 	localPane
 	remotePane
 	paneCount
+	shellFocus
 )
 
 type layout struct {
@@ -91,6 +92,10 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			return m.key("n")
 		}
 		m.focus, panel, cursor, count, first = sessionPane, l.sidebar, &m.active, len(m.tabs), 3
+	case m.current() != nil && m.current().showShell:
+		if _, click := msg.(tea.MouseClickMsg); click && point.In(l.main) {
+			m.focus = shellFocus
+		}
 	case !m.browsing() && point.In(l.main):
 		if _, ok := msg.(tea.MouseClickMsg); ok && point.X > l.main.Min.X && point.X < l.main.Max.X-1 {
 			actions := m.sessionActions()

@@ -23,7 +23,8 @@ Para gerar um binário local, use `go build -o ssh-client ./cmd/ssh-client`.
 | `1` / `2` / `3` | Focar Conexões, Local ou Remoto |
 | `[` / `]` | Selecionar a sessão anterior ou a próxima |
 | `F5` | Enviar o arquivo selecionado no painel Local ou baixar o selecionado no Remoto |
-| `s` | Abrir o shell da conexão ativa. Use `exit` para voltar à interface |
+| `s` | Abrir ou retomar o shell SSH no painel principal |
+| `Ctrl+]` | Voltar à sessão sem encerrar o shell SSH. Use `s` para retomá-lo ou `exit` no shell para encerrá-lo |
 | `f` / `Esc` | Abrir o SFTP da sessão ou voltar à tela de sessão |
 | `e` | Editar a configuração da sessão selecionada |
 | `Delete` na barra lateral | Excluir a sessão selecionada e seu perfil salvo |
@@ -39,6 +40,8 @@ Para gerar um binário local, use `go build -o ssh-client ./cmd/ssh-client`.
 | `?` / `q` | Ver atalhos / sair |
 
 Na barra lateral, `●` indica uma sessão conectada, `◌` indica conexão em andamento e `○` indica sessão desconectada. Use `↑` e `↓` ou clique para selecionar uma sessão. Pressione `Enter` para reconectar uma aba inativa. Se a edição mudar a configuração de uma sessão conectada, salvar encerra a conexão atual. Os novos dados serão usados na próxima conexão. Nos painéis de arquivos, o mouse seleciona itens e a roda percorre a lista.
+
+O shell usa um PTY remoto dentro da interface e acompanha o redimensionamento do painel. A barra lateral continua disponível enquanto o shell está aberto. O painel interpreta sequências comuns de terminal. Aplicativos remotos de tela cheia podem precisar de recursos adicionais.
 
 O download sugere a pasta aberta no painel Local e permite editar o destino antes de confirmar. O envio usa o nome do arquivo local na pasta aberta no painel Remoto. As transferências são de arquivos individuais e preservam destinos existentes. A prévia exibe até 64 KiB de texto. A exclusão exige confirmação e só remove pastas vazias.
 
