@@ -16,6 +16,7 @@ import (
 )
 
 type tab struct {
+	savedID   int64
 	ctx       context.Context
 	shell     *shellPane
 	showShell bool
@@ -58,7 +59,14 @@ func New(ctx context.Context, store *settings.Store) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
+	sessions, err := store.Sessions()
+	if err != nil {
+		return nil, err
+	}
 	m := &Model{ctx: ctx, store: store, width: 80, height: 24}
+	for _, session := range sessions {
+		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
+	}
 	for i, theme := range themes {
 		if theme.name == name {
 			m.theme = i
@@ -122,11 +130,6 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.nextID++
 	id := m.nextID
-	if t == nil {
-		t = &tab{}
-		m.tabs = append(m.tabs, t)
-		m.active = len(m.tabs) - 1
-	}
 	t.id, t.profile, t.name = id, profile, profileName(profile)
 	t.ctx, t.cancel, t.busy = ctx, cancel, true
 	t.report("Conectando…", nil)
@@ -138,7 +141,9 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 }
 
 func (t *tab) disconnect() {
-	t.cancel()
+	if t.cancel != nil {
+		t.cancel()
+	}
 	t.shell, t.showShell = nil, false
 	t.id, t.conn, t.busy, t.browsing = 0, nil, false, false
 	t.dir, t.entries, t.cursor = "", nil, 0
@@ -327,7 +332,7 @@ func (m *Model) key(key string) tea.Cmd {
 		}
 	case "x":
 		if t != nil && (t.conn != nil || t.busy) {
-			return m.start(disconnectAction, "Desconectar sessão", t.name, "", nil)
+			return m.start(disconnectAction, "Desconectar sessão", profileDetails(t.profile), "", nil)
 		}
 	case "s":
 		return m.openShell(t)
@@ -406,7 +411,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 			return cmd
 		}
 	case "delete":
-		return m.start(deleteSessionAction, "Excluir sessão e perfil salvo", t.name, "", nil)
+		return m.start(deleteSessionAction, "Excluir sessão e perfil salvo", profileDetails(t.profile), "", nil)
 	}
 	return nil
 }

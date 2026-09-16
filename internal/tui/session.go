@@ -54,6 +54,9 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	}
 	p := themes[m.theme]
 	lines := []string{m.heading(title, true), colorStyle(p.muted).Render(status), ""}
+	if t != nil && t.profile.Alias != "" {
+		lines[2] = colorStyle(p.muted).Render(safeLine(profileEndpoint(t.profile)))
+	}
 	for _, action := range m.sessionActions() {
 		lines = append(lines, colorStyle(p.accent).Bold(true).Render("› "+action.label))
 	}
