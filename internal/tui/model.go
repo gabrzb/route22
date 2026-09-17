@@ -35,6 +35,7 @@ type tab struct {
 }
 
 type Model struct {
+	actionKey    string
 	focus        pane
 	local        localBrowser
 	store        *settings.Store
@@ -315,10 +316,18 @@ func (m *Model) key(key string) tea.Cmd {
 		} else if t != nil && t.browsing {
 			t.browsing = false
 			m.focus = sessionPane
+		} else if m.focus == sessionActionsFocus {
+			m.focus = sessionPane
 		}
 	case "f6":
 		if m.browsing() {
 			m.focus = (m.focus + 1) % paneCount
+		} else if t == nil || !t.showShell {
+			if m.focus == sessionActionsFocus {
+				m.focus = sessionPane
+			} else {
+				m.focus, m.actionKey = sessionActionsFocus, ""
+			}
 		}
 	case "1":
 		m.focus = sessionPane
@@ -338,7 +347,7 @@ func (m *Model) key(key string) tea.Cmd {
 		return m.openShell(t)
 	default:
 		if !m.browsing() {
-			return m.sessionKey(t, key)
+			return m.sessionScreenKey(t, key)
 		}
 		switch m.focus {
 		case sessionPane:
