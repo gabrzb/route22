@@ -1,6 +1,11 @@
 package tui
 
-import "image"
+import (
+	"image"
+	"slices"
+
+	tea "charm.land/bubbletea/v2"
+)
 
 const sessionActionRow = 4
 
@@ -38,6 +43,48 @@ func (m *Model) sessionActions() []sessionAction {
 	return append(actions, sessionAction{"Excluir sessão", "delete"})
 }
 
+func (m *Model) selectedAction(actions []sessionAction) int {
+	return max(0, slices.IndexFunc(actions, func(action sessionAction) bool {
+		return action.key == m.actionKey
+	}))
+}
+
+func (m *Model) sessionScreenKey(t *tab, key string) tea.Cmd {
+	if t != nil && t.showShell {
+		return m.sessionKey(t, key)
+	}
+	if m.focus != sessionActionsFocus {
+		if key == "right" {
+			m.focus, m.actionKey = sessionActionsFocus, ""
+			return nil
+		}
+		return m.sessionKey(t, key)
+	}
+	switch key {
+	case "left":
+		m.focus = sessionPane
+	case "enter":
+		actions := m.sessionActions()
+		return m.activateSessionAction(actions[m.selectedAction(actions)])
+	default:
+		actions := m.sessionActions()
+		if cursor, ok := moveCursor(key, m.selectedAction(actions), len(actions), len(actions)); ok {
+			m.actionKey = actions[cursor].key
+		}
+	}
+	return nil
+}
+
+func (m *Model) activateSessionAction(action sessionAction) tea.Cmd {
+	m.focus, m.actionKey = sessionActionsFocus, action.key
+	switch action.key {
+	case "enter", "delete":
+		return m.sessionKey(m.current(), action.key)
+	default:
+		return m.key(action.key)
+	}
+}
+
 func (m *Model) sessionView(rect image.Rectangle) string {
 	t := m.current()
 	title, status := "Sessões SSH", "Nenhuma sessão selecionada"
@@ -53,9 +100,15 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 		}
 	}
 	p := themes[m.theme]
-	lines := []string{m.heading(title, true), colorStyle(p.muted).Render(status), ""}
-	for _, action := range m.sessionActions() {
-		lines = append(lines, colorStyle(p.accent).Bold(true).Render("› "+action.label))
+	focused := m.focus == sessionActionsFocus
+	lines := []string{m.heading(title, focused), colorStyle(p.muted).Render(status), ""}
+	if t != nil && t.profile.Alias != "" {
+		lines[2] = colorStyle(p.muted).Render(safeLine(profileEndpoint(t.profile)))
 	}
-	return m.box(rect, lines, true)
+	actions := m.sessionActions()
+	selected := m.selectedAction(actions)
+	for i, action := range actions {
+		lines = append(lines, m.row(action.label, rect.Dx()-4, focused && i == selected, focused))
+	}
+	return m.box(rect, lines, focused)
 }

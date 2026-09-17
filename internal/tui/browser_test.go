@@ -40,9 +40,17 @@ func TestTransferUsesFocusedPane(t *testing.T) {
 }
 
 func TestDisconnectKeepsTabAndIgnoresPreviousAttempt(t *testing.T) {
-	m := &Model{ctx: context.Background(), width: 80, height: 24}
-	m.connect(remote.Options{Host: "servidor.test", Port: "22", User: "deploy"},
-		settings.Profile{Host: "servidor.test", Port: "22", User: "deploy"}, nil)
+	store, err := settings.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	m, err := New(context.Background(), store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.connectForm(settings.Profile{Host: "servidor.test", Port: "22", User: "deploy"})
+	m.submit(m.form)
 	tab := m.current()
 	oldID := tab.id
 	m.key("x")
@@ -104,15 +112,26 @@ func TestEditAndDeleteSessionPersistChanges(t *testing.T) {
 	}
 	_, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	session := &tab{profile: previous, name: profileName(previous), cancel: cancel,
-		conn: new(remote.Connection)}
+	savedID, err := store.AddSession(previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := new(remote.Connection)
+	session := &tab{savedID: savedID, profile: previous, name: profileName(previous), cancel: cancel, conn: conn}
 	m := &Model{width: 80, height: 24, store: store, tabs: []*tab{session}}
+
+	m.key("e")
+	m.form.fields[4].input.SetValue("Produção")
+	m.submit(m.form)
+	if session.conn != conn || session.name != "Produção" {
+		t.Fatal("changing the alias should rename the active session without disconnecting")
+	}
 
 	m.key("e")
 	m.form.fields[0].input.SetValue("novo.test")
 	m.submit(m.form)
 	expected := previous
-	expected.Host = "novo.test"
+	expected.Host, expected.Alias = "novo.test", "Produção"
 	saved, err := store.Profiles()
 	if err != nil || !slices.Equal(saved, []settings.Profile{expected}) {
 		t.Fatalf("persisted configuration = %+v, err = %v", saved, err)
@@ -126,5 +145,58 @@ func TestEditAndDeleteSessionPersistChanges(t *testing.T) {
 	saved, err = store.Profiles()
 	if err != nil || len(saved) != 0 || m.current() != nil {
 		t.Fatalf("session or saved profile remains after deletion: %+v, err = %v", saved, err)
+	}
+	sessions, err := store.Sessions()
+	if err != nil || len(sessions) != 0 {
+		t.Fatalf("deleted session would reappear after reopening: %+v, err = %v", sessions, err)
+	}
+}
+
+func TestReopensTabsInactiveWithTheirOwnAliases(t *testing.T) {
+	dir := t.TempDir()
+	store, err := settings.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	first, err := New(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, alias := range []string{"Deploy", "Logs"} {
+		first.connectForm(settings.Profile{Host: "server.test", Port: "22", User: "admin", Alias: alias})
+		if cmd := first.submit(first.form); cmd == nil {
+			t.Fatalf("session was not accepted: %+v", first.form)
+		}
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := settings.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	model, err := New(ctx, reopened)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(model.tabs) != 2 || model.tabs[0].name != "Deploy" || model.tabs[1].name != "Logs" {
+		t.Fatalf("both tabs should be restored with their alias: %+v", model.tabs)
+	}
+	for _, tab := range model.tabs {
+		if tab.conn != nil || tab.busy {
+			t.Fatal("restored sessions should stay disconnected")
+		}
+	}
+	if model.Init() != nil {
+		t.Fatal("startup should not connect any session")
+	}
+	model.key("tab")
+	model.key("enter")
+	if model.form == nil || model.form.fields[4].input.Value() != "Logs" {
+		t.Fatal("manual reconnection did not reuse the chosen tab's alias")
 	}
 }

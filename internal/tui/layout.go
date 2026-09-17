@@ -18,6 +18,7 @@ const (
 	remotePane
 	paneCount
 	shellFocus
+	sessionActionsFocus
 )
 
 type layout struct {
@@ -101,7 +102,7 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			actions := m.sessionActions()
 			index := point.Y - l.main.Min.Y - sessionActionRow
 			if index >= 0 && index < len(actions) {
-				return m.key(actions[index].key)
+				return m.activateSessionAction(actions[index])
 			}
 		}
 	case m.browsing() && point.In(l.local):

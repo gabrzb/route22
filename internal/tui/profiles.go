@@ -8,8 +8,22 @@ import (
 	"ssh-client/internal/settings"
 )
 
-func profileName(p settings.Profile) string {
+func profileEndpoint(p settings.Profile) string {
 	return p.User + "@" + net.JoinHostPort(p.Host, p.Port)
+}
+
+func profileName(p settings.Profile) string {
+	if p.Alias != "" {
+		return p.Alias
+	}
+	return profileEndpoint(p)
+}
+
+func profileDetails(p settings.Profile) string {
+	if p.Alias != "" {
+		return p.Alias + " (" + profileEndpoint(p) + ")"
+	}
+	return profileEndpoint(p)
 }
 
 func (m *Model) loadProfiles() {
@@ -39,7 +53,7 @@ func (m *Model) profileKey(key string) tea.Cmd {
 		if key == "enter" {
 			return m.connectForm(p)
 		}
-		cmd := m.start(forgetAction, "Esquecer servidor salvo", profileName(p), "", nil)
+		cmd := m.start(forgetAction, "Esquecer servidor salvo", profileDetails(p), "", nil)
 		m.form.profile = p
 		return cmd
 	}

@@ -96,12 +96,13 @@ func (m *Model) profilesView(rect image.Rectangle) string {
 const helpText = `Sessões SSH
 Tab / Shift+Tab    Próxima sessão / Sessão anterior
 [ / ]              Sessão anterior / Próxima sessão
-↑ ↓                Selecionar sessão na barra lateral
+← / → / F6         Mover foco entre a barra lateral e as ações
+↑ ↓ / Enter        Mover seleção / Executar ação
 n / p              Nova conexão / Servidores salvos
 s / f              Abrir terminal SSH / Abrir SFTP
 Ctrl+]             Sair do painel SSH mantendo o shell aberto
 e / x              Editar configuração / Desconectar
-Enter / Delete     Reconectar / Excluir sessão
+Enter / Delete     Reconectar / Excluir na barra lateral
 ● Conectada · ◌ Conectando · ○ Desconectada
 
 SFTP

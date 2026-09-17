@@ -73,6 +73,7 @@ func profileFields(p settings.Profile) []field {
 	return []field{
 		input("Host", p.Host, false), input("Porta", p.Port, false), input("Usuário", p.User, false),
 		input("Chave privada (opcional)", p.KeyPath, false),
+		input("Alias (opcional)", p.Alias, false),
 	}
 }
 
@@ -85,7 +86,7 @@ func (m *Model) connectForm(p settings.Profile) tea.Cmd {
 func (m *Model) editSession(t *tab) tea.Cmd {
 	detail := ""
 	if t.conn != nil {
-		detail = "Se a configuração mudar, salvar encerra a conexão atual."
+		detail = "Alterar host, porta, usuário ou chave encerra a conexão atual ao salvar."
 	}
 	cmd := m.start(editSessionAction, "Editar configuração da sessão", detail, "", profileFields(t.profile))
 	m.form.session = t
@@ -104,7 +105,7 @@ func (f *form) connection() (remote.Options, settings.Profile, error) {
 		return o, settings.Profile{}, err
 	}
 	host, port, err := net.SplitHostPort(address)
-	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath}, err
+	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(f.fields[4].input.Value())}, err
 }
 
 func (m *Model) start(a action, title, detail, target string, fields []field) tea.Cmd {
@@ -173,25 +174,41 @@ func (m *Model) submit(f *form) tea.Cmd {
 			f.err = err
 			return nil
 		}
+		t := f.session
 		if f.action == editSessionAction {
-			t := f.session
-			if err := m.store.UpdateProfile(t.profile, profile); err != nil {
+			previous := t.profile
+			if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, &previous); err != nil {
 				f.err = err
 				return nil
 			}
-			if t.profile != profile {
+			previous.Alias = profile.Alias
+			if previous != profile {
 				t.disconnect()
-				t.profile, t.name = profile, profileName(profile)
 				m.focus = sessionPane
 			}
+			t.profile, t.name = profile, profileName(profile)
 			m.form = nil
 			t.report("Configuração salva", nil)
 			return nil
 		}
-		options.Secret = f.fields[4].input.Value()
-		f.fields[4].input.Reset()
+		if t == nil {
+			savedID, err := m.store.AddSession(profile)
+			if err != nil {
+				f.err = err
+				return nil
+			}
+			t = &tab{savedID: savedID}
+			m.tabs = append(m.tabs, t)
+			m.active = len(m.tabs) - 1
+		} else if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, nil); err != nil {
+			f.err = err
+			return nil
+		}
+		secret := &f.fields[len(f.fields)-1].input
+		options.Secret = secret.Value()
+		secret.Reset()
 		m.form = nil
-		return m.connect(options, profile, f.session)
+		return m.connect(options, profile, t)
 	}
 
 	var value string
@@ -209,7 +226,7 @@ func (m *Model) submit(f *form) tea.Cmd {
 	t := m.current()
 	switch f.action {
 	case deleteSessionAction:
-		if err := m.store.DeleteProfile(t.profile); err != nil {
+		if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
 			f.err = err
 			return nil
 		}

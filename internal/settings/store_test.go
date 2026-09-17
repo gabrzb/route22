@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,7 +15,7 @@ func TestSavedSettingsSurviveReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := Profile{Host: "example.test", Port: "2222", User: "deploy", KeyPath: "~/my key"}
+	p := Profile{Host: "example.test", Port: "2222", User: "deploy", KeyPath: "~/my key", Alias: "Servidor de produção"}
 	t.Cleanup(func() { _ = first.Close() })
 	if err := first.SaveTheme("Âmbar"); err != nil {
 		t.Fatal(err)
@@ -67,13 +68,63 @@ func TestEditingProfileCannotOverwriteAnother(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	id, err := store.AddSession(first)
+	if err != nil {
+		t.Fatal(err)
+	}
 	conflict := second
 	conflict.KeyPath = "~/another-key"
-	if err := store.UpdateProfile(first, conflict); err == nil {
+	if err := store.UpdateSession(Session{ID: id, Profile: conflict}, &first); err == nil {
 		t.Fatal("editing a session replaced another saved profile")
 	}
 	profiles, err := store.Profiles()
 	if err != nil || !slices.Equal(profiles, []Profile{first, second}) {
 		t.Fatalf("conflicting edit changed profiles: %+v, err = %v", profiles, err)
+	}
+	sessions, err := store.Sessions()
+	if err != nil || !slices.Equal(sessions, []Session{{ID: id, Profile: first}}) {
+		t.Fatalf("conflicting edit changed the tab: %+v, err = %v", sessions, err)
+	}
+}
+
+func TestMigratesLegacySavedServersIntoTabsOnce(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "settings.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, seedErr := db.Exec(`
+		CREATE TABLE profiles (
+			host TEXT NOT NULL, port TEXT NOT NULL, username TEXT NOT NULL,
+			key_path TEXT NOT NULL, PRIMARY KEY (host, port, username)
+		);
+		INSERT INTO profiles VALUES ('legacy.test', '2222', 'deploy', '~/id_ed25519');
+	`)
+	closeErr := db.Close()
+	if seedErr != nil || closeErr != nil {
+		t.Fatalf("legacy database: setup = %v, close = %v", seedErr, closeErr)
+	}
+
+	want := Profile{Host: "legacy.test", Port: "2222", User: "deploy", KeyPath: "~/id_ed25519"}
+	first, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	profiles, err := first.Profiles()
+	if err != nil || !slices.Equal(profiles, []Profile{want}) {
+		t.Fatalf("legacy profile changed during migration: %+v, err = %v", profiles, err)
+	}
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	second, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	sessions, err := second.Sessions()
+	if err != nil || len(sessions) != 1 || sessions[0].Profile != want {
+		t.Fatalf("legacy profile should import as exactly one tab: %+v, err = %v", sessions, err)
 	}
 }

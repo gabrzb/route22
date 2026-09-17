@@ -12,7 +12,12 @@ import (
 )
 
 type Profile struct {
-	Host, Port, User, KeyPath string
+	Host, Port, User, KeyPath, Alias string
+}
+
+type Session struct {
+	ID int64
+	Profile
 }
 
 type Store struct{ db *sql.DB }
@@ -56,13 +61,26 @@ func open(path string) (*Store, error) {
 		return nil, err
 	}
 
-	dsn := url.URL{Scheme: "file", Path: path, RawQuery: "_pragma=busy_timeout(1500)"}
+	dsn := url.URL{Scheme: "file", Path: path, RawQuery: "_pragma=busy_timeout(1500)&_txlock=immediate"}
 	db, err := sql.Open("sqlite", dsn.String())
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	_, err = db.Exec(`
+	if err := initialize(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return &Store{db}, nil
+}
+
+func initialize(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec(`
 		CREATE TABLE IF NOT EXISTS settings (
 			key TEXT PRIMARY KEY,
 			value TEXT NOT NULL
@@ -72,14 +90,47 @@ func open(path string) (*Store, error) {
 			port TEXT NOT NULL,
 			username TEXT NOT NULL,
 			key_path TEXT NOT NULL,
+			alias TEXT NOT NULL DEFAULT '',
 			PRIMARY KEY (host, port, username)
 		);
 	`)
 	if err != nil {
-		_ = db.Close()
-		return nil, err
+		return err
 	}
-	return &Store{db}, nil
+	var hasAlias bool
+	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('profiles') WHERE name = 'alias')`).Scan(&hasAlias); err != nil {
+		return err
+	}
+	if !hasAlias {
+		if _, err := tx.Exec("ALTER TABLE profiles ADD COLUMN alias TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
+	}
+
+	var hasSessions bool
+	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'sessions')`).Scan(&hasSessions); err != nil {
+		return err
+	}
+	if !hasSessions {
+		// Import saved servers once, including installations that predate persistent tabs.
+		_, err := tx.Exec(`
+			CREATE TABLE sessions (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				host TEXT NOT NULL,
+				port TEXT NOT NULL,
+				username TEXT NOT NULL,
+				key_path TEXT NOT NULL,
+				alias TEXT NOT NULL
+			);
+			INSERT INTO sessions (host, port, username, key_path, alias)
+				SELECT host, port, username, key_path, alias FROM profiles
+				ORDER BY host, username, port;
+		`)
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -100,23 +151,16 @@ func (s *Store) SaveTheme(theme string) error {
 }
 
 func (s *Store) SaveProfile(p Profile) error {
-	_, err := s.db.Exec(`INSERT INTO profiles (host, port, username, key_path) VALUES (?, ?, ?, ?)
-		ON CONFLICT (host, port, username) DO UPDATE SET key_path = excluded.key_path`,
-		p.Host, p.Port, p.User, p.KeyPath)
+	_, err := s.db.Exec(`INSERT INTO profiles (host, port, username, key_path, alias) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (host, port, username) DO UPDATE SET key_path = excluded.key_path, alias = excluded.alias`,
+		p.Host, p.Port, p.User, p.KeyPath, p.Alias)
 	return err
 }
 
-// UpdateProfile replaces the saved endpoint or creates it if the session was never saved.
-func (s *Store) UpdateProfile(previous, next Profile) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	result, err := tx.Exec(`UPDATE OR IGNORE profiles SET host = ?, port = ?, username = ?, key_path = ?
+func updateProfile(tx *sql.Tx, previous, next Profile) error {
+	result, err := tx.Exec(`UPDATE OR IGNORE profiles SET host = ?, port = ?, username = ?, key_path = ?, alias = ?
 		WHERE host = ? AND port = ? AND username = ?`,
-		next.Host, next.Port, next.User, next.KeyPath, previous.Host, previous.Port, previous.User)
+		next.Host, next.Port, next.User, next.KeyPath, next.Alias, previous.Host, previous.Port, previous.User)
 	if err != nil {
 		return err
 	}
@@ -125,8 +169,8 @@ func (s *Store) UpdateProfile(previous, next Profile) error {
 		return err
 	}
 	if changed == 0 {
-		result, err = tx.Exec(`INSERT OR IGNORE INTO profiles (host, port, username, key_path) VALUES (?, ?, ?, ?)`,
-			next.Host, next.Port, next.User, next.KeyPath)
+		result, err = tx.Exec(`INSERT OR IGNORE INTO profiles (host, port, username, key_path, alias) VALUES (?, ?, ?, ?, ?)`,
+			next.Host, next.Port, next.User, next.KeyPath, next.Alias)
 		if err != nil {
 			return err
 		}
@@ -138,7 +182,7 @@ func (s *Store) UpdateProfile(previous, next Profile) error {
 			return errors.New("já existe um perfil salvo para esse host, porta e usuário")
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *Store) DeleteProfile(p Profile) error {
@@ -147,7 +191,7 @@ func (s *Store) DeleteProfile(p Profile) error {
 }
 
 func (s *Store) Profiles() ([]Profile, error) {
-	rows, err := s.db.Query("SELECT host, port, username, key_path FROM profiles ORDER BY host, username, port")
+	rows, err := s.db.Query("SELECT host, port, username, key_path, alias FROM profiles ORDER BY host, username, port")
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +199,7 @@ func (s *Store) Profiles() ([]Profile, error) {
 	var profiles []Profile
 	for rows.Next() {
 		var p Profile
-		if err := rows.Scan(&p.Host, &p.Port, &p.User, &p.KeyPath); err != nil {
+		if err := rows.Scan(&p.Host, &p.Port, &p.User, &p.KeyPath, &p.Alias); err != nil {
 			return nil, err
 		}
 		profiles = append(profiles, p)

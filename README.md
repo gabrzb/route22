@@ -1,6 +1,6 @@
 # SSH Client
 
-Cliente SSH e SFTP para terminal, escrito em Go com Bubble Tea, Bubbles e Lip Gloss. A barra lateral lista as sessões SSH. Cada sessão abre na própria tela de conexão. Ao abrir o SFTP, os painéis Local e Remoto mostram as pastas disponíveis para navegação e transferência.
+Cliente SSH e SFTP para terminal, escrito em Go com Bubble Tea, Bubbles e Lip Gloss. A barra lateral lista as sessões SSH pelo alias, quando definido. Cada sessão abre na própria tela de conexão. Ao abrir o SFTP, os painéis Local e Remoto mostram as pastas disponíveis para navegação e transferência.
 
 ## Executar
 
@@ -19,7 +19,8 @@ Para gerar um binário local, use `go build -o ssh-client ./cmd/ssh-client`.
 | `n` | Criar conexão |
 | `p` | Abrir servidores salvos. Use `Enter` para carregar um perfil ou `Delete` para esquecê-lo |
 | `Tab` / `Shift+Tab` | Selecionar a próxima sessão ou a anterior |
-| `F6` | Mover o foco entre Conexões, Local e Remoto dentro do SFTP |
+| `←` / `→` | Mover o foco entre a barra lateral e as ações da sessão |
+| `F6` | Alternar o foco na tela de sessão ou entre os painéis do SFTP |
 | `1` / `2` / `3` | Focar Conexões, Local ou Remoto |
 | `[` / `]` | Selecionar a sessão anterior ou a próxima |
 | `F5` | Enviar o arquivo selecionado no painel Local ou baixar o selecionado no Remoto |
@@ -39,7 +40,7 @@ Para gerar um binário local, use `go build -o ssh-client ./cmd/ssh-client`.
 | `t` | Alternar entre Sem tema, Oceano, Âmbar e Claro |
 | `?` / `q` | Ver atalhos / sair |
 
-Na barra lateral, `●` indica uma sessão conectada, `◌` indica conexão em andamento e `○` indica sessão desconectada. Use `↑` e `↓` ou clique para selecionar uma sessão. Pressione `Enter` para reconectar uma aba inativa. Se a edição mudar a configuração de uma sessão conectada, salvar encerra a conexão atual. Os novos dados serão usados na próxima conexão. Nos painéis de arquivos, o mouse seleciona itens e a roda percorre a lista.
+Na barra lateral, `●` indica uma sessão conectada, `◌` indica conexão em andamento e `○` indica sessão desconectada. Use `↑` e `↓` ou clique para selecionar uma sessão. As abas são restauradas desconectadas ao reabrir o aplicativo. Pressione `Enter` ou selecione **Reconectar** para ativar uma aba. Na tela da sessão, pressione `→` para focar as ações, use `↑` e `↓` e pressione `Enter` para executar a ação selecionada. O campo **Alias** está disponível na criação e na edição. Alterar apenas o alias mantém a conexão aberta. Alterar host, porta, usuário ou chave encerra a conexão atual ao salvar. Nos painéis de arquivos, o mouse seleciona itens e a roda percorre a lista.
 
 O shell usa um PTY remoto dentro da interface e acompanha o redimensionamento do painel. A barra lateral continua disponível enquanto o shell está aberto. O painel interpreta sequências comuns de terminal. Aplicativos remotos de tela cheia podem precisar de recursos adicionais.
 
@@ -55,7 +56,7 @@ O servidor precisa constar em `~/.ssh/known_hosts` ou em `/etc/ssh/ssh_known_hos
 
 A primeira abertura usa as cores do terminal. Um tema escolhido com `t` é lembrado nas próximas execuções.
 
-O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema e os dados dos servidores autenticados ou editados (host, porta, usuário e caminho de chave). Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco.
+O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema, as abas de sessão e os perfis salvos com alias, host, porta, usuário e caminho da chave. Na primeira abertura após a atualização, os servidores já salvos aparecem como abas inativas. Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco.
 
 ## Estrutura e validação
 
