@@ -49,17 +49,18 @@ func (m *Model) View() tea.View {
 		return terminalView(message, false)
 	}
 	l := m.layout()
-	title := colorStyle(p.accent).Bold(true).Render(" SSH Client")
+	title := " " + m.actionStyle(false).Render(">_") + " " + lipgloss.NewStyle().Bold(true).Render("SSH Client")
 	if t := m.current(); t != nil {
 		title += "  /  " + safeLine(t.name)
 	}
 	header := align(title, colorStyle(p.muted).Render(p.name+" "), m.width)
+	rule := colorStyle(p.muted).Faint(true).Render(strings.Repeat("─", m.width))
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
 	out := colorStyle(p.text)
 	if p.background != nil {
 		out = out.Background(p.background)
 	}
-	v := terminalView(out.Render(header+"\n\n"+content+"\n"+m.footer()), m.form != nil || !m.overlay())
+	v := terminalView(out.Render(header+"\n"+rule+"\n"+content+"\n"+m.footer()), m.form != nil || !m.overlay())
 	if m.shellFocused() && m.current().shell.screen != nil {
 		if cursor, visible := m.current().shell.screen.Cursor(); visible {
 			v.Cursor = tea.NewCursor(l.main.Min.X+2+cursor.X, l.main.Min.Y+2+cursor.Y)
@@ -85,11 +86,16 @@ func align(left, right string, width int) string {
 func (m *Model) box(rect image.Rectangle, lines []string, focused bool) string {
 	p := themes[m.theme]
 	width, height := rect.Dx()-4, rect.Dy()-2
-	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Width(rect.Dx()).Height(rect.Dy())
-	if focused && p.accent != nil {
-		box = box.BorderForeground(p.accent)
-	} else if p.muted != nil {
-		box = box.BorderForeground(p.muted)
+	border, borderColor := lipgloss.RoundedBorder(), p.muted
+	if focused {
+		borderColor = p.accent
+		if p.accent == nil {
+			border = lipgloss.ThickBorder()
+		}
+	}
+	box := lipgloss.NewStyle().Border(border).Width(rect.Dx()).Height(rect.Dy())
+	if borderColor != nil {
+		box = box.BorderForeground(borderColor)
 	}
 	for i := range lines {
 		lines[i] = " " + clip(lines[i], width)
@@ -103,6 +109,22 @@ func (m *Model) heading(title string, focused bool) string {
 		return colorStyle(p.accent).Bold(true).Render("▸ " + title)
 	}
 	return lipgloss.NewStyle().Bold(true).Render(title)
+}
+
+func (m *Model) actionStyle(danger bool) lipgloss.Style {
+	p := themes[m.theme]
+	if danger {
+		return colorStyle(p.error).Bold(true)
+	}
+	return colorStyle(p.accent).Bold(true)
+}
+
+func (m *Model) withCount(title string, count, width int) string {
+	total := fmt.Sprint(count)
+	if ansi.StringWidth(title)+len(total)+2 > width {
+		return title
+	}
+	return align(title, colorStyle(themes[m.theme].muted).Render(total), width)
 }
 
 func (m *Model) row(label string, width int, selected, focused bool) string {
@@ -122,12 +144,19 @@ func (m *Model) row(label string, width int, selected, focused bool) string {
 	return style.Render(label)
 }
 
-func sessionIcon(t *tab) string {
+func (m *Model) activityIcon() string {
+	if m.activity != nil {
+		return m.activity.View()
+	}
+	return "◌"
+}
+
+func (m *Model) sessionIcon(t *tab) string {
 	switch {
 	case t.conn != nil:
 		return "●"
 	case t.busy:
-		return "◌"
+		return m.activityIcon()
 	default:
 		return "○"
 	}
@@ -138,16 +167,16 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 	p := themes[m.theme]
 	muted := colorStyle(p.muted)
 	width, rows := rect.Dx()-4, rect.Dy()-4
-	lines := []string{m.heading("Conexões", focused), ""}
+	lines := []string{m.withCount(m.heading("Conexões", focused), len(m.tabs), width), ""}
 	if len(m.tabs) == 0 {
 		lines = append(lines, muted.Render("Sem conexões"))
 	} else {
-		lines[1] = colorStyle(p.accent).Bold(true).Render("+ Nova")
+		lines[1] = m.actionStyle(false).Render("+ Nova")
 	}
 	start := windowStart(m.active, rows)
 	for i := start; i < min(len(m.tabs), start+rows); i++ {
 		t := m.tabs[i]
-		icon := sessionIcon(t)
+		icon := m.sessionIcon(t)
 		label := icon + " " + safeLine(t.name)
 		lines = append(lines, m.row(label, width, i == m.active, focused))
 	}
@@ -163,7 +192,12 @@ func (m *Model) mainView(l layout) string {
 	case m.form != nil:
 		return m.dialog(l.main)
 	case m.preview != nil:
-		lines := []string{m.heading(safeLine(m.title), true), ""}
+		title := m.heading(safeLine(m.title), true)
+		if m.preview.TotalLineCount() > m.preview.VisibleLineCount() {
+			position := fmt.Sprintf("%.0f%%", 100*m.preview.ScrollPercent())
+			title = align(title, colorStyle(themes[m.theme].muted).Render(position), m.dialogWidth())
+		}
+		lines := []string{title, ""}
 		lines = append(lines, strings.Split(m.preview.View(), "\n")...)
 		return m.box(l.main, lines, true)
 	case m.showProfiles:
@@ -194,24 +228,42 @@ func entryLabel(name string, dir, regular bool) string {
 	}
 }
 
-func (m *Model) fileHeader(title, dir string, width int, focused bool) []string {
+func (m *Model) fileHeader(title, dir string, count, width int, focused, sizes bool) []string {
 	muted := colorStyle(themes[m.theme].muted)
-	return []string{
-		m.heading(title, focused),
-		muted.Render(pathLine(safeLine(dir), width)),
-		muted.Render("Nome"),
+	columns := "  Nome"
+	if sizes {
+		columns = align(columns, "Tamanho", width)
 	}
+	return []string{
+		m.withCount(m.heading(title, focused), count, width),
+		muted.Render(pathLine(safeLine(dir), width)),
+		muted.Render(columns),
+	}
+}
+
+func fileSize(size uint64) string {
+	if size < 1024 {
+		return fmt.Sprintf("%d B", size)
+	}
+	value := float64(size) / 1024
+	for _, unit := range []string{"KiB", "MiB", "GiB", "TiB", "PiB"} {
+		if value < 1024 {
+			return strings.Replace(fmt.Sprintf("%.1f %s", value, unit), ".", ",", 1)
+		}
+		value /= 1024
+	}
+	return strings.Replace(fmt.Sprintf("%.1f EiB", value), ".", ",", 1)
 }
 
 func (m *Model) localView(rect image.Rectangle) string {
 	l := m.local
 	focused := m.focus == localPane
 	width, rows := rect.Dx()-4, rect.Dy()-5
-	lines := m.fileHeader("Local", l.dir, width, focused)
+	lines := m.fileHeader("Local", l.dir, len(l.entries), width, focused, false)
 	if len(l.entries) == 0 {
 		switch {
 		case l.busy:
-			lines = append(lines, "Carregando…")
+			lines = append(lines, m.activityIcon()+" Carregando…")
 		case l.dir != "":
 			lines = append(lines, "Pasta vazia")
 		case l.err != nil:
@@ -230,10 +282,11 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	t := m.current()
 	focused := m.focus == remotePane
 	width, rows := rect.Dx()-4, rect.Dy()-5
-	lines := m.fileHeader("Remoto", t.dir, width, focused)
+	showSize := width >= 22
+	lines := m.fileHeader("Remoto", t.dir, len(t.entries), width, focused, showSize)
 	switch {
 	case t.busy && t.dir == "":
-		lines = append(lines, "Carregando…")
+		lines = append(lines, m.activityIcon()+" Carregando…")
 	case t.dir == "":
 		lines = append(lines, "Pasta indisponível")
 	case len(t.entries) == 0:
@@ -243,8 +296,8 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	for i := start; i < min(len(t.entries), start+rows); i++ {
 		entry := t.entries[i]
 		label := entryLabel(entry.Name, entry.IsDir(), entry.IsFile())
-		if entry.IsFile() && width >= 22 {
-			label = align(label, fmt.Sprintf("%d B", entry.Size), width-2)
+		if entry.IsFile() && showSize {
+			label = align(label, fileSize(entry.Size), width-2)
 		}
 		lines = append(lines, m.row(label, width, i == t.cursor, focused))
 	}
@@ -258,13 +311,20 @@ func (m *Model) footer() string {
 	t := m.current()
 	if t != nil {
 		status = t.notice
+		if t.busy && status != "" {
+			status = m.activityIcon() + " " + status
+		}
 		if t.failed {
 			statusStyle = colorStyle(p.error).Bold(true)
 		}
 	}
-	if m.browsing() && m.focus == localPane && m.local.err != nil {
-		status = m.local.err.Error()
-		statusStyle = colorStyle(p.error).Bold(true)
+	if m.browsing() && m.focus == localPane {
+		if m.local.busy {
+			status = m.activityIcon() + " Lendo arquivos locais"
+		} else if m.local.err != nil {
+			status = m.local.err.Error()
+			statusStyle = colorStyle(p.error).Bold(true)
+		}
 	}
 	if m.settingsErr != nil {
 		status = "SQLite: " + m.settingsErr.Error()
@@ -276,7 +336,7 @@ func (m *Model) footer() string {
 		lines[i] = " " + statusStyle.Render(clip(notice[i], m.width-2))
 	}
 	if !m.overlay() {
-		lines[2] = colorStyle(p.muted).Render(" ? Ajuda")
+		lines[2] = " " + m.actionStyle(false).Render("?") + colorStyle(p.muted).Render(" Ajuda")
 	}
 	return strings.Join(lines, "\n")
 }

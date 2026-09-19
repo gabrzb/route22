@@ -41,7 +41,9 @@ func (m *Model) dialog(rect image.Rectangle) string {
 	for len(lines) < height-1 {
 		lines = append(lines, "")
 	}
-	lines = append(lines, m.heading(f.confirmButton(), false)+"  "+cancelButton)
+	confirm := m.actionStyle(f.action == deleteSessionAction || f.action == deleteFileAction ||
+		f.action == deleteDirAction || f.action == forgetAction)
+	lines = append(lines, confirm.Render(f.confirmButton())+"  "+muted.Render(cancelButton))
 	return m.box(rect, lines, true)
 }
 
@@ -92,30 +94,3 @@ func (m *Model) profilesView(rect image.Rectangle) string {
 	}
 	return m.box(rect, lines, true)
 }
-
-const helpText = `Sessões SSH
-Tab / Shift+Tab    Próxima sessão / Sessão anterior
-[ / ]              Sessão anterior / Próxima sessão
-← / → / F6         Mover foco entre a barra lateral e as ações
-↑ ↓ / Enter        Mover seleção / Executar ação
-n / p              Nova conexão / Servidores salvos
-s / f              Abrir terminal SSH / Abrir SFTP
-Ctrl+]             Sair do painel SSH mantendo o shell aberto
-e / x              Editar configuração / Desconectar
-Enter / Delete     Reconectar / Excluir na barra lateral
-● Conectada · ◌ Conectando · ○ Desconectada
-
-SFTP
-F6                 Alternar o foco
-1 / 2 / 3          Conexões / Local / Remoto
-↑ ↓ / Enter        Selecionar / Abrir
-← / g / r          Pasta pai / Ir para pasta / Atualizar
-F5 / u / d         Transferir / Enviar / Baixar
-m / F2 / Delete    Criar pasta / Renomear / Excluir
-Esc                Voltar à sessão SSH
-
-Formulários e listas
-Tab / Enter / Esc  Próximo campo / Confirmar / Cancelar
-Enter / Delete     Conectar / Esquecer servidor salvo
-↑ ↓ / Esc          Rolar a prévia ou a ajuda / Fechar
-t / q              Trocar tema / Sair`
