@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
@@ -52,5 +53,53 @@ func TestRequiresTrustedHostKey(t *testing.T) {
 	}
 	if err := verify("unknown.test:2222", addr, trusted); err == nil {
 		t.Fatal("unknown host was accepted")
+	}
+}
+
+func TestSavedConnectionPromptsForPasswordWhenOffered(t *testing.T) {
+	t.Setenv("SSH_AUTH_SOCK", "")
+	methods, socket, err := authentication(context.Background(), Options{PromptForPassword: true})
+	if err != nil || socket != nil {
+		t.Fatalf("password fallback could not be prepared: %v", err)
+	}
+
+	serverSocket, clientSocket := socketPair(t)
+	_, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	received := make(chan bool, 1)
+	config := &ssh.ServerConfig{
+		PasswordCallback: func(_ ssh.ConnMetadata, _ []byte) (*ssh.Permissions, error) {
+			received <- true
+			return nil, errors.New("unexpected password")
+		},
+	}
+	config.AddHostKey(signer)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		conn, _, _, err := ssh.NewServerConn(serverSocket, config)
+		if err == nil {
+			_ = conn.Close()
+		}
+	}()
+
+	conn, _, _, err := ssh.NewClientConn(clientSocket, "server.test:22", &ssh.ClientConfig{
+		User: "deploy", HostKeyCallback: ssh.FixedHostKey(signer.PublicKey()), Auth: methods,
+	})
+	if conn != nil {
+		_ = conn.Close()
+	}
+	if !errors.Is(err, ErrPasswordRequired) {
+		t.Fatalf("missing password prompt: %v", err)
+	}
+	<-done
+	if len(received) != 0 {
+		t.Fatal("the prompt should be requested before a password is sent")
 	}
 }

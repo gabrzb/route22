@@ -25,7 +25,13 @@ import (
 
 type Options struct {
 	Host, Port, User, KeyPath, Secret string
+	PromptForPassword                 bool
 }
+
+var (
+	ErrPasswordRequired   = errors.New("senha SSH necessária")
+	ErrPassphraseRequired = errors.New("passphrase da chave privada necessária")
+)
 
 type Connection struct {
 	socket net.Conn
@@ -140,7 +146,10 @@ func authMethod(ctx context.Context, o Options) (ssh.AuthMethod, io.Closer, erro
 		}
 		signer, err := ssh.ParsePrivateKey(key)
 		var locked *ssh.PassphraseMissingError
-		if errors.As(err, &locked) && o.Secret != "" {
+		if errors.As(err, &locked) {
+			if o.Secret == "" {
+				return nil, nil, ErrPassphraseRequired
+			}
 			pass := []byte(o.Secret)
 			defer clear(pass)
 			signer, err = ssh.ParsePrivateKeyWithPassphrase(key, pass)
@@ -154,10 +163,16 @@ func authMethod(ctx context.Context, o Options) (ssh.AuthMethod, io.Closer, erro
 	default:
 		p := os.Getenv("SSH_AUTH_SOCK")
 		if p == "" {
+			if o.PromptForPassword {
+				return nil, nil, nil
+			}
 			return nil, nil, errors.New("informe uma chave ou senha, ou inicie o ssh-agent")
 		}
 		c, err := (&net.Dialer{}).DialContext(ctx, "unix", p)
 		if err != nil {
+			if o.PromptForPassword {
+				return nil, nil, nil
+			}
 			return nil, nil, fmt.Errorf("conectar ao ssh-agent: %w", err)
 		}
 		if deadline, ok := ctx.Deadline(); ok {
@@ -165,6 +180,24 @@ func authMethod(ctx context.Context, o Options) (ssh.AuthMethod, io.Closer, erro
 		}
 		return ssh.PublicKeysCallback(agent.NewClient(c).Signers), c, nil
 	}
+}
+
+func authentication(ctx context.Context, o Options) ([]ssh.AuthMethod, io.Closer, error) {
+	method, socket, err := authMethod(ctx, o)
+	if err != nil {
+		return nil, nil, err
+	}
+	var methods []ssh.AuthMethod
+	if method != nil {
+		methods = append(methods, method)
+	}
+	if o.PromptForPassword && o.KeyPath == "" && o.Secret == "" {
+		// The callback runs only if the verified server offers password login.
+		methods = append(methods, ssh.PasswordCallback(func() (string, error) {
+			return "", ErrPasswordRequired
+		}))
+	}
+	return methods, socket, nil
 }
 
 func Dial(ctx context.Context, o Options) (*Connection, error) {
@@ -178,7 +211,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	}
 	connect, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	auth, agentSocket, err := authMethod(connect, o)
+	auth, agentSocket, err := authentication(connect, o)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +243,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 		HostKeyAlgorithms: preferredHostKeys(verify, address, socket.RemoteAddr(), algorithms.HostKeys),
 		User:              o.User,
 		HostKeyCallback:   verify,
-		Auth:              []ssh.AuthMethod{auth},
+		Auth:              auth,
 	}
 	transport, channels, requests, err := ssh.NewClientConn(socket, address, config)
 	if err != nil {
