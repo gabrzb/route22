@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"image"
 	"strings"
 
@@ -10,7 +11,7 @@ import (
 
 func (m *Model) dialog(rect image.Rectangle) string {
 	f := m.form
-	p := themes[m.theme]
+	p := m.colors()
 	muted := colorStyle(p.muted)
 	width, height := rect.Dx()-4, rect.Dy()-2
 	lines := []string{m.heading(f.title, true)}
@@ -23,24 +24,44 @@ func (m *Model) dialog(rect image.Rectangle) string {
 			lines = append(lines, muted.Render("…"+detail[len(detail)-1]))
 		}
 	}
+	rule := muted.Faint(true).Render(strings.Repeat("─", width))
 	if len(f.fields) > 0 {
-		visible := max(1, (height-len(lines)-2)/2)
+		lines = append(lines, rule)
+		step := 2
+		if formColumns(width) {
+			step = 1
+		}
+		reserved := 2
+		if f.err != nil {
+			reserved++
+		}
+		visible := max(1, (height-len(lines)-reserved)/step)
+		if len(f.fields) > visible {
+			position := muted.Render(fmt.Sprintf("%d/%d", f.focus+1, len(f.fields)))
+			lines[0] = align(lines[0], position, width)
+		}
 		start := windowStart(f.focus, visible)
 		for i := start; i < min(len(f.fields), start+visible); i++ {
 			field := f.fields[i]
-			style := muted
+			label, style := "  "+field.label, muted
 			if i == f.focus {
-				style = colorStyle(p.accent).Bold(true)
+				label, style = "› "+field.label, colorStyle(p.accent).Bold(true)
 			}
-			lines = append(lines, style.Render(field.label), field.input.View())
+			if step == 1 {
+				pad := strings.Repeat(" ", max(1, formLabelWidth-ansi.StringWidth(label)))
+				lines = append(lines, style.Render(label)+pad+field.input.View())
+			} else {
+				lines = append(lines, style.Render(label), "  "+field.input.View())
+			}
 		}
 	}
 	if f.err != nil {
 		lines = append(lines, colorStyle(p.error).Bold(true).Render(safeLine(f.err.Error())))
 	}
-	for len(lines) < height-1 {
+	for len(lines) < height-2 {
 		lines = append(lines, "")
 	}
+	lines = append(lines, rule)
 	confirm := m.actionStyle(f.action == deleteSessionAction || f.action == deleteFileAction ||
 		f.action == deleteDirAction || f.action == forgetAction)
 	lines = append(lines, confirm.Render(f.confirmButton())+"  "+muted.Render(cancelButton))
@@ -51,7 +72,7 @@ const cancelButton = "[Cancelar]"
 
 func (f *form) confirmButton() string {
 	switch f.action {
-	case connectAction:
+	case connectAction, authenticateAction:
 		return "[Conectar]"
 	case editSessionAction:
 		return "[Salvar]"

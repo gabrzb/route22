@@ -5,6 +5,9 @@ import (
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
+
+	"ssh-client/internal/remote"
+	"ssh-client/internal/settings"
 )
 
 const sessionActionRow = 4
@@ -13,6 +16,37 @@ type sessionAction struct {
 	label string
 	key   string
 	icon  string
+}
+
+func (m *Model) addSession(profile settings.Profile) (*tab, error) {
+	savedID, err := m.store.AddSession(profile)
+	if err != nil {
+		return nil, err
+	}
+	t := &tab{savedID: savedID, profile: profile, name: profileName(profile)}
+	m.tabs = append(m.tabs, t)
+	m.active = len(m.tabs) - 1
+	return t, nil
+}
+
+func connectionOptions(p settings.Profile) remote.Options {
+	return remote.Options{Host: p.Host, Port: p.Port, User: p.User, KeyPath: p.KeyPath}
+}
+
+func (m *Model) resumeSession(t *tab) tea.Cmd {
+	if t.conn != nil {
+		if m.browsing() {
+			m.focus = remotePane
+			return nil
+		}
+		return m.openShell(t)
+	}
+	if t.busy {
+		return nil
+	}
+	o := connectionOptions(t.profile)
+	o.PromptForPassword = true
+	return m.connect(o, t.profile, t)
 }
 
 func (m *Model) sessionActions() []sessionAction {
@@ -101,7 +135,7 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 		}
 		status = m.sessionIcon(t) + " " + status
 	}
-	p := themes[m.theme]
+	p := m.colors()
 	focused := m.focus == sessionActionsFocus
 	lines := []string{m.heading(title, focused), colorStyle(p.muted).Render(status), ""}
 	if t != nil && t.profile.Alias != "" {

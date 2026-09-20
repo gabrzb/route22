@@ -3,6 +3,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -36,26 +37,27 @@ type tab struct {
 }
 
 type Model struct {
-	activity     *spinner.Model
-	actionKey    string
-	focus        pane
-	local        localBrowser
-	store        *settings.Store
-	profiles     []settings.Profile
-	profileIndex int
-	showProfiles bool
-	settingsErr  error
-	ctx          context.Context
-	tabs         []*tab
-	active       int
-	nextID       int
-	width        int
-	height       int
-	theme        int
-	form         *form
-	preview      *viewport.Model
-	title        string
-	showHelp     bool
+	lightTerminal bool
+	activity      *spinner.Model
+	actionKey     string
+	focus         pane
+	local         localBrowser
+	store         *settings.Store
+	profiles      []settings.Profile
+	profileIndex  int
+	showProfiles  bool
+	settingsErr   error
+	ctx           context.Context
+	tabs          []*tab
+	active        int
+	nextID        int
+	width         int
+	height        int
+	theme         int
+	form          *form
+	preview       *viewport.Model
+	title         string
+	showHelp      bool
 }
 
 func New(ctx context.Context, store *settings.Store) (*Model, error) {
@@ -80,7 +82,12 @@ func New(ctx context.Context, store *settings.Store) (*Model, error) {
 	return m, nil
 }
 
-func (m *Model) Init() tea.Cmd { return nil }
+func (m *Model) Init() tea.Cmd {
+	if m.theme != 0 {
+		return tea.RequestBackgroundColor
+	}
+	return nil
+}
 
 func (m *Model) current() *tab {
 	if len(m.tabs) == 0 {
@@ -107,9 +114,10 @@ func (t *tab) report(message string, err error) {
 }
 
 type connected struct {
-	id   int
-	conn *remote.Connection
-	err  error
+	id              int
+	conn            *remote.Connection
+	err             error
+	promptOnFailure bool
 }
 
 type disconnected struct {
@@ -140,7 +148,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	m.focus = sessionPane
 	return func() tea.Msg {
 		conn, err := remote.Dial(ctx, options)
-		return connected{id: id, conn: conn, err: err}
+		return connected{id: id, conn: conn, err: err, promptOnFailure: options.PromptForPassword}
 	}
 }
 
@@ -194,6 +202,14 @@ func (m *Model) hasWork() bool {
 
 func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
+	case tea.BackgroundColorMsg:
+		m.lightTerminal = !msg.IsDark()
+		if m.form != nil {
+			m.form.setStyles(m.colors())
+		}
+		if m.showHelp {
+			m.resizePreview()
+		}
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		if m.form != nil {
@@ -215,6 +231,14 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		t.report("Conectado", msg.err)
 		if t.conn == nil {
 			t.disconnect()
+			if msg.promptOnFailure && t == m.current() && !m.overlay() {
+				switch {
+				case errors.Is(msg.err, remote.ErrPasswordRequired):
+					return m.credentialForm(t, "Senha SSH")
+				case errors.Is(msg.err, remote.ErrPassphraseRequired):
+					return m.credentialForm(t, "Passphrase da chave")
+				}
+			}
 			return nil
 		}
 		m.settingsErr = m.store.SaveProfile(t.profile)
@@ -333,6 +357,9 @@ func (m *Model) key(key string) tea.Cmd {
 	case "t":
 		m.theme = (m.theme + 1) % len(themes)
 		m.settingsErr = m.store.SaveTheme(themes[m.theme].name)
+		if m.theme != 0 {
+			return tea.RequestBackgroundColor
+		}
 	case "tab", "shift+tab", "[", "]":
 		if t != nil {
 			delta := 1
@@ -444,7 +471,7 @@ func (m *Model) resizePreview() {
 	m.preview.SetWidth(m.dialogWidth())
 	m.preview.SetHeight(max(1, m.layout().main.Dy()-5))
 	if m.showHelp {
-		m.preview.SetContent(helpText(themes[m.theme], m.dialogWidth()))
+		m.preview.SetContent(helpText(m.colors(), m.dialogWidth()))
 	}
 }
 
@@ -458,11 +485,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	}
 	switch key {
 	case "enter":
-		if t.conn == nil && !t.busy {
-			cmd := m.connectForm(t.profile)
-			m.form.session = t
-			return cmd
-		}
+		return m.resumeSession(t)
 	case "delete":
 		return m.start(deleteSessionAction, "Excluir sessão e perfil salvo", profileDetails(t.profile), "", nil)
 	}

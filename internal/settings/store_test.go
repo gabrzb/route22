@@ -74,7 +74,7 @@ func TestEditingProfileCannotOverwriteAnother(t *testing.T) {
 	}
 	conflict := second
 	conflict.KeyPath = "~/another-key"
-	if err := store.UpdateSession(Session{ID: id, Profile: conflict}, &first); err == nil {
+	if err := store.UpdateSession(Session{ID: id, Profile: conflict}, first); err == nil {
 		t.Fatal("editing a session replaced another saved profile")
 	}
 	profiles, err := store.Profiles()

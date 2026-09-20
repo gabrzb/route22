@@ -34,8 +34,8 @@ func TestSSHOutputRendersInsideTheWorkspace(t *testing.T) {
 	if m.shellFocused() || session.shell.screen != screen {
 		t.Fatal("leaving the pane should keep its running shell")
 	}
-	m.key("s")
-	if !m.shellFocused() || session.shell.screen != screen {
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	if !m.shellFocused() || session.shell.screen != screen || m.form != nil {
 		t.Fatal("opening the terminal should resume the existing shell")
 	}
 }

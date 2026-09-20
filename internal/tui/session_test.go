@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -11,7 +12,7 @@ import (
 func TestKeyboardCanReachSessionActionsAndReturnToTabs(t *testing.T) {
 	first := &tab{profile: settings.Profile{Host: "first.test", Port: "22", User: "deploy"}}
 	second := &tab{profile: settings.Profile{Host: "second.test", Port: "22", User: "deploy"}}
-	m := &Model{width: 80, height: 24, tabs: []*tab{first, second}}
+	m := &Model{ctx: context.Background(), width: 80, height: 24, tabs: []*tab{first, second}}
 	press := func(code rune) { m.Update(tea.KeyPressMsg(tea.Key{Code: code})) }
 
 	press(tea.KeyRight)
@@ -25,7 +26,7 @@ func TestKeyboardCanReachSessionActionsAndReturnToTabs(t *testing.T) {
 	press(tea.KeyLeft)
 	press(tea.KeyDown)
 	press(tea.KeyEnter)
-	if m.form == nil || m.form.action != connectAction || m.form.session != second {
+	if m.form != nil || m.current() != second || !second.busy {
 		t.Fatal("returning to the sidebar should let the keyboard select another session")
 	}
 }

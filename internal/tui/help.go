@@ -21,7 +21,7 @@ var shortcutGroups = []struct {
 		shortcut("s / f", "Abrir terminal SSH / abrir SFTP"),
 		shortcut("Ctrl+]", "Voltar à sessão com o shell aberto"),
 		shortcut("e / x", "Editar configuração / desconectar"),
-		shortcut("Enter / Delete", "Reconectar / excluir na barra lateral"),
+		shortcut("Enter / Delete", "Abrir sessão / excluir na barra lateral"),
 	}},
 	{"SFTP", []key.Binding{
 		shortcut("F6", "Alternar o foco"),

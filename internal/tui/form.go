@@ -10,7 +10,6 @@ import (
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
@@ -21,6 +20,7 @@ type action int
 
 const (
 	connectAction action = iota
+	authenticateAction
 	editSessionAction
 	deleteSessionAction
 	disconnectAction
@@ -54,6 +54,7 @@ type form struct {
 
 func input(label, value string, password bool) field {
 	in := textinput.New()
+	in.Prompt = ""
 	in.CharLimit = 4096
 	in.KeyMap.Paste.SetEnabled(false)
 	in.SetValue(value)
@@ -63,30 +64,58 @@ func input(label, value string, password bool) field {
 	return field{label: label, input: in}
 }
 
+const formLabelWidth = 24
+
+func formColumns(width int) bool { return width >= 48 }
+
 func (f *form) resize(width int) {
+	gutter := 2
+	if formColumns(width) {
+		gutter = formLabelWidth
+	}
 	for i := range f.fields {
-		f.fields[i].input.SetWidth(max(1, min(70, width-7)))
+		f.fields[i].input.SetWidth(max(1, min(70, width-gutter-1)))
 	}
 }
 
+const (
+	aliasField = iota
+	hostField
+	portField
+	userField
+	keyField
+)
+
 func profileFields(p settings.Profile) []field {
-	return []field{
-		input("Host", p.Host, false), input("Porta", p.Port, false), input("Usuário", p.User, false),
-		input("Chave privada (opcional)", p.KeyPath, false),
-		input("Alias (opcional)", p.Alias, false),
-	}
+	alias := input("Alias", p.Alias, false)
+	alias.input.Placeholder = "Nome opcional da sessão"
+	host := input("Host", p.Host, false)
+	host.input.Placeholder = "Endereço do servidor"
+	user := input("Usuário", p.User, false)
+	user.input.Placeholder = "Login no servidor"
+	key := input("Chave privada", p.KeyPath, false)
+	key.input.Placeholder = "~/.ssh/id_ed25519 (opcional)"
+	return []field{alias, host, input("Porta", p.Port, false), user, key}
 }
 
 func (m *Model) connectForm(p settings.Profile) tea.Cmd {
 	m.showProfiles = false
-	fields := append(profileFields(p), input("Senha ou passphrase (opcional)", "", true))
-	return m.start(connectAction, "Nova conexão SSH", "Servidores autenticados ficam em Salvos. Senhas não são gravadas.", "", fields)
+	secret := input("Senha ou passphrase", "", true)
+	secret.input.Placeholder = "Opcional"
+	fields := append(profileFields(p), secret)
+	return m.start(connectAction, "Nova conexão SSH", "Senhas e passphrases ficam fora dos perfis.", "", fields)
+}
+
+func (m *Model) credentialForm(t *tab, label string) tea.Cmd {
+	cmd := m.start(authenticateAction, "Reconectar à sessão", profileDetails(t.profile), "", []field{input(label, "", true)})
+	m.form.session = t
+	return cmd
 }
 
 func (m *Model) editSession(t *tab) tea.Cmd {
 	detail := ""
 	if t.conn != nil {
-		detail = "Alterar host, porta, usuário ou chave encerra a conexão atual ao salvar."
+		detail = "Mudar host, porta, usuário ou chave encerra a conexão."
 	}
 	cmd := m.start(editSessionAction, "Editar configuração da sessão", detail, "", profileFields(t.profile))
 	m.form.session = t
@@ -95,35 +124,37 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 
 func (f *form) connection() (remote.Options, settings.Profile, error) {
 	o := remote.Options{
-		Host:    strings.TrimSpace(f.fields[0].input.Value()),
-		Port:    strings.TrimSpace(f.fields[1].input.Value()),
-		User:    strings.TrimSpace(f.fields[2].input.Value()),
-		KeyPath: f.fields[3].input.Value(),
+		Host:    strings.TrimSpace(f.fields[hostField].input.Value()),
+		Port:    strings.TrimSpace(f.fields[portField].input.Value()),
+		User:    strings.TrimSpace(f.fields[userField].input.Value()),
+		KeyPath: f.fields[keyField].input.Value(),
 	}
 	address, err := o.Address()
 	if err != nil {
 		return o, settings.Profile{}, err
 	}
 	host, port, err := net.SplitHostPort(address)
-	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(f.fields[4].input.Value())}, err
+	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(f.fields[aliasField].input.Value())}, err
+}
+
+func (f *form) setStyles(p palette) {
+	text := colorStyle(nil)
+	placeholder := colorStyle(p.muted).Faint(true)
+	styles := textinput.Styles{
+		Focused: textinput.StyleState{Text: text, Placeholder: placeholder},
+		Blurred: textinput.StyleState{Text: text, Placeholder: placeholder},
+		Cursor:  textinput.CursorStyle{Shape: tea.CursorBlock},
+	}
+	for i := range f.fields {
+		f.fields[i].input.SetStyles(styles)
+	}
 }
 
 func (m *Model) start(a action, title, detail, target string, fields []field) tea.Cmd {
 	f := &form{action: a, title: title, detail: detail, fields: fields, target: target}
 	m.form = f
 	f.resize(m.dialogWidth())
-	p := themes[m.theme]
-	styles := textinput.Styles{
-		Focused: textinput.StyleState{Prompt: colorStyle(p.accent)},
-		Blurred: textinput.StyleState{Text: colorStyle(p.muted)},
-		Cursor:  textinput.CursorStyle{Color: p.accent, Shape: tea.CursorBlock},
-	}
-	if p.accent == nil {
-		styles.Focused.Prompt = lipgloss.NewStyle().Bold(true)
-	}
-	for i := range fields {
-		fields[i].input.SetStyles(styles)
-	}
+	f.setStyles(m.colors())
 	if len(fields) > 0 {
 		return f.fields[0].input.Focus()
 	}
@@ -177,7 +208,7 @@ func (m *Model) submit(f *form) tea.Cmd {
 		t := f.session
 		if f.action == editSessionAction {
 			previous := t.profile
-			if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, &previous); err != nil {
+			if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, previous); err != nil {
 				f.err = err
 				return nil
 			}
@@ -191,16 +222,8 @@ func (m *Model) submit(f *form) tea.Cmd {
 			t.report("Configuração salva", nil)
 			return nil
 		}
-		if t == nil {
-			savedID, err := m.store.AddSession(profile)
-			if err != nil {
-				f.err = err
-				return nil
-			}
-			t = &tab{savedID: savedID}
-			m.tabs = append(m.tabs, t)
-			m.active = len(m.tabs) - 1
-		} else if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, nil); err != nil {
+		t, err = m.addSession(profile)
+		if err != nil {
 			f.err = err
 			return nil
 		}
@@ -222,6 +245,14 @@ func (m *Model) submit(f *form) tea.Cmd {
 	if (f.action == mkdirAction || f.action == renameAction) && !sftp.ValidName(value) {
 		f.err = errors.New("informe um nome sem barras, diferente de . e ..")
 		return nil
+	}
+	if f.action == authenticateAction {
+		t := f.session
+		o := connectionOptions(t.profile)
+		o.Secret = value
+		f.fields[0].input.Reset()
+		m.form = nil
+		return m.connect(o, t.profile, t)
 	}
 	t := m.current()
 	switch f.action {

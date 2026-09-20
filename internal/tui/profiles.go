@@ -51,7 +51,19 @@ func (m *Model) profileKey(key string) tea.Cmd {
 		}
 		p := m.profiles[m.profileIndex]
 		if key == "enter" {
-			return m.connectForm(p)
+			for i, t := range m.tabs {
+				if t.profile == p {
+					m.active, m.showProfiles = i, false
+					return m.resumeSession(t)
+				}
+			}
+			t, err := m.addSession(p)
+			m.settingsErr = err
+			if err != nil {
+				return nil
+			}
+			m.showProfiles = false
+			return m.resumeSession(t)
 		}
 		cmd := m.start(forgetAction, "Esquecer servidor salvo", profileDetails(p), "", nil)
 		m.form.profile = p

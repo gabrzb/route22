@@ -61,7 +61,6 @@ func TestDisconnectKeepsTabAndIgnoresPreviousAttempt(t *testing.T) {
 
 	m.key("1")
 	m.key("enter")
-	m.submit(m.form)
 	m.Update(connected{id: oldID, conn: new(remote.Connection)})
 	if len(m.tabs) != 1 || m.current() != tab || !tab.busy || tab.conn != nil {
 		t.Fatal("a result from an earlier connection replaced the current attempt")
@@ -121,14 +120,14 @@ func TestEditAndDeleteSessionPersistChanges(t *testing.T) {
 	m := &Model{width: 80, height: 24, store: store, tabs: []*tab{session}}
 
 	m.key("e")
-	m.form.fields[4].input.SetValue("Produção")
+	m.form.fields[aliasField].input.SetValue("Produção")
 	m.submit(m.form)
 	if session.conn != conn || session.name != "Produção" {
 		t.Fatal("changing the alias should rename the active session without disconnecting")
 	}
 
 	m.key("e")
-	m.form.fields[0].input.SetValue("novo.test")
+	m.form.fields[hostField].input.SetValue("novo.test")
 	m.submit(m.form)
 	expected := previous
 	expected.Host, expected.Alias = "novo.test", "Produção"
@@ -195,8 +194,14 @@ func TestReopensTabsInactiveWithTheirOwnAliases(t *testing.T) {
 		t.Fatal("startup should not connect any session")
 	}
 	model.key("tab")
-	model.key("enter")
-	if model.form == nil || model.form.fields[4].input.Value() != "Logs" {
-		t.Fatal("manual reconnection did not reuse the chosen tab's alias")
+	if cmd := model.key("enter"); cmd == nil || model.form != nil || model.current().profile.Alias != "Logs" {
+		t.Fatal("manual reconnection should start directly with the selected profile")
+	}
+
+	active := model.current()
+	model.Update(connected{id: active.id, err: remote.ErrPasswordRequired, promptOnFailure: true})
+	if model.form == nil || model.form.action != authenticateAction || model.form.session != active ||
+		len(model.form.fields) != 1 || model.form.fields[0].label != "Senha SSH" {
+		t.Fatal("a server requesting a password should open only the password field")
 	}
 }

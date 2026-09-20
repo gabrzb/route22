@@ -12,17 +12,27 @@ import (
 )
 
 type palette struct {
-	name                       string
-	accent, text, muted, error color.Color
-	background                 color.Color
-	selected, selectedText     color.Color
+	accent, muted, error color.Color
 }
 
-var themes = []palette{
+var themes = []struct {
+	name, onDark, onLight string
+}{
 	{name: "Sem tema"},
-	{"Oceano", lipgloss.Color("#70DFDC"), lipgloss.Color("#F0F5F5"), lipgloss.Color("#ABBFC7"), lipgloss.Color("#FFA6A6"), lipgloss.Color("#14232C"), lipgloss.Color("#22505C"), lipgloss.Color("#FFFFFF")},
-	{"Âmbar", lipgloss.Color("#FFD184"), lipgloss.Color("#FCF4E5"), lipgloss.Color("#C8BBA6"), lipgloss.Color("#FFA69B"), lipgloss.Color("#231B13"), lipgloss.Color("#544021"), lipgloss.Color("#FFFFFF")},
-	{"Claro", lipgloss.Color("#074775"), lipgloss.Color("#18232D"), lipgloss.Color("#4E5D6A"), lipgloss.Color("#991F30"), lipgloss.Color("#F5F8FB"), lipgloss.Color("#C5DEEE"), lipgloss.Color("#142534")},
+	{"Oceano", "#70DFDC", "#09615D"},
+	{"Âmbar", "#FFD184", "#805000"},
+	{"Claro", "#8BCCFF", "#074775"},
+}
+
+func (m *Model) colors() palette {
+	theme := themes[m.theme]
+	if theme.onDark == "" {
+		return palette{}
+	}
+	if m.lightTerminal {
+		return palette{lipgloss.Color(theme.onLight), lipgloss.Color("#525D66"), lipgloss.Color("#991F30")}
+	}
+	return palette{lipgloss.Color(theme.onDark), lipgloss.Color("#ABBFC7"), lipgloss.Color("#FFA6A6")}
 }
 
 func colorStyle(c color.Color) lipgloss.Style {
@@ -43,7 +53,7 @@ func pathLine(s string, width int) string {
 }
 
 func (m *Model) View() tea.View {
-	p := themes[m.theme]
+	p := m.colors()
 	if !m.fitsTerminal() {
 		message := clip(fmt.Sprintf("Amplie o terminal para %d × %d.", minWidth, minHeight), m.width)
 		return terminalView(message, false)
@@ -53,14 +63,10 @@ func (m *Model) View() tea.View {
 	if t := m.current(); t != nil {
 		title += "  /  " + safeLine(t.name)
 	}
-	header := align(title, colorStyle(p.muted).Render(p.name+" "), m.width)
+	header := align(title, colorStyle(p.muted).Render(themes[m.theme].name+" "), m.width)
 	rule := colorStyle(p.muted).Faint(true).Render(strings.Repeat("─", m.width))
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
-	out := colorStyle(p.text)
-	if p.background != nil {
-		out = out.Background(p.background)
-	}
-	v := terminalView(out.Render(header+"\n"+rule+"\n"+content+"\n"+m.footer()), m.form != nil || !m.overlay())
+	v := terminalView(header+"\n"+rule+"\n"+content+"\n"+m.footer(), m.form != nil || !m.overlay())
 	if m.shellFocused() && m.current().shell.screen != nil {
 		if cursor, visible := m.current().shell.screen.Cursor(); visible {
 			v.Cursor = tea.NewCursor(l.main.Min.X+2+cursor.X, l.main.Min.Y+2+cursor.Y)
@@ -84,7 +90,7 @@ func align(left, right string, width int) string {
 }
 
 func (m *Model) box(rect image.Rectangle, lines []string, focused bool) string {
-	p := themes[m.theme]
+	p := m.colors()
 	width, height := rect.Dx()-4, rect.Dy()-2
 	border, borderColor := lipgloss.RoundedBorder(), p.muted
 	if focused {
@@ -104,7 +110,7 @@ func (m *Model) box(rect image.Rectangle, lines []string, focused bool) string {
 }
 
 func (m *Model) heading(title string, focused bool) string {
-	p := themes[m.theme]
+	p := m.colors()
 	if focused {
 		return colorStyle(p.accent).Bold(true).Render("▸ " + title)
 	}
@@ -112,7 +118,7 @@ func (m *Model) heading(title string, focused bool) string {
 }
 
 func (m *Model) actionStyle(danger bool) lipgloss.Style {
-	p := themes[m.theme]
+	p := m.colors()
 	if danger {
 		return colorStyle(p.error).Bold(true)
 	}
@@ -124,7 +130,7 @@ func (m *Model) withCount(title string, count, width int) string {
 	if ansi.StringWidth(title)+len(total)+2 > width {
 		return title
 	}
-	return align(title, colorStyle(themes[m.theme].muted).Render(total), width)
+	return align(title, colorStyle(m.colors().muted).Render(total), width)
 }
 
 func (m *Model) row(label string, width int, selected, focused bool) string {
@@ -134,12 +140,7 @@ func (m *Model) row(label string, width int, selected, focused bool) string {
 	label = clip("› "+label, width)
 	style := lipgloss.NewStyle().Bold(true).Width(width)
 	if focused {
-		p := themes[m.theme]
-		if p.selected == nil {
-			style = style.Reverse(true)
-		} else {
-			style = style.Background(p.selected).Foreground(p.selectedText)
-		}
+		style = colorStyle(m.colors().accent).Bold(true).Underline(true).Width(width)
 	}
 	return style.Render(label)
 }
@@ -164,7 +165,7 @@ func (m *Model) sessionIcon(t *tab) string {
 
 func (m *Model) sidebarView(rect image.Rectangle) string {
 	focused := m.focus == sessionPane && !m.overlay()
-	p := themes[m.theme]
+	p := m.colors()
 	muted := colorStyle(p.muted)
 	width, rows := rect.Dx()-4, rect.Dy()-4
 	lines := []string{m.withCount(m.heading("Conexões", focused), len(m.tabs), width), ""}
@@ -195,7 +196,7 @@ func (m *Model) mainView(l layout) string {
 		title := m.heading(safeLine(m.title), true)
 		if m.preview.TotalLineCount() > m.preview.VisibleLineCount() {
 			position := fmt.Sprintf("%.0f%%", 100*m.preview.ScrollPercent())
-			title = align(title, colorStyle(themes[m.theme].muted).Render(position), m.dialogWidth())
+			title = align(title, colorStyle(m.colors().muted).Render(position), m.dialogWidth())
 		}
 		lines := []string{title, ""}
 		lines = append(lines, strings.Split(m.preview.View(), "\n")...)
@@ -229,7 +230,7 @@ func entryLabel(name string, dir, regular bool) string {
 }
 
 func (m *Model) fileHeader(title, dir string, count, width int, focused, sizes bool) []string {
-	muted := colorStyle(themes[m.theme].muted)
+	muted := colorStyle(m.colors().muted)
 	columns := "  Nome"
 	if sizes {
 		columns = align(columns, "Tamanho", width)
@@ -305,7 +306,7 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 }
 
 func (m *Model) footer() string {
-	p := themes[m.theme]
+	p := m.colors()
 	statusStyle := colorStyle(p.muted)
 	status := ""
 	t := m.current()
