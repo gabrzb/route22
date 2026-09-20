@@ -5,6 +5,9 @@ import (
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
+
+	"ssh-client/internal/remote"
+	"ssh-client/internal/settings"
 )
 
 const sessionActionRow = 4
@@ -12,35 +15,67 @@ const sessionActionRow = 4
 type sessionAction struct {
 	label string
 	key   string
+	icon  string
+}
+
+func (m *Model) addSession(profile settings.Profile) (*tab, error) {
+	savedID, err := m.store.AddSession(profile)
+	if err != nil {
+		return nil, err
+	}
+	t := &tab{savedID: savedID, profile: profile, name: profileName(profile)}
+	m.tabs = append(m.tabs, t)
+	m.active = len(m.tabs) - 1
+	return t, nil
+}
+
+func connectionOptions(p settings.Profile) remote.Options {
+	return remote.Options{Host: p.Host, Port: p.Port, User: p.User, KeyPath: p.KeyPath}
+}
+
+func (m *Model) resumeSession(t *tab) tea.Cmd {
+	if t.conn != nil {
+		if m.browsing() {
+			m.focus = remotePane
+			return nil
+		}
+		return m.openShell(t)
+	}
+	if t.busy {
+		return nil
+	}
+	o := connectionOptions(t.profile)
+	o.PromptForPassword = true
+	return m.connect(o, t.profile, t)
 }
 
 func (m *Model) sessionActions() []sessionAction {
 	t := m.current()
 	if t == nil {
-		return []sessionAction{{"Nova conexão", "n"}, {"Servidores salvos", "p"}}
+		return []sessionAction{{"Nova conexão", "n", "+"}, {"Servidores salvos", "p", "≡"}}
 	}
 
 	var actions []sessionAction
 	switch {
 	case t.conn != nil:
 		if t.shell != nil {
-			actions = append(actions, sessionAction{"Retomar terminal SSH", "s"})
+			actions = append(actions, sessionAction{"Retomar terminal SSH", "s", ">_"})
 		} else if !t.busy {
-			actions = append(actions, sessionAction{"Abrir terminal SSH", "s"})
+			actions = append(actions, sessionAction{"Abrir terminal SSH", "s", ">_"})
 		}
 		if t.conn.Files != nil {
-			actions = append(actions, sessionAction{"Abrir SFTP", "f"})
+			actions = append(actions, sessionAction{"Abrir SFTP", "f", "⇄"})
 		}
 	case !t.busy:
-		actions = append(actions, sessionAction{"Reconectar", "enter"})
+		actions = append(actions, sessionAction{"Reconectar", "enter", "↻"})
 	}
 	if !t.busy {
-		actions = append(actions, sessionAction{"Editar configuração", "e"})
+		actions = append(actions, sessionAction{"Editar configuração", "e", "✎"})
 	}
 	if t.conn != nil || t.busy {
-		actions = append(actions, sessionAction{"Desconectar", "x"})
+		actions = append(actions, sessionAction{"Desconectar", "x", "−"})
 	}
-	return append(actions, sessionAction{"Excluir sessão", "delete"})
+	return append(actions, sessionAction{"Excluir sessão", "delete", "×"})
 }
 
 func (m *Model) selectedAction(actions []sessionAction) int {
@@ -92,14 +127,15 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 		title = "Sessão SSH"
 		switch {
 		case t.conn != nil:
-			status = "● Conectada"
+			status = "Conectada"
 		case t.busy:
-			status = "◌ Conectando"
+			status = "Conectando"
 		default:
-			status = "○ Desconectada"
+			status = "Desconectada"
 		}
+		status = m.sessionIcon(t) + " " + status
 	}
-	p := themes[m.theme]
+	p := m.colors()
 	focused := m.focus == sessionActionsFocus
 	lines := []string{m.heading(title, focused), colorStyle(p.muted).Render(status), ""}
 	if t != nil && t.profile.Alias != "" {
@@ -108,7 +144,11 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	actions := m.sessionActions()
 	selected := m.selectedAction(actions)
 	for i, action := range actions {
-		lines = append(lines, m.row(action.label, rect.Dx()-4, focused && i == selected, focused))
+		label := action.icon + " "
+		if action.icon != ">_" {
+			label += " "
+		}
+		lines = append(lines, m.row(label+action.label, rect.Dx()-4, focused && i == selected, focused))
 	}
 	return m.box(rect, lines, focused)
 }

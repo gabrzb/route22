@@ -31,8 +31,8 @@ func (s *Store) AddSession(p Profile) (int64, error) {
 	return result.LastInsertId()
 }
 
-// UpdateSession saves the tab and, for an explicit edit, its saved server profile.
-func (s *Store) UpdateSession(session Session, previous *Profile) error {
+// UpdateSession saves the tab and its saved server profile atomically.
+func (s *Store) UpdateSession(session Session, previous Profile) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -44,10 +44,8 @@ func (s *Store) UpdateSession(session Session, previous *Profile) error {
 	if err := requireSession(result, err); err != nil {
 		return err
 	}
-	if previous != nil {
-		if err := updateProfile(tx, *previous, session.Profile); err != nil {
-			return err
-		}
+	if err := updateProfile(tx, previous, session.Profile); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

@@ -170,7 +170,7 @@ func (m *Model) shellView(t *tab, rect image.Rectangle) string {
 	if t.shell.screen != nil {
 		lines = append(lines, strings.Split(t.shell.screen.Render(), "\n")...)
 	} else {
-		lines = append(lines, "Abrindo terminal…")
+		lines = append(lines, m.activityIcon()+" Abrindo terminal…")
 	}
 	return m.box(rect, lines, m.shellFocused())
 }

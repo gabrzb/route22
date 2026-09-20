@@ -3,10 +3,12 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
@@ -30,29 +32,32 @@ type tab struct {
 	entries   []sftp.Entry
 	cursor    int
 	busy      bool
-	notice    string
-	failed    bool
+	notice    notice
 }
 
 type Model struct {
-	actionKey    string
-	focus        pane
-	local        localBrowser
-	store        *settings.Store
-	profiles     []settings.Profile
-	profileIndex int
-	showProfiles bool
-	settingsErr  error
-	ctx          context.Context
-	tabs         []*tab
-	active       int
-	nextID       int
-	width        int
-	height       int
-	theme        int
-	form         *form
-	preview      *viewport.Model
-	title        string
+	lightTerminal  bool
+	activity       *spinner.Model
+	actionKey      string
+	focus          pane
+	local          localBrowser
+	store          *settings.Store
+	profiles       []settings.Profile
+	profileIndex   int
+	showProfiles   bool
+	settingsNotice notice
+	noticeDeadline time.Time
+	ctx            context.Context
+	tabs           []*tab
+	active         int
+	nextID         int
+	width          int
+	height         int
+	theme          int
+	form           *form
+	preview        *viewport.Model
+	title          string
+	showHelp       bool
 }
 
 func New(ctx context.Context, store *settings.Store) (*Model, error) {
@@ -77,7 +82,12 @@ func New(ctx context.Context, store *settings.Store) (*Model, error) {
 	return m, nil
 }
 
-func (m *Model) Init() tea.Cmd { return nil }
+func (m *Model) Init() tea.Cmd {
+	if m.theme != 0 {
+		return tea.RequestBackgroundColor
+	}
+	return nil
+}
 
 func (m *Model) current() *tab {
 	if len(m.tabs) == 0 {
@@ -95,18 +105,11 @@ func (m *Model) find(id int) *tab {
 	return nil
 }
 
-func (t *tab) report(message string, err error) {
-	t.failed = err != nil
-	t.notice = message
-	if err != nil {
-		t.notice = err.Error()
-	}
-}
-
 type connected struct {
-	id   int
-	conn *remote.Connection
-	err  error
+	id              int
+	conn            *remote.Connection
+	err             error
+	promptOnFailure bool
 }
 
 type disconnected struct {
@@ -137,7 +140,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	m.focus = sessionPane
 	return func() tea.Msg {
 		conn, err := remote.Dial(ctx, options)
-		return connected{id: id, conn: conn, err: err}
+		return connected{id: id, conn: conn, err: err, promptOnFailure: options.PromptForPassword}
 	}
 }
 
@@ -157,7 +160,48 @@ func (m *Model) closeTab() {
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if tick, ok := msg.(spinner.TickMsg); ok {
+		if m.activity == nil || tick.ID != m.activity.ID() {
+			return m, nil
+		}
+		next, cmd := m.activity.Update(tick)
+		m.activity = &next
+		return m, cmd
+	}
+
+	cmd := m.update(msg)
+	if !m.hasWork() {
+		m.activity = nil
+	} else if m.activity == nil {
+		activity := spinner.New(spinner.WithSpinner(spinner.MiniDot))
+		m.activity = &activity
+		cmd = tea.Batch(cmd, activity.Tick)
+	}
+	return m, tea.Batch(cmd, m.noticeTimer())
+}
+
+func (m *Model) hasWork() bool {
+	if m.local.busy {
+		return true
+	}
+	for _, t := range m.tabs {
+		if t.busy {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
+	case tea.BackgroundColorMsg:
+		m.lightTerminal = !msg.IsDark()
+		if m.form != nil {
+			m.form.setStyles(m.colors())
+		}
+		if m.showHelp {
+			m.resizePreview()
+		}
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		if m.form != nil {
@@ -168,26 +212,35 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.resizeShells()
 	case localResult:
-		return m, m.finishLocal(msg)
+		return m.finishLocal(msg)
 	case connected:
 		t := m.find(msg.id)
 		if t == nil {
-			return m, nil
+			return nil
 		}
 		t.busy = false
 		t.conn = msg.conn
 		t.report("Conectado", msg.err)
 		if t.conn == nil {
 			t.disconnect()
-			return m, nil
+			if msg.promptOnFailure && t == m.current() && !m.overlay() {
+				switch {
+				case errors.Is(msg.err, remote.ErrPasswordRequired):
+					return m.credentialForm(t, "Senha SSH")
+				case errors.Is(msg.err, remote.ErrPassphraseRequired):
+					return m.credentialForm(t, "Passphrase da chave")
+				}
+			}
+			return nil
 		}
-		m.settingsErr = m.store.SaveProfile(t.profile)
-		if m.showProfiles && m.settingsErr == nil {
+		err := m.store.SaveProfile(t.profile)
+		m.reportSettings(err)
+		if m.showProfiles && err == nil {
 			m.loadProfiles()
 		}
 		id, conn := t.id, t.conn
 		wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
-		return m, wait
+		return wait
 	case disconnected:
 		if t := m.find(msg.id); t != nil {
 			t.disconnect()
@@ -204,7 +257,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		t := m.find(msg.id)
 		if t == nil || t.conn == nil {
-			return m, refresh
+			return refresh
 		}
 		t.busy = false
 		t.report(msg.label, msg.err)
@@ -221,62 +274,62 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.view && msg.err == nil && m.current() == t && t.browsing && m.focus == remotePane {
 			m.openPreview(msg.label, msg.preview, msg.truncated)
 		}
-		return m, refresh
+		return refresh
 	case shellOpened:
-		return m, m.finishShellOpen(msg)
+		return m.finishShellOpen(msg)
 	case shellOutput:
-		return m, m.updateShell(msg)
+		return m.updateShell(msg)
 	case tea.KeyPressMsg:
 		if m.shellFocused() {
 			m.shellKey(msg)
-			return m, nil
+			return nil
 		}
 		if msg.String() == "ctrl+c" {
-			return m, tea.Quit
+			return tea.Quit
 		}
 		if !m.fitsTerminal() && msg.String() != "esc" {
 			if msg.String() == "q" && !m.overlay() {
-				return m, tea.Quit
+				return tea.Quit
 			}
-			return m, nil
+			return nil
 		}
 		if m.form != nil {
-			return m, m.formKey(msg)
+			return m.formKey(msg)
 		}
 		if m.preview != nil {
 			if msg.String() == "esc" || msg.String() == "q" {
-				m.preview = nil
-				return m, nil
+				m.preview, m.showHelp = nil, false
+				return nil
 			}
 			var cmd tea.Cmd
 			*m.preview, cmd = m.preview.Update(msg)
-			return m, cmd
+			return cmd
 		}
 
 		if m.showProfiles {
-			return m, m.profileKey(msg.String())
+			return m.profileKey(msg.String())
 		}
-		return m, m.key(msg.String())
+		return m.key(msg.String())
 	case tea.MouseClickMsg, tea.MouseWheelMsg:
 		if click, ok := msg.(tea.MouseClickMsg); ok && m.form != nil {
-			return m, m.dialogClick(click.Mouse())
+			return m.dialogClick(click.Mouse())
 		}
 		if !m.overlay() {
-			return m, m.mouse(msg.(tea.MouseMsg))
+			return m.mouse(msg.(tea.MouseMsg))
 		}
 	case tea.PasteMsg:
 		if m.shellFocused() {
 			m.pasteShell(msg.Content)
-			return m, nil
+			return nil
 		}
 		if m.form != nil && len(m.form.fields) > 0 {
 			f := m.form
 			var cmd tea.Cmd
 			f.fields[f.focus].input, cmd = f.fields[f.focus].input.Update(msg)
-			return m, cmd
+			return cmd
 		}
 	}
-	return m, nil
+	return nil
 }
 
 func (m *Model) key(key string) tea.Cmd {
@@ -288,12 +341,18 @@ func (m *Model) key(key string) tea.Cmd {
 		m.showProfiles = true
 		m.loadProfiles()
 	case "?":
-		m.openPreview("Atalhos", helpText, false)
+		if !m.overlay() {
+			m.showHelp = true
+			m.openPreview("Atalhos", "", false)
+		}
 	case "q":
 		return tea.Quit
 	case "t":
 		m.theme = (m.theme + 1) % len(themes)
-		m.settingsErr = m.store.SaveTheme(themes[m.theme].name)
+		m.reportSettings(m.store.SaveTheme(themes[m.theme].name))
+		if m.theme != 0 {
+			return tea.RequestBackgroundColor
+		}
 	case "tab", "shift+tab", "[", "]":
 		if t != nil {
 			delta := 1
@@ -390,7 +449,9 @@ func (m *Model) openPreview(title, content string, truncated bool) {
 	}
 	v := viewport.New()
 	v.SoftWrap = true
-	v.SetContent(safePreview(content))
+	if !m.showHelp {
+		v.SetContent(safePreview(content))
+	}
 	m.preview = &v
 	m.resizePreview()
 	m.title = title
@@ -402,6 +463,9 @@ func (m *Model) openPreview(title, content string, truncated bool) {
 func (m *Model) resizePreview() {
 	m.preview.SetWidth(m.dialogWidth())
 	m.preview.SetHeight(max(1, m.layout().main.Dy()-5))
+	if m.showHelp {
+		m.preview.SetContent(helpText(m.colors(), m.dialogWidth()))
+	}
 }
 
 func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
@@ -414,11 +478,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	}
 	switch key {
 	case "enter":
-		if t.conn == nil && !t.busy {
-			cmd := m.connectForm(t.profile)
-			m.form.session = t
-			return cmd
-		}
+		return m.resumeSession(t)
 	case "delete":
 		return m.start(deleteSessionAction, "Excluir sessão e perfil salvo", profileDetails(t.profile), "", nil)
 	}

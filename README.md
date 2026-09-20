@@ -40,7 +40,7 @@ Para gerar um binário local, use `go build -o ssh-client ./cmd/ssh-client`.
 | `t` | Alternar entre Sem tema, Oceano, Âmbar e Claro |
 | `?` / `q` | Ver atalhos / sair |
 
-Na barra lateral, `●` indica uma sessão conectada, `◌` indica conexão em andamento e `○` indica sessão desconectada. Use `↑` e `↓` ou clique para selecionar uma sessão. As abas são restauradas desconectadas ao reabrir o aplicativo. Pressione `Enter` ou selecione **Reconectar** para ativar uma aba. Na tela da sessão, pressione `→` para focar as ações, use `↑` e `↓` e pressione `Enter` para executar a ação selecionada. O campo **Alias** está disponível na criação e na edição. Alterar apenas o alias mantém a conexão aberta. Alterar host, porta, usuário ou chave encerra a conexão atual ao salvar. Nos painéis de arquivos, o mouse seleciona itens e a roda percorre a lista.
+Na barra lateral, `●` indica uma sessão conectada, `◌` indica conexão em andamento e `○` indica sessão desconectada. Use `↑` e `↓` ou clique para selecionar uma sessão. As abas são restauradas desconectadas ao reabrir o aplicativo. Pressione `Enter` ou selecione **Reconectar** para usar os dados salvos de uma aba inativa. Se necessário, o aplicativo pede apenas a senha ou a passphrase. Em uma aba conectada, `Enter` abre ou retoma o terminal SSH pelo canal já autenticado. Na tela da sessão, pressione `→` para focar as ações, use `↑` e `↓` e pressione `Enter` para executar a ação selecionada. O campo **Alias** é o primeiro na criação e na edição. Alterar apenas o alias mantém a conexão aberta. Alterar host, porta, usuário ou chave encerra a conexão atual ao salvar. Nos painéis de arquivos, o mouse seleciona itens e a roda percorre a lista.
 
 O shell usa um PTY remoto dentro da interface e acompanha o redimensionamento do painel. A barra lateral continua disponível enquanto o shell está aberto. O painel interpreta sequências comuns de terminal. Aplicativos remotos de tela cheia podem precisar de recursos adicionais.
 
@@ -54,7 +54,7 @@ O download sugere a pasta aberta no painel Local e permite editar o destino ante
 
 O servidor precisa constar em `~/.ssh/known_hosts` ou em `/etc/ssh/ssh_known_hosts`. Para uma primeira conexão, confirme a impressão digital por um canal confiável, como o console do provedor ou o administrador, antes de registrar a chave no OpenSSH. O cliente recusa chaves desconhecidas, alteradas ou revogadas.
 
-A primeira abertura usa as cores do terminal. Um tema escolhido com `t` é lembrado nas próximas execuções.
+A aplicação preserva o fundo do terminal em todos os temas. Os temas aplicam cores ao texto, às bordas e aos indicadores. Uma borda mais destacada identifica o painel com foco, e o indicador de atividade só anima durante operações em andamento. A ajuda aberta com `?` agrupa os atalhos por tela. Um tema escolhido com `t` é lembrado nas próximas execuções.
 
 O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema, as abas de sessão e os perfis salvos com alias, host, porta, usuário e caminho da chave. Na primeira abertura após a atualização, os servidores já salvos aparecem como abas inativas. Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco.
 
