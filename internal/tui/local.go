@@ -20,7 +20,7 @@ type localBrowser struct {
 	cursor  int
 	busy    bool
 	refresh bool
-	err     error
+	notice  notice
 }
 
 type localResult struct {
@@ -69,7 +69,7 @@ func (m *Model) loadLocalHome() tea.Cmd {
 
 func (m *Model) loadLocal(dir string) tea.Cmd {
 	m.local.busy = true
-	m.local.err = nil
+	m.local.notice = notice{}
 	return func() tea.Msg {
 		absolute, err := filepath.Abs(dir)
 		if err != nil {
@@ -93,7 +93,7 @@ func (m *Model) refreshLocal() tea.Cmd {
 
 func (m *Model) finishLocal(msg localResult) tea.Cmd {
 	l := &m.local
-	l.busy, l.err = false, msg.err
+	l.busy, l.notice = false, newNotice("", msg.err)
 	if msg.err == nil {
 		switch {
 		case msg.dir != "":
@@ -144,12 +144,12 @@ func (m *Model) localKey(key string) tea.Cmd {
 			return m.loadLocal(target)
 		}
 		if !entry.Type().IsRegular() {
-			l.err = errors.New("selecione um arquivo local regular")
+			l.notice = newNotice("", errors.New("selecione um arquivo local regular"))
 			return nil
 		}
 		if key == "enter" {
 			l.busy = true
-			l.err = nil
+			l.notice = notice{}
 			return func() tea.Msg {
 				content, truncated, err := remote.PreviewLocal(target)
 				return localResult{title: entry.Name(), content: content, truncated: truncated, err: err}
@@ -157,10 +157,10 @@ func (m *Model) localKey(key string) tea.Cmd {
 		}
 		t := m.current()
 		if !filesReady(t) {
-			l.err = errors.New("abra uma pasta remota disponível para enviar o arquivo")
+			l.notice = newNotice("", errors.New("abra uma pasta remota disponível para enviar o arquivo"))
 			return nil
 		}
-		l.err = nil
+		l.notice = notice{}
 		return m.start(uploadAction, "Enviar arquivo", target+" → "+t.dir, target, nil)
 	}
 	return nil

@@ -32,32 +32,32 @@ type tab struct {
 	entries   []sftp.Entry
 	cursor    int
 	busy      bool
-	notice    string
-	failed    bool
+	notice    notice
 }
 
 type Model struct {
-	lightTerminal bool
-	activity      *spinner.Model
-	actionKey     string
-	focus         pane
-	local         localBrowser
-	store         *settings.Store
-	profiles      []settings.Profile
-	profileIndex  int
-	showProfiles  bool
-	settingsErr   error
-	ctx           context.Context
-	tabs          []*tab
-	active        int
-	nextID        int
-	width         int
-	height        int
-	theme         int
-	form          *form
-	preview       *viewport.Model
-	title         string
-	showHelp      bool
+	lightTerminal  bool
+	activity       *spinner.Model
+	actionKey      string
+	focus          pane
+	local          localBrowser
+	store          *settings.Store
+	profiles       []settings.Profile
+	profileIndex   int
+	showProfiles   bool
+	settingsNotice notice
+	noticeDeadline time.Time
+	ctx            context.Context
+	tabs           []*tab
+	active         int
+	nextID         int
+	width          int
+	height         int
+	theme          int
+	form           *form
+	preview        *viewport.Model
+	title          string
+	showHelp       bool
 }
 
 func New(ctx context.Context, store *settings.Store) (*Model, error) {
@@ -103,14 +103,6 @@ func (m *Model) find(id int) *tab {
 		}
 	}
 	return nil
-}
-
-func (t *tab) report(message string, err error) {
-	t.failed = err != nil
-	t.notice = message
-	if err != nil {
-		t.notice = err.Error()
-	}
 }
 
 type connected struct {
@@ -185,7 +177,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.activity = &activity
 		cmd = tea.Batch(cmd, activity.Tick)
 	}
-	return m, cmd
+	return m, tea.Batch(cmd, m.noticeTimer())
 }
 
 func (m *Model) hasWork() bool {
@@ -241,8 +233,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			}
 			return nil
 		}
-		m.settingsErr = m.store.SaveProfile(t.profile)
-		if m.showProfiles && m.settingsErr == nil {
+		err := m.store.SaveProfile(t.profile)
+		m.reportSettings(err)
+		if m.showProfiles && err == nil {
 			m.loadProfiles()
 		}
 		id, conn := t.id, t.conn
@@ -356,7 +349,7 @@ func (m *Model) key(key string) tea.Cmd {
 		return tea.Quit
 	case "t":
 		m.theme = (m.theme + 1) % len(themes)
-		m.settingsErr = m.store.SaveTheme(themes[m.theme].name)
+		m.reportSettings(m.store.SaveTheme(themes[m.theme].name))
 		if m.theme != 0 {
 			return tea.RequestBackgroundColor
 		}

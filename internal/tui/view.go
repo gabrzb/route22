@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -138,11 +139,10 @@ func (m *Model) row(label string, width int, selected, focused bool) string {
 		return clip("  "+label, width)
 	}
 	label = clip("› "+label, width)
-	style := lipgloss.NewStyle().Bold(true).Width(width)
 	if focused {
-		style = colorStyle(m.colors().accent).Bold(true).Underline(true).Width(width)
+		return colorStyle(m.colors().accent).Render(label)
 	}
-	return style.Render(label)
+	return label
 }
 
 func (m *Model) activityIcon() string {
@@ -267,7 +267,7 @@ func (m *Model) localView(rect image.Rectangle) string {
 			lines = append(lines, m.activityIcon()+" Carregando…")
 		case l.dir != "":
 			lines = append(lines, "Pasta vazia")
-		case l.err != nil:
+		case l.notice.failed:
 			lines = append(lines, "Pasta indisponível")
 		}
 	}
@@ -306,38 +306,33 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 }
 
 func (m *Model) footer() string {
+	const helpWidth = 8
 	p := m.colors()
-	statusStyle := colorStyle(p.muted)
-	status := ""
-	t := m.current()
-	if t != nil {
-		status = t.notice
-		if t.busy && status != "" {
-			status = m.activityIcon() + " " + status
-		}
-		if t.failed {
-			statusStyle = colorStyle(p.error).Bold(true)
-		}
-	}
-	if m.browsing() && m.focus == localPane {
-		if m.local.busy {
-			status = m.activityIcon() + " Lendo arquivos locais"
-		} else if m.local.err != nil {
-			status = m.local.err.Error()
-			statusStyle = colorStyle(p.error).Bold(true)
-		}
-	}
-	if m.settingsErr != nil {
-		status = "SQLite: " + m.settingsErr.Error()
-		statusStyle = colorStyle(p.error).Bold(true)
-	}
-	notice := strings.Split(ansi.Wrap(safeLine(status), m.width-2, ""), "\n")
-	lines := make([]string, 3)
-	for i := range min(2, len(notice)) {
-		lines[i] = " " + statusStyle.Render(clip(notice[i], m.width-2))
-	}
+	help := ""
 	if !m.overlay() {
-		lines[2] = " " + m.actionStyle(false).Render("?") + colorStyle(p.muted).Render(" Ajuda")
+		help = " " + m.actionStyle(false).Render("?") + colorStyle(p.muted).Render(" Ajuda")
 	}
-	return strings.Join(lines, "\n")
+	left := lipgloss.NewStyle().Width(helpWidth).Height(footerHeight).AlignVertical(lipgloss.Bottom).Render(help)
+
+	n := m.footerNotice(time.Now())
+	if n.text == "" {
+		return left
+	}
+	width := m.width - helpWidth
+	textWidth := width - 4
+	lines := strings.Split(ansi.Wrap(safeLine(n.text), textWidth, ""), "\n")
+	if len(lines) > 2 {
+		lines[1] = clip(lines[1]+" …", textWidth)
+		lines = lines[:2]
+	}
+	c := p.accent
+	if n.failed {
+		c = p.error
+	}
+	box := colorStyle(c).Border(lipgloss.RoundedBorder()).Padding(0, 1)
+	if c != nil {
+		box = box.BorderForeground(c)
+	}
+	alert := box.Render(strings.Join(lines, "\n"))
+	return lipgloss.JoinHorizontal(lipgloss.Bottom, left, lipgloss.PlaceHorizontal(width, lipgloss.Right, alert))
 }

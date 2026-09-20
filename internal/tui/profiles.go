@@ -28,7 +28,7 @@ func profileDetails(p settings.Profile) string {
 
 func (m *Model) loadProfiles() {
 	profiles, err := m.store.Profiles()
-	m.settingsErr = err
+	m.reportSettings(err)
 	if err == nil {
 		m.profiles = profiles
 		m.profileIndex = min(m.profileIndex, max(0, len(profiles)-1))
@@ -58,7 +58,7 @@ func (m *Model) profileKey(key string) tea.Cmd {
 				}
 			}
 			t, err := m.addSession(p)
-			m.settingsErr = err
+			m.reportSettings(err)
 			if err != nil {
 				return nil
 			}

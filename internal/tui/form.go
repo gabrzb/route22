@@ -193,8 +193,9 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 func (m *Model) submit(f *form) tea.Cmd {
 	if f.action == forgetAction {
 		m.form = nil
-		m.settingsErr = m.store.DeleteProfile(f.profile)
-		if m.settingsErr == nil {
+		err := m.store.DeleteProfile(f.profile)
+		m.reportSettings(err)
+		if err == nil {
 			m.loadProfiles()
 		}
 		return nil

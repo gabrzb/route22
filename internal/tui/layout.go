@@ -7,6 +7,7 @@ import (
 )
 
 const minWidth, minHeight = 44, 16
+const footerHeight = 4
 
 func (m *Model) fitsTerminal() bool { return m.width >= minWidth && m.height >= minHeight }
 
@@ -26,7 +27,7 @@ type layout struct {
 }
 
 func (m *Model) layout() layout {
-	const top, bottom = 2, 3
+	const top, bottom = 2, footerHeight
 	height := max(12, m.height)
 	width := max(36, m.width)
 	side := min(30, max(15, width/4))
