@@ -177,7 +177,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.activity = &activity
 		cmd = tea.Batch(cmd, activity.Tick)
 	}
-	return m, tea.Batch(cmd, m.noticeTimer())
+	return m, tea.Batch(cmd, m.noticeTimer(), m.loadVisibleLocalMetadata())
 }
 
 func (m *Model) hasWork() bool {
@@ -213,6 +213,13 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.resizeShells()
 	case localResult:
 		return m.finishLocal(msg)
+	case localMetadataResult:
+		m.local.metadataPending = false
+		if m.local.listing == msg.listing {
+			for index, metadata := range msg.entries {
+				m.local.metadata[index] = metadata
+			}
+		}
 	case connected:
 		t := m.find(msg.id)
 		if t == nil {

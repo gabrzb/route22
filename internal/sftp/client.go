@@ -143,9 +143,11 @@ func (c *Client) request(kind, want byte, body packet) (*decoder, error) {
 }
 
 type Entry struct {
-	Name string
-	Mode uint32
-	Size uint64
+	Name    string
+	Mode    uint32
+	Size    uint64
+	HasMode bool
+	HasSize bool
 }
 
 func (e Entry) IsDir() bool  { return e.Mode&0170000 == 0040000 }
@@ -154,12 +156,14 @@ func (e Entry) IsFile() bool { return e.Mode&0170000 == 0100000 }
 func (d *decoder) attrs() (e Entry) {
 	flags := d.number()
 	if flags&1 != 0 {
+		e.HasSize = true
 		e.Size = uint64(d.number())<<32 | uint64(d.number())
 	}
 	if flags&2 != 0 {
 		d.take(8)
 	}
 	if flags&4 != 0 {
+		e.HasMode = true
 		e.Mode = d.number()
 	}
 	if flags&8 != 0 {

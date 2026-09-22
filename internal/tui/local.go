@@ -15,12 +15,15 @@ import (
 )
 
 type localBrowser struct {
-	dir     string
-	entries []os.DirEntry
-	cursor  int
-	busy    bool
-	refresh bool
-	notice  notice
+	metadata        map[int]fileMetadata
+	listing         uint64
+	metadataPending bool
+	dir             string
+	entries         []os.DirEntry
+	cursor          int
+	busy            bool
+	refresh         bool
+	notice          notice
 }
 
 type localResult struct {
@@ -101,6 +104,8 @@ func (m *Model) finishLocal(msg localResult) tea.Cmd {
 				l.cursor = 0
 			}
 			l.dir, l.entries = msg.dir, msg.entries
+			l.listing++
+			l.metadata = make(map[int]fileMetadata)
 			l.cursor = min(l.cursor, max(0, len(l.entries)-1))
 		case msg.title != "" && m.browsing() && m.focus == localPane:
 			m.openPreview(msg.title, msg.content, msg.truncated)

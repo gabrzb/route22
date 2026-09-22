@@ -65,6 +65,15 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	if err := c.Files.Mkdir(remoteDir); err != nil {
 		t.Fatal(err)
 	}
+	info, err := os.Stat(remoteDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs, err := c.Files.ReadDir(home)
+	if err != nil || len(dirs) != 1 || !dirs[0].IsDir() || !dirs[0].HasSize || !dirs[0].HasMode ||
+		dirs[0].Size != uint64(info.Size()) || dirs[0].Mode&0777 != uint32(info.Mode().Perm()) {
+		t.Fatalf("directory metadata should be included in the listing: %+v, error=%v", dirs, err)
+	}
 
 	local := t.TempDir()
 	name := "anotações [a]*.txt"
@@ -83,7 +92,8 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Name != name || !entries[0].IsFile() || entries[0].Size != uint64(len(content)) {
+	if len(entries) != 1 || entries[0].Name != name || !entries[0].IsFile() ||
+		!entries[0].HasSize || entries[0].Size != uint64(len(content)) || !entries[0].HasMode || entries[0].Mode&0777 != 0600 {
 		t.Fatalf("unexpected remote listing: %+v", entries)
 	}
 

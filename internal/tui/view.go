@@ -229,17 +229,31 @@ func entryLabel(name string, dir, regular bool) string {
 	}
 }
 
-func (m *Model) fileHeader(title, dir string, count, width int, focused, sizes bool) []string {
+func fileColumns(name, size, permissions string, width int) string {
+	return align(name, fmt.Sprintf("%7s %4s", size, permissions), width)
+}
+
+func (m *Model) fileHeader(title, dir string, count, width int, focused bool, selected fileMetadata) []string {
 	muted := colorStyle(m.colors().muted)
 	columns := "  Nome"
-	if sizes {
-		columns = align(columns, "Tamanho", width)
+	if width >= fileColumnsMinWidth {
+		columns = fileColumns(columns, "Tamanho", "Perm", width)
+	} else if count > 0 {
+		columns = selected.detailLine(width)
 	}
 	return []string{
 		m.withCount(m.heading(title, focused), count, width),
 		muted.Render(pathLine(safeLine(dir), width)),
 		muted.Render(columns),
 	}
+}
+
+func (m *Model) fileRow(label string, metadata fileMetadata, width int, selected, focused bool) string {
+	if width >= fileColumnsMinWidth {
+		size, permissions := metadata.labels()
+		label = fileColumns(label, size, permissions, width-2)
+	}
+	return m.row(label, width, selected, focused)
 }
 
 func fileSize(size uint64) string {
@@ -260,7 +274,7 @@ func (m *Model) localView(rect image.Rectangle) string {
 	l := m.local
 	focused := m.focus == localPane
 	width, rows := rect.Dx()-4, rect.Dy()-5
-	lines := m.fileHeader("Local", l.dir, len(l.entries), width, focused, false)
+	lines := m.fileHeader("Local", l.dir, len(l.entries), width, focused, l.metadata[l.cursor])
 	if len(l.entries) == 0 {
 		switch {
 		case l.busy:
@@ -274,7 +288,8 @@ func (m *Model) localView(rect image.Rectangle) string {
 	start := windowStart(l.cursor, rows)
 	for i := start; i < min(len(l.entries), start+rows); i++ {
 		entry := l.entries[i]
-		lines = append(lines, m.row(entryLabel(entry.Name(), entry.IsDir(), entry.Type().IsRegular()), width, i == l.cursor, focused))
+		label := entryLabel(entry.Name(), entry.IsDir(), entry.Type().IsRegular())
+		lines = append(lines, m.fileRow(label, l.metadata[i], width, i == l.cursor, focused))
 	}
 	return m.box(rect, lines, focused)
 }
@@ -283,8 +298,11 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	t := m.current()
 	focused := m.focus == remotePane
 	width, rows := rect.Dx()-4, rect.Dy()-5
-	showSize := width >= 22
-	lines := m.fileHeader("Remoto", t.dir, len(t.entries), width, focused, showSize)
+	selected := fileMetadata{}
+	if len(t.entries) > 0 {
+		selected = remoteMetadata(t.entries[t.cursor])
+	}
+	lines := m.fileHeader("Remoto", t.dir, len(t.entries), width, focused, selected)
 	switch {
 	case t.busy && t.dir == "":
 		lines = append(lines, m.activityIcon()+" Carregando…")
@@ -297,10 +315,7 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	for i := start; i < min(len(t.entries), start+rows); i++ {
 		entry := t.entries[i]
 		label := entryLabel(entry.Name, entry.IsDir(), entry.IsFile())
-		if entry.IsFile() && showSize {
-			label = align(label, fileSize(entry.Size), width-2)
-		}
-		lines = append(lines, m.row(label, width, i == t.cursor, focused))
+		lines = append(lines, m.fileRow(label, remoteMetadata(entry), width, i == t.cursor, focused))
 	}
 	return m.box(rect, lines, focused)
 }
