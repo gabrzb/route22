@@ -34,7 +34,8 @@ var shortcutGroups = []struct {
 		shortcut("Esc", "Voltar à sessão SSH"),
 	}},
 	{"Formulários e listas", []key.Binding{
-		shortcut("Tab / Enter / Esc", "Próximo campo / confirmar / cancelar"),
+		shortcut("↑ ↓ / Tab / Shift+Tab", "Alternar campos"),
+		shortcut("Enter / Esc", "Confirmar / cancelar formulário"),
 		shortcut("Enter / Delete", "Conectar / esquecer servidor salvo"),
 		shortcut("↑ ↓ / Esc", "Rolar a prévia ou a ajuda / fechar"),
 		shortcut("F1", "Abrir ajuda durante a edição"),

@@ -26,7 +26,7 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 	case m.form != nil:
 		bindings := []key.Binding{shortcut("Enter", "Confirmar"), shortcut("Esc", "Cancelar")}
 		if len(m.form.fields) > 1 {
-			bindings = append([]key.Binding{shortcut("Tab", "Campo")}, bindings...)
+			bindings = append([]key.Binding{shortcut("↑ ↓", "Campo")}, bindings...)
 		}
 		return bindings, "F1"
 	case m.preview != nil:
