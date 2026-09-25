@@ -54,7 +54,7 @@ O download sugere a pasta aberta no painel Local e permite editar o destino ante
 
 O servidor precisa constar em `~/.ssh/known_hosts` ou em `/etc/ssh/ssh_known_hosts`. Para uma primeira conexão, confirme a impressão digital por um canal confiável, como o console do provedor ou o administrador, antes de registrar a chave no OpenSSH. O cliente recusa chaves desconhecidas, alteradas ou revogadas.
 
-A aplicação preserva o fundo do terminal em todos os temas. Os temas aplicam cores ao texto, às bordas e aos indicadores. Uma borda mais destacada identifica o painel com foco, e o indicador de atividade só anima durante operações em andamento. A ajuda aberta com `?` agrupa os atalhos por tela. Um tema escolhido com `t` é lembrado nas próximas execuções.
+A aplicação preserva o fundo do terminal em todos os temas. Os temas aplicam cores ao texto, às bordas e aos indicadores. Uma borda mais destacada identifica o painel com foco, e o indicador de atividade só anima durante operações em andamento. O rodapé centraliza os atalhos da área com foco. Use `?` para abrir a ajuda completa ou `F1` enquanto edita um formulário. Um tema escolhido com `t` é lembrado nas próximas execuções.
 
 O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema, as abas de sessão e os perfis salvos com alias, host, porta, usuário e caminho da chave. Na primeira abertura após a atualização, os servidores já salvos aparecem como abas inativas. Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco.
 

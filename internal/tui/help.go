@@ -5,6 +5,7 @@ import (
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/viewport"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -33,9 +34,11 @@ var shortcutGroups = []struct {
 		shortcut("Esc", "Voltar à sessão SSH"),
 	}},
 	{"Formulários e listas", []key.Binding{
-		shortcut("Tab / Enter / Esc", "Próximo campo / confirmar / cancelar"),
+		shortcut("↑ ↓ / Tab / Shift+Tab", "Alternar campos"),
+		shortcut("Enter / Esc", "Confirmar / cancelar formulário"),
 		shortcut("Enter / Delete", "Conectar / esquecer servidor salvo"),
 		shortcut("↑ ↓ / Esc", "Rolar a prévia ou a ajuda / fechar"),
+		shortcut("F1", "Abrir ajuda durante a edição"),
 		shortcut("t / q", "Trocar tema / sair"),
 	}},
 }
@@ -67,4 +70,16 @@ func helpText(p palette, width int) string {
 	}
 	return strings.Join(sections, "\n\n") + "\n\n" +
 		descStyle.Render("● Conectada   ⠋ Conectando   ○ Desconectada")
+}
+
+func (m *Model) openHelp() {
+	v := viewport.New()
+	v.SoftWrap = true
+	m.help = &v
+	m.resizeHelp()
+}
+
+func (m *Model) resizeHelp() {
+	m.resizeViewport(m.help)
+	m.help.SetContent(helpText(m.colors(), m.dialogWidth()))
 }

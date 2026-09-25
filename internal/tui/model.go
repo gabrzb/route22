@@ -57,7 +57,7 @@ type Model struct {
 	form           *form
 	preview        *viewport.Model
 	title          string
-	showHelp       bool
+	help           *viewport.Model
 }
 
 func New(ctx context.Context, store *settings.Store) (*Model, error) {
@@ -199,8 +199,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.form != nil {
 			m.form.setStyles(m.colors())
 		}
-		if m.showHelp {
-			m.resizePreview()
+		if m.help != nil {
+			m.resizeHelp()
 		}
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -208,7 +208,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			m.form.resize(m.dialogWidth())
 		}
 		if m.preview != nil {
-			m.resizePreview()
+			m.resizeViewport(m.preview)
+		}
+		if m.help != nil {
+			m.resizeHelp()
 		}
 		m.resizeShells()
 	case localResult:
@@ -300,12 +303,25 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			}
 			return nil
 		}
+		if m.help != nil {
+			if msg.String() == "esc" || msg.String() == "?" || msg.String() == "f1" || msg.String() == "q" {
+				m.help = nil
+				return nil
+			}
+			var cmd tea.Cmd
+			*m.help, cmd = m.help.Update(msg)
+			return cmd
+		}
+		if (m.form != nil && msg.String() == "f1") || (m.form == nil && msg.String() == "?") {
+			m.openHelp()
+			return nil
+		}
 		if m.form != nil {
 			return m.formKey(msg)
 		}
 		if m.preview != nil {
 			if msg.String() == "esc" || msg.String() == "q" {
-				m.preview, m.showHelp = nil, false
+				m.preview = nil
 				return nil
 			}
 			var cmd tea.Cmd
@@ -318,13 +334,27 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		return m.key(msg.String())
 	case tea.MouseClickMsg, tea.MouseWheelMsg:
-		if click, ok := msg.(tea.MouseClickMsg); ok && m.form != nil {
-			return m.dialogClick(click.Mouse())
+		if m.help != nil {
+			var cmd tea.Cmd
+			*m.help, cmd = m.help.Update(msg)
+			return cmd
+		}
+		if click, ok := msg.(tea.MouseClickMsg); ok {
+			if m.footerHelpClicked(click.Mouse()) {
+				m.openHelp()
+				return nil
+			}
+			if m.form != nil {
+				return m.dialogClick(click.Mouse())
+			}
 		}
 		if !m.overlay() {
 			return m.mouse(msg.(tea.MouseMsg))
 		}
 	case tea.PasteMsg:
+		if m.help != nil {
+			return nil
+		}
 		if m.shellFocused() {
 			m.pasteShell(msg.Content)
 			return nil
@@ -347,11 +377,6 @@ func (m *Model) key(key string) tea.Cmd {
 	case "p":
 		m.showProfiles = true
 		m.loadProfiles()
-	case "?":
-		if !m.overlay() {
-			m.showHelp = true
-			m.openPreview("Atalhos", "", false)
-		}
 	case "q":
 		return tea.Quit
 	case "t":
@@ -456,23 +481,18 @@ func (m *Model) openPreview(title, content string, truncated bool) {
 	}
 	v := viewport.New()
 	v.SoftWrap = true
-	if !m.showHelp {
-		v.SetContent(safePreview(content))
-	}
+	v.SetContent(safePreview(content))
 	m.preview = &v
-	m.resizePreview()
+	m.resizeViewport(m.preview)
 	m.title = title
 	if truncated {
 		m.title += " · primeiros 64 KiB"
 	}
 }
 
-func (m *Model) resizePreview() {
-	m.preview.SetWidth(m.dialogWidth())
-	m.preview.SetHeight(max(1, m.layout().main.Dy()-5))
-	if m.showHelp {
-		m.preview.SetContent(helpText(m.colors(), m.dialogWidth()))
-	}
+func (m *Model) resizeViewport(v *viewport.Model) {
+	v.SetWidth(m.dialogWidth())
+	v.SetHeight(max(1, m.layout().main.Dy()-5))
 }
 
 func (m *Model) sessionKey(t *tab, key string) tea.Cmd {

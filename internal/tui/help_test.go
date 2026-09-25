@@ -11,7 +11,7 @@ import (
 func TestHelpOpensWithShortcutsAtNarrowWidth(t *testing.T) {
 	m := &Model{width: 50, height: 18}
 	if strings.Contains(ansi.Strip(m.View().Content), "Shift+Tab") {
-		t.Fatal("shortcuts should stay inside help")
+		t.Fatal("the full shortcut list should stay inside help")
 	}
 
 	m.Update(tea.KeyPressMsg(tea.Key{Code: '?', Text: "?"}))

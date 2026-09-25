@@ -166,14 +166,14 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 	switch key.String() {
 	case "esc":
 		m.form = nil
-	case "tab", "shift+tab":
+	case "down", "up", "tab", "shift+tab":
 		count := len(f.fields)
 		if count == 0 {
 			return nil
 		}
 		f.fields[f.focus].input.Blur()
 		delta := 1
-		if key.String() == "shift+tab" {
+		if key.String() == "up" || key.String() == "shift+tab" {
 			delta = count - 1
 		}
 		f.focus = (f.focus + delta) % count

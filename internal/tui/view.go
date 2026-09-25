@@ -5,8 +5,8 @@ import (
 	"image"
 	"image/color"
 	"strings"
-	"time"
 
+	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -67,7 +67,7 @@ func (m *Model) View() tea.View {
 	header := align(title, colorStyle(p.muted).Render(themes[m.theme].name+" "), m.width)
 	rule := colorStyle(p.muted).Faint(true).Render(strings.Repeat("─", m.width))
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
-	v := terminalView(header+"\n"+rule+"\n"+content+"\n"+m.footer(), m.form != nil || !m.overlay())
+	v := terminalView(header+"\n"+rule+"\n"+content+"\n"+m.footer(), true)
 	if m.shellFocused() && m.current().shell.screen != nil {
 		if cursor, visible := m.current().shell.screen.Cursor(); visible {
 			v.Cursor = tea.NewCursor(l.main.Min.X+2+cursor.X, l.main.Min.Y+2+cursor.Y)
@@ -185,22 +185,17 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 }
 
 func (m *Model) overlay() bool {
-	return m.form != nil || m.preview != nil || m.showProfiles
+	return m.form != nil || m.preview != nil || m.showProfiles || m.help != nil
 }
 
 func (m *Model) mainView(l layout) string {
 	switch {
+	case m.help != nil:
+		return m.viewportView(l.main, "Atalhos", m.help)
 	case m.form != nil:
 		return m.dialog(l.main)
 	case m.preview != nil:
-		title := m.heading(safeLine(m.title), true)
-		if m.preview.TotalLineCount() > m.preview.VisibleLineCount() {
-			position := fmt.Sprintf("%.0f%%", 100*m.preview.ScrollPercent())
-			title = align(title, colorStyle(m.colors().muted).Render(position), m.dialogWidth())
-		}
-		lines := []string{title, ""}
-		lines = append(lines, strings.Split(m.preview.View(), "\n")...)
-		return m.box(l.main, lines, true)
+		return m.viewportView(l.main, safeLine(m.title), m.preview)
 	case m.showProfiles:
 		return m.profilesView(l.main)
 	}
@@ -216,6 +211,16 @@ func (m *Model) mainView(l layout) string {
 		return lipgloss.JoinHorizontal(lipgloss.Top, local, " ", remote)
 	}
 	return lipgloss.JoinVertical(lipgloss.Left, local, "", remote)
+}
+
+func (m *Model) viewportView(rect image.Rectangle, title string, v *viewport.Model) string {
+	title = m.heading(title, true)
+	if v.TotalLineCount() > v.VisibleLineCount() {
+		position := fmt.Sprintf("%.0f%%", 100*v.ScrollPercent())
+		title = align(title, colorStyle(m.colors().muted).Render(position), m.dialogWidth())
+	}
+	lines := append([]string{title, ""}, strings.Split(v.View(), "\n")...)
+	return m.box(rect, lines, true)
 }
 
 func entryLabel(name string, dir, regular bool) string {
@@ -318,36 +323,4 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 		lines = append(lines, m.fileRow(label, remoteMetadata(entry), width, i == t.cursor, focused))
 	}
 	return m.box(rect, lines, focused)
-}
-
-func (m *Model) footer() string {
-	const helpWidth = 8
-	p := m.colors()
-	help := ""
-	if !m.overlay() {
-		help = " " + m.actionStyle(false).Render("?") + colorStyle(p.muted).Render(" Ajuda")
-	}
-	left := lipgloss.NewStyle().Width(helpWidth).Height(footerHeight).AlignVertical(lipgloss.Bottom).Render(help)
-
-	n := m.footerNotice(time.Now())
-	if n.text == "" {
-		return left
-	}
-	width := m.width - helpWidth
-	textWidth := width - 4
-	lines := strings.Split(ansi.Wrap(safeLine(n.text), textWidth, ""), "\n")
-	if len(lines) > 2 {
-		lines[1] = clip(lines[1]+" …", textWidth)
-		lines = lines[:2]
-	}
-	c := p.accent
-	if n.failed {
-		c = p.error
-	}
-	box := colorStyle(c).Border(lipgloss.RoundedBorder()).Padding(0, 1)
-	if c != nil {
-		box = box.BorderForeground(c)
-	}
-	alert := box.Render(strings.Join(lines, "\n"))
-	return lipgloss.JoinHorizontal(lipgloss.Bottom, left, lipgloss.PlaceHorizontal(width, lipgloss.Right, alert))
 }
