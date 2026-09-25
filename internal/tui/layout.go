@@ -7,7 +7,13 @@ import (
 )
 
 const minWidth, minHeight = 44, 16
-const footerHeight = 4
+
+func (m *Model) footerHeight() int {
+	if m.height <= minHeight {
+		return 4
+	}
+	return 5
+}
 
 func (m *Model) fitsTerminal() bool { return m.width >= minWidth && m.height >= minHeight }
 
@@ -27,7 +33,8 @@ type layout struct {
 }
 
 func (m *Model) layout() layout {
-	const top, bottom = 2, footerHeight
+	const top = 2
+	bottom := m.footerHeight()
 	height := max(12, m.height)
 	width := max(36, m.width)
 	side := min(30, max(15, width/4))
@@ -80,9 +87,6 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		return nil
 	}
 	point := image.Pt(mouse.X, mouse.Y)
-	if _, click := msg.(tea.MouseClickMsg); click && point.Y == m.height-1 && point.X < 8 {
-		return m.key("?")
-	}
 	l := m.layout()
 	var panel image.Rectangle
 	var cursor *int
