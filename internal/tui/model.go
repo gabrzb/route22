@@ -36,6 +36,7 @@ type tab struct {
 }
 
 type Model struct {
+	launchFrame    int
 	lightTerminal  bool
 	activity       *spinner.Model
 	actionKey      string
@@ -83,10 +84,11 @@ func New(ctx context.Context, store *settings.Store) (*Model, error) {
 }
 
 func (m *Model) Init() tea.Cmd {
+	m.launchFrame = 1
 	if m.theme != 0 {
-		return tea.RequestBackgroundColor
+		return tea.Batch(nextLaunchFrame(), tea.RequestBackgroundColor)
 	}
-	return nil
+	return nextLaunchFrame()
 }
 
 func (m *Model) current() *tab {
@@ -194,6 +196,8 @@ func (m *Model) hasWork() bool {
 
 func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
+	case launchTick:
+		return m.advanceLaunch()
 	case tea.BackgroundColorMsg:
 		m.lightTerminal = !msg.IsDark()
 		if m.form != nil {
@@ -290,6 +294,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case shellOutput:
 		return m.updateShell(msg)
 	case tea.KeyPressMsg:
+		if m.launchFrame != 0 {
+			m.launchFrame = 0
+			if msg.String() == "esc" {
+				return nil
+			}
+		}
 		if m.shellFocused() {
 			m.shellKey(msg)
 			return nil

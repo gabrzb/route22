@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
 	"ssh-client/internal/sftp"
@@ -190,9 +192,8 @@ func TestReopensTabsInactiveWithTheirOwnAliases(t *testing.T) {
 			t.Fatal("restored sessions should stay disconnected")
 		}
 	}
-	if model.Init() != nil {
-		t.Fatal("startup should not connect any session")
-	}
+	model.Init()
+	model.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
 	model.key("tab")
 	if cmd := model.key("enter"); cmd == nil || model.form != nil || model.current().profile.Alias != "Logs" {
 		t.Fatal("manual reconnection should start directly with the selected profile")

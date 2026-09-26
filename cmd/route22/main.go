@@ -25,6 +25,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// Keep the existing configuration path so saved sessions remain available.
 	store, err := settings.Open(filepath.Join(config, "ssh-client"))
 	if err != nil {
 		return fmt.Errorf("abrir configurações: %w", err)
@@ -40,7 +41,7 @@ func run() error {
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "ssh-client:", err)
+		fmt.Fprintln(os.Stderr, tui.AppName+":", err)
 		os.Exit(1)
 	}
 }
