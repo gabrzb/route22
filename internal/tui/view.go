@@ -54,13 +54,16 @@ func pathLine(s string, width int) string {
 }
 
 func (m *Model) View() tea.View {
+	if m.launchFrame != 0 {
+		return m.launchView()
+	}
 	p := m.colors()
 	if !m.fitsTerminal() {
 		message := clip(fmt.Sprintf("Amplie o terminal para %d × %d.", minWidth, minHeight), m.width)
 		return terminalView(message, false)
 	}
 	l := m.layout()
-	title := " " + m.actionStyle(false).Render(">_") + " " + lipgloss.NewStyle().Bold(true).Render("SSH Client")
+	title := " " + m.actionStyle(false).Render(">_") + " " + lipgloss.NewStyle().Bold(true).Render(AppName)
 	if t := m.current(); t != nil {
 		title += "  /  " + safeLine(t.name)
 	}

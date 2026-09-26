@@ -1,4 +1,4 @@
-# SSH Client
+# Route22
 
 Cliente SSH e SFTP para terminal, escrito em Go com Bubble Tea, Bubbles e Lip Gloss. A barra lateral lista as sessões SSH pelo alias, quando definido. Cada sessão abre na própria tela de conexão. Ao abrir o SFTP, os painéis Local e Remoto mostram as pastas disponíveis para navegação e transferência.
 
@@ -7,10 +7,10 @@ Cliente SSH e SFTP para terminal, escrito em Go com Bubble Tea, Bubbles e Lip Gl
 Requer Go 1.26 ou superior e um terminal interativo no macOS ou Linux.
 
 ```sh
-go run ./cmd/ssh-client
+go run ./cmd/route22
 ```
 
-Para gerar um binário local, use `go build -o ssh-client ./cmd/ssh-client`.
+Para gerar um binário local, use `go build -o route22 ./cmd/route22`. A tela de abertura dura menos de um segundo. Use `Esc` para pular a animação.
 
 ## Conexões e arquivos
 
@@ -60,7 +60,7 @@ O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do u
 
 ## Estrutura e validação
 
-- `cmd/ssh-client` inicia a aplicação.
+- `cmd/route22` inicia a aplicação.
 - `internal/tui` contém as abas, os formulários e a interface.
 - `internal/remote` cuida do transporte SSH, do shell e das transferências.
 - `internal/sftp` implementa as operações SFTP v3 usadas pelo navegador.
