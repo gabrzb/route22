@@ -10,8 +10,9 @@ import (
 
 const AppName = "Route22"
 
-const launchFrames = 25
-const launchInterval = 2 * time.Second / launchFrames
+const launchFrames = 30
+const launchHoldFrames = 5
+const launchInterval = 80 * time.Millisecond
 
 type launchTick struct{}
 
@@ -58,19 +59,42 @@ func (m *Model) launchView() tea.View {
 	title := colorStyle(p.accent).Bold(true).Render(AppName)
 	width, height := max(1, m.width), max(1, m.height)
 	const captionRows = 3
-	exhaustRoom := height - captionRows - strings.Count(spacecraft, "\n") - 1
-	if exhaustRoom < 2 || width < lipgloss.Width(spacecraft) {
+	body := strings.Split(spacecraft, "\n")
+	shipWidth := lipgloss.Width(spacecraft)
+	exhaustRoom := height - captionRows - len(body)
+	if exhaustRoom < 2 || width < shipWidth {
 		return terminalView(lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, clip(title, width)), false)
 	}
 
-	// Keep the title fixed while the rocket rises and its exhaust pulses.
 	frame := m.launchFrame - 1
 	flames := strings.Split(exhaust[(frame/2)%len(exhaust)], "\n")
-	rise := min(2, max(0, exhaustRoom-len(flames)))
-	flames = flames[:min(len(flames), exhaustRoom-rise)]
-	above := rise - rise*frame/(launchFrames-1)
-	ship := strings.Repeat("\n", above) + colorStyle(p.accent).Render(spacecraft) +
-		"\n" + colorStyle(p.muted).Render(strings.Join(flames, "\n")) + strings.Repeat("\n", rise-above)
-	content := lipgloss.JoinVertical(lipgloss.Center, ship, "", title, colorStyle(p.muted).Render("SSH · SFTP"))
-	return terminalView(lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, content), false)
+	flames = flames[:min(len(flames), exhaustRoom)]
+	ship := append(body, flames...)
+	start := (height - captionRows - len(ship)) / 2
+
+	// Hold the full rocket for a moment, then ease into flight until the last row clears the top.
+	const flightFrames = launchFrames - 1 - launchHoldFrames
+	step := max(0, frame-launchHoldFrames)
+	distance := start + len(ship)
+	climb := distance * step * (flightFrames + step) / (2 * flightFrames * flightFrames)
+	top := start - climb
+
+	rows := make([]string, height)
+	left := strings.Repeat(" ", (width-shipWidth)/2)
+	rocketStyle, flameStyle := colorStyle(p.accent), colorStyle(p.muted)
+	for i, line := range ship {
+		y := top + i
+		if y < 0 {
+			continue
+		}
+		style := rocketStyle
+		if i >= len(body) {
+			style = flameStyle
+		}
+		rows[y] = left + style.Render(line)
+	}
+	caption := start + len(ship) + 1
+	rows[caption] = lipgloss.PlaceHorizontal(width, lipgloss.Center, title)
+	rows[caption+1] = lipgloss.PlaceHorizontal(width, lipgloss.Center, flameStyle.Render("SSH · SFTP"))
+	return terminalView(strings.Join(rows, "\n"), false)
 }
