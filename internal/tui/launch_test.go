@@ -20,8 +20,8 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 		for cmd != nil {
 			_, cmd = m.Update(cmd())
 		}
-		if elapsed := time.Since(start); elapsed <= 0 || elapsed >= time.Second {
-			t.Fatalf("opening took %s, expected a short animation", elapsed)
+		if elapsed := time.Since(start); elapsed != 2*time.Second {
+			t.Fatalf("opening took %s, want 2s", elapsed)
 		}
 		if !strings.Contains(m.View().Content, "Conexões") {
 			t.Fatal("the workspace should become visible when the animation finishes")

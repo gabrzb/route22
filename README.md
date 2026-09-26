@@ -10,7 +10,7 @@ Requer Go 1.26 ou superior e um terminal interativo no macOS ou Linux.
 go run ./cmd/route22
 ```
 
-Para gerar um binário local, use `go build -o route22 ./cmd/route22`. A tela de abertura dura menos de um segundo. Use `Esc` para pular a animação.
+Para gerar um binário local, use `go build -o route22 ./cmd/route22`. A tela de abertura dura 2 segundos. Use `Esc` para pular a animação.
 
 ## Conexões e arquivos
 
