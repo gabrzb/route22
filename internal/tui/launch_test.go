@@ -29,7 +29,7 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 		}
 		for _, row := range strings.Split(ansi.Strip(lastFrame), "\n") {
 			switch strings.TrimSpace(row) {
-			case "", AppName, "SSH · SFTP":
+			case "", AppName, "Seu terminal vai mais longe":
 			default:
 				t.Fatalf("the rocket should leave the screen before the workspace opens: %q", row)
 			}

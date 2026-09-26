@@ -10,9 +10,11 @@ import (
 
 const AppName = "Route22"
 
-const launchFrames = 30
-const launchHoldFrames = 5
-const launchInterval = 80 * time.Millisecond
+const (
+	launchFrames     = 30
+	launchHoldFrames = 5
+	launchInterval   = 80 * time.Millisecond
+)
 
 type launchTick struct{}
 
@@ -95,6 +97,6 @@ func (m *Model) launchView() tea.View {
 	}
 	caption := start + len(ship) + 1
 	rows[caption] = lipgloss.PlaceHorizontal(width, lipgloss.Center, title)
-	rows[caption+1] = lipgloss.PlaceHorizontal(width, lipgloss.Center, flameStyle.Render("SSH · SFTP"))
+	rows[caption+1] = lipgloss.PlaceHorizontal(width, lipgloss.Center, flameStyle.Render("Seu terminal vai mais longe"))
 	return terminalView(strings.Join(rows, "\n"), false)
 }
