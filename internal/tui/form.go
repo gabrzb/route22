@@ -24,6 +24,7 @@ const (
 	editSessionAction
 	deleteSessionAction
 	disconnectAction
+	forwardAction
 	localGotoAction
 	gotoAction
 	mkdirAction
@@ -42,6 +43,7 @@ type field struct {
 
 type form struct {
 	session *tab
+	forward *remote.Forward
 	profile settings.Profile
 	action  action
 	title   string
@@ -106,9 +108,10 @@ func (m *Model) connectForm(p settings.Profile) tea.Cmd {
 	return m.start(connectAction, "Nova conexão SSH", "Senhas e passphrases ficam fora dos perfis.", "", fields)
 }
 
-func (m *Model) credentialForm(t *tab, label string) tea.Cmd {
+func (m *Model) credentialForm(t *tab, label string, forward *remote.Forward) tea.Cmd {
 	cmd := m.start(authenticateAction, "Reconectar à sessão", profileDetails(t.profile), "", []field{input(label, "", true)})
 	m.form.session = t
+	m.form.forward = forward
 	return cmd
 }
 
@@ -191,6 +194,9 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 }
 
 func (m *Model) submit(f *form) tea.Cmd {
+	if f.action == forwardAction {
+		return m.submitForward(f)
+	}
 	if f.action == forgetAction {
 		m.form = nil
 		err := m.store.DeleteProfile(f.profile)
@@ -232,7 +238,7 @@ func (m *Model) submit(f *form) tea.Cmd {
 		options.Secret = secret.Value()
 		secret.Reset()
 		m.form = nil
-		return m.connect(options, profile, t)
+		return m.connect(options, profile, t, nil)
 	}
 
 	var value string
@@ -253,7 +259,7 @@ func (m *Model) submit(f *form) tea.Cmd {
 		o.Secret = value
 		f.fields[0].input.Reset()
 		m.form = nil
-		return m.connect(o, t.profile, t)
+		return m.connect(o, t.profile, t, f.forward)
 	}
 	t := m.current()
 	switch f.action {

@@ -27,6 +27,7 @@ Para gerar um binário local, use `go build -o route22 ./cmd/route22`. A nave so
 | `s` | Abrir ou retomar o shell SSH no painel principal |
 | `Ctrl+]` | Voltar à sessão sem encerrar o shell SSH. Use `s` para retomá-lo ou `exit` no shell para encerrá-lo |
 | `f` / `Esc` | Abrir o SFTP da sessão ou voltar à tela de sessão |
+| `l` | Abrir ou encerrar o túnel TCP na tela da sessão |
 | `e` | Editar a configuração da sessão selecionada |
 | `Delete` na barra lateral | Excluir a sessão selecionada e seu perfil salvo |
 | `x` | Desconectar a sessão selecionada e manter a aba |
@@ -45,6 +46,12 @@ Na barra lateral, `●` indica uma sessão conectada, `◌` indica conexão em a
 O shell usa um PTY remoto dentro da interface e acompanha o redimensionamento do painel. A barra lateral continua disponível enquanto o shell está aberto. O painel interpreta sequências comuns de terminal. Aplicativos remotos de tela cheia podem precisar de recursos adicionais.
 
 O download sugere a pasta aberta no painel Local e permite editar o destino antes de confirmar. O envio usa o nome do arquivo local na pasta aberta no painel Remoto. As transferências são de arquivos individuais e preservam destinos existentes. A prévia exibe até 64 KiB de texto. A exclusão exige confirmação e só remove pastas vazias.
+
+## Túnel TCP local
+
+Selecione uma sessão já salva e escolha **Abrir túnel TCP** ou pressione `l`. Para reproduzir o encaminhamento `ssh -N -L 3030:127.0.0.1:3030`, preencha **Porta local** com `3030`, **Host de destino** com `127.0.0.1` e **Porta de destino** com `3030`. O Route22 usa o host, a porta SSH e a autenticação da sessão selecionada. Se a sessão estiver conectada, o túnel usa a conexão existente. O encaminhamento usa uma porta TCP local acessível em `127.0.0.1`, e o host de destino é interpretado pelo servidor SSH.
+
+O indicador `⇢` na barra lateral mostra que a porta está ativa. A tela da sessão mostra o endereço local e o destino. Use **Encerrar túnel TCP** ou pressione `l` novamente para parar o encaminhamento e liberar a porta enquanto mantém a sessão SSH. Cada sessão pode ter um túnel ativo. Os túneis são encerrados quando a conexão cai, a sessão é desconectada ou o aplicativo é fechado.
 
 ## Autenticação e preferências
 

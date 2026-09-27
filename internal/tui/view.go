@@ -181,6 +181,9 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 	for i := start; i < min(len(m.tabs), start+rows); i++ {
 		t := m.tabs[i]
 		icon := m.sessionIcon(t)
+		if t.tunnel != nil {
+			icon += " ⇢"
+		}
 		label := icon + " " + safeLine(t.name)
 		lines = append(lines, m.row(label, width, i == m.active, focused))
 	}

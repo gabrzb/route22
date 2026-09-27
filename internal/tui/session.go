@@ -3,6 +3,7 @@ package tui
 import (
 	"image"
 	"slices"
+	"strconv"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -46,7 +47,7 @@ func (m *Model) resumeSession(t *tab) tea.Cmd {
 	}
 	o := connectionOptions(t.profile)
 	o.PromptForPassword = true
-	return m.connect(o, t.profile, t)
+	return m.connect(o, t.profile, t, nil)
 }
 
 func (m *Model) sessionActions() []sessionAction {
@@ -63,7 +64,7 @@ func (m *Model) sessionActions() []sessionAction {
 		} else if !t.busy {
 			actions = append(actions, sessionAction{"Abrir terminal SSH", "s", ">_"})
 		}
-		if t.conn.Files != nil {
+		if t.conn.Files != nil || (t.sftpUntried && !t.busy) {
 			actions = append(actions, sessionAction{"Abrir SFTP", "f", "⇄"})
 		}
 	case !t.busy:
@@ -71,6 +72,11 @@ func (m *Model) sessionActions() []sessionAction {
 	}
 	if !t.busy {
 		actions = append(actions, sessionAction{"Editar configuração", "e", "✎"})
+	}
+	if t.tunnel != nil {
+		actions = append(actions, sessionAction{"Encerrar túnel TCP", "l", "⊘"})
+	} else if !t.busy {
+		actions = append(actions, sessionAction{"Abrir túnel TCP", "l", "⇢"})
 	}
 	if t.conn != nil || t.busy {
 		actions = append(actions, sessionAction{"Desconectar", "x", "−"})
@@ -83,6 +89,8 @@ func (m *Model) selectedAction(actions []sessionAction) int {
 		return action.key == m.actionKey
 	}))
 }
+
+func sessionActionRows(rect image.Rectangle) int { return rect.Dy() - sessionActionRow - 1 }
 
 func (m *Model) sessionScreenKey(t *tab, key string) tea.Cmd {
 	if t != nil && t.showShell {
@@ -141,9 +149,20 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	if t != nil && t.profile.Alias != "" {
 		lines[2] = colorStyle(p.muted).Render(safeLine(profileEndpoint(t.profile)))
 	}
+	if t != nil && t.tunnel != nil {
+		lines[1] += colorStyle(p.accent).Bold(true).Render(" · Túnel ativo")
+		lines[2] = colorStyle(p.muted).Render(safeLine(t.tunnel.String()))
+	}
 	actions := m.sessionActions()
 	selected := m.selectedAction(actions)
-	for i, action := range actions {
+	rows := sessionActionRows(rect)
+	start := windowStart(selected, rows)
+	if len(actions) > rows {
+		position := strconv.Itoa(selected+1) + "/" + strconv.Itoa(len(actions))
+		lines[0] = align(lines[0], colorStyle(p.muted).Render(position), rect.Dx()-4)
+	}
+	for i := start; i < min(len(actions), start+rows); i++ {
+		action := actions[i]
 		label := action.icon + " "
 		if action.icon != ">_" {
 			label += " "
