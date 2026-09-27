@@ -26,6 +26,7 @@ import (
 type Options struct {
 	Host, Port, User, KeyPath, Secret string
 	PromptForPassword                 bool
+	SkipSFTP                          bool
 }
 
 var (
@@ -250,24 +251,25 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 		return nil, err
 	}
 	c := &Connection{socket: socket, ssh: ssh.NewClient(transport, channels, requests)}
-	// Keep the SSH connection usable if the server only permits shell access.
-	if err := c.openSFTP(); err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+	if !o.SkipSFTP {
+		c.Files, c.Home, err = c.OpenSFTP()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			// Keep SSH usable when the server does not offer SFTP.
+			err = fmt.Errorf("SFTP indisponível: %w", err)
 		}
-		_ = socket.SetDeadline(time.Time{})
-		ok = true
-		return c, fmt.Errorf("SFTP indisponível: %w", err)
 	}
 	_ = socket.SetDeadline(time.Time{})
 	ok = true
-	return c, nil
+	return c, err
 }
 
-func (c *Connection) openSFTP() error {
+func (c *Connection) OpenSFTP() (*sftp.Client, string, error) {
 	session, err := c.ssh.NewSession()
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	ok := false
 	defer func() {
@@ -277,26 +279,25 @@ func (c *Connection) openSFTP() error {
 	}()
 	in, err := session.StdinPipe()
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	out, err := session.StdoutPipe()
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	if err := session.RequestSubsystem("sftp"); err != nil {
-		return err
+		return nil, "", err
 	}
 	files, err := sftp.New(in, out)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	home, err := files.RealPath(".")
 	if err != nil {
-		return err
+		return nil, "", err
 	}
-	c.Files, c.Home = files, home
 	ok = true
-	return nil
+	return files, home, nil
 }
 
 func (c *Connection) Deadline(t time.Time) { _ = c.socket.SetDeadline(t) }

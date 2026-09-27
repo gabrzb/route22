@@ -18,21 +18,23 @@ import (
 )
 
 type tab struct {
-	savedID   int64
-	ctx       context.Context
-	shell     *shellPane
-	showShell bool
-	browsing  bool
-	profile   settings.Profile
-	id        int
-	name      string
-	cancel    context.CancelFunc
-	conn      *remote.Connection
-	dir       string
-	entries   []sftp.Entry
-	cursor    int
-	busy      bool
-	notice    notice
+	savedID     int64
+	ctx         context.Context
+	shell       *shellPane
+	showShell   bool
+	browsing    bool
+	profile     settings.Profile
+	id          int
+	name        string
+	cancel      context.CancelFunc
+	conn        *remote.Connection
+	tunnel      *remote.Tunnel
+	sftpUntried bool
+	dir         string
+	entries     []sftp.Entry
+	cursor      int
+	busy        bool
+	notice      notice
 }
 
 type Model struct {
@@ -112,6 +114,14 @@ type connected struct {
 	conn            *remote.Connection
 	err             error
 	promptOnFailure bool
+	forward         *remote.Forward
+}
+
+type sftpOpened struct {
+	id    int
+	files *sftp.Client
+	home  string
+	err   error
 }
 
 type disconnected struct {
@@ -132,7 +142,7 @@ type result struct {
 	refreshLocal bool
 }
 
-func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab) tea.Cmd {
+func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab, forward *remote.Forward) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.nextID++
 	id := m.nextID
@@ -140,19 +150,25 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	t.ctx, t.cancel, t.busy = ctx, cancel, true
 	t.report("Conectando…", nil)
 	m.focus = sessionPane
+	options.SkipSFTP = forward != nil
 	return func() tea.Msg {
 		conn, err := remote.Dial(ctx, options)
-		return connected{id: id, conn: conn, err: err, promptOnFailure: options.PromptForPassword}
+		return connected{id: id, conn: conn, err: err, promptOnFailure: options.PromptForPassword, forward: forward}
 	}
 }
 
 func (t *tab) disconnect() {
+	if t.tunnel != nil {
+		t.tunnel.Close()
+		t.tunnel = nil
+	}
 	if t.cancel != nil {
 		t.cancel()
 	}
 	t.shell, t.showShell = nil, false
 	t.id, t.conn, t.busy, t.browsing = 0, nil, false, false
 	t.dir, t.entries, t.cursor = "", nil, 0
+	t.sftpUntried = false
 }
 
 func (m *Model) closeTab() {
@@ -240,9 +256,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			if msg.promptOnFailure && t == m.current() && !m.overlay() {
 				switch {
 				case errors.Is(msg.err, remote.ErrPasswordRequired):
-					return m.credentialForm(t, "Senha SSH")
+					return m.credentialForm(t, "Senha SSH", msg.forward)
 				case errors.Is(msg.err, remote.ErrPassphraseRequired):
-					return m.credentialForm(t, "Passphrase da chave")
+					return m.credentialForm(t, "Passphrase da chave", msg.forward)
 				}
 			}
 			return nil
@@ -254,7 +270,30 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		id, conn := t.id, t.conn
 		wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
+		if msg.forward != nil {
+			t.sftpUntried = true
+			serve, err := t.startForward(*msg.forward)
+			if err != nil {
+				t.report("", err)
+			}
+			return tea.Batch(wait, serve)
+		}
 		return wait
+	case forwardStopped:
+		m.finishForward(msg)
+	case sftpOpened:
+		t := m.find(msg.id)
+		if t != nil {
+			t.busy = false
+			if msg.err != nil {
+				t.report("", fmt.Errorf("SFTP indisponível: %w", msg.err))
+				return nil
+			}
+			t.conn.Files, t.conn.Home = msg.files, msg.home
+			if t == m.current() && !m.overlay() && !m.shellFocused() {
+				return m.openSFTP(t)
+			}
+		}
 	case disconnected:
 		if t := m.find(msg.id); t != nil {
 			t.disconnect()
@@ -446,6 +485,8 @@ func (m *Model) key(key string) tea.Cmd {
 		}
 	case "s":
 		return m.openShell(t)
+	case "l":
+		return m.toggleForward(t)
 	default:
 		if !m.browsing() {
 			return m.sessionScreenKey(t, key)
@@ -470,8 +511,22 @@ func (m *Model) browsing() bool {
 }
 
 func (m *Model) openSFTP(t *tab) tea.Cmd {
-	if t == nil || t.conn == nil || t.conn.Files == nil {
+	if t == nil || t.conn == nil {
 		return nil
+	}
+	if t.conn.Files == nil {
+		if t.busy || !t.sftpUntried {
+			return nil
+		}
+		t.busy, t.sftpUntried = true, false
+		t.report("Abrindo SFTP…", nil)
+		id, conn := t.id, t.conn
+		return func() tea.Msg {
+			conn.Deadline(time.Now().Add(15 * time.Second))
+			defer conn.Deadline(time.Time{})
+			files, home, err := conn.OpenSFTP()
+			return sftpOpened{id, files, home, err}
+		}
 	}
 	t.browsing, t.showShell = true, false
 	m.focus = remotePane

@@ -103,10 +103,22 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			m.focus = shellFocus
 		}
 	case !m.browsing() && point.In(l.main):
+		actions := m.sessionActions()
+		rows := sessionActionRows(l.main)
+		selected := m.selectedAction(actions)
+		if _, ok := msg.(tea.MouseWheelMsg); ok {
+			switch mouse.Button {
+			case tea.MouseWheelUp:
+				selected = max(0, selected-1)
+			case tea.MouseWheelDown:
+				selected = min(len(actions)-1, selected+1)
+			}
+			m.focus, m.actionKey = sessionActionsFocus, actions[selected].key
+		}
 		if _, ok := msg.(tea.MouseClickMsg); ok && point.X > l.main.Min.X && point.X < l.main.Max.X-1 {
-			actions := m.sessionActions()
-			index := point.Y - l.main.Min.Y - sessionActionRow
-			if index >= 0 && index < len(actions) {
+			row := point.Y - l.main.Min.Y - sessionActionRow
+			index := windowStart(selected, rows) + row
+			if row >= 0 && row < rows && index < len(actions) {
 				return m.activateSessionAction(actions[index])
 			}
 		}

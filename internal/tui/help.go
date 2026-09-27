@@ -20,6 +20,7 @@ var shortcutGroups = []struct {
 		shortcut("↑ ↓ / Enter", "Selecionar / executar ação"),
 		shortcut("n / p", "Nova conexão / servidores salvos"),
 		shortcut("s / f", "Abrir terminal SSH / abrir SFTP"),
+		shortcut("l", "Abrir ou encerrar túnel TCP"),
 		shortcut("Ctrl+]", "Voltar à sessão com o shell aberto"),
 		shortcut("e / x", "Editar configuração / desconectar"),
 		shortcut("Enter / Delete", "Abrir sessão / excluir na barra lateral"),
@@ -69,7 +70,7 @@ func helpText(p palette, width int) string {
 		sections = append(sections, keyStyle.Render(group.title)+"\n"+content)
 	}
 	return strings.Join(sections, "\n\n") + "\n\n" +
-		descStyle.Render("● Conectada   ⠋ Conectando   ○ Desconectada")
+		descStyle.Render("● Conectada   ⠋ Conectando   ○ Desconectada   ⇢ Túnel ativo")
 }
 
 func (m *Model) openHelp() {

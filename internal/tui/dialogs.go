@@ -76,6 +76,8 @@ func (f *form) confirmButton() string {
 		return "[Conectar]"
 	case editSessionAction:
 		return "[Salvar]"
+	case forwardAction:
+		return "[Abrir túnel]"
 	case deleteSessionAction, deleteFileAction, deleteDirAction, forgetAction:
 		return "[Excluir]"
 	default:
