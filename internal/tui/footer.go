@@ -23,6 +23,8 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 	switch {
 	case m.help != nil:
 		return []key.Binding{scrollContent, back}, ""
+	case m.form != nil && m.form.isConfirmation():
+		return []key.Binding{shortcut("← →", "Escolher"), shortcut("Enter", "OK"), shortcut("Esc", "Cancelar")}, "F1"
 	case m.form != nil:
 		bindings := []key.Binding{shortcut("Enter", "Confirmar"), shortcut("Esc", "Cancelar")}
 		if len(m.form.fields) > 1 {

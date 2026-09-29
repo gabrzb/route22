@@ -36,6 +36,7 @@ var shortcutGroups = []struct {
 	}},
 	{"Formulários e listas", []key.Binding{
 		shortcut("↑ ↓ / Tab / Shift+Tab", "Alternar campos"),
+		shortcut("← → / Tab", "Escolher botão na confirmação"),
 		shortcut("Enter / Esc", "Confirmar / cancelar formulário"),
 		shortcut("Enter / Delete", "Conectar / esquecer servidor salvo"),
 		shortcut("↑ ↓ / Esc", "Rolar a prévia ou a ajuda / fechar"),

@@ -141,13 +141,21 @@ func TestEditAndDeleteSessionPersistChanges(t *testing.T) {
 		t.Fatal("the selected session did not retain its edited configuration after disconnecting")
 	}
 
-	m.key("delete")
-	m.submit(m.form)
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDelete}))
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	sessions, err := store.Sessions()
+	if m.form != nil || m.current() != session || err != nil || len(sessions) != 1 {
+		t.Fatalf("Enter should cancel deletion by default: sessions = %+v, err = %v", sessions, err)
+	}
+
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDelete}))
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyLeft}))
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	saved, err = store.Profiles()
 	if err != nil || len(saved) != 0 || m.current() != nil {
 		t.Fatalf("session or saved profile remains after deletion: %+v, err = %v", saved, err)
 	}
-	sessions, err := store.Sessions()
+	sessions, err = store.Sessions()
 	if err != nil || len(sessions) != 0 {
 		t.Fatalf("deleted session would reappear after reopening: %+v, err = %v", sessions, err)
 	}

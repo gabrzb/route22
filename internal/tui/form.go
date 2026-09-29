@@ -42,17 +42,20 @@ type field struct {
 }
 
 type form struct {
-	session *tab
-	forward *remote.Forward
-	profile settings.Profile
-	action  action
-	title   string
-	detail  string
-	target  string
-	fields  []field
-	focus   int
-	err     error
+	session    *tab
+	forward    *remote.Forward
+	profile    settings.Profile
+	action     action
+	title      string
+	detail     string
+	target     string
+	fields     []field
+	focus      int
+	confirmYes bool
+	err        error
 }
+
+func (f *form) isConfirmation() bool { return len(f.fields) == 0 }
 
 func input(label, value string, password bool) field {
 	in := textinput.New()
@@ -166,14 +169,14 @@ func (m *Model) start(a action, title, detail, target string, fields []field) te
 
 func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 	f := m.form
+	if f.isConfirmation() {
+		return m.confirmationKey(key.String())
+	}
 	switch key.String() {
 	case "esc":
 		m.form = nil
 	case "down", "up", "tab", "shift+tab":
 		count := len(f.fields)
-		if count == 0 {
-			return nil
-		}
 		f.fields[f.focus].input.Blur()
 		delta := 1
 		if key.String() == "up" || key.String() == "shift+tab" {
@@ -184,11 +187,9 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 	case "enter":
 		return m.submit(f)
 	default:
-		if len(f.fields) > 0 {
-			var cmd tea.Cmd
-			f.fields[f.focus].input, cmd = f.fields[f.focus].input.Update(key)
-			return cmd
-		}
+		var cmd tea.Cmd
+		f.fields[f.focus].input, cmd = f.fields[f.focus].input.Update(key)
+		return cmd
 	}
 	return nil
 }

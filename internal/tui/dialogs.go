@@ -62,8 +62,7 @@ func (m *Model) dialog(rect image.Rectangle) string {
 		lines = append(lines, "")
 	}
 	lines = append(lines, rule)
-	confirm := m.actionStyle(f.action == deleteSessionAction || f.action == deleteFileAction ||
-		f.action == deleteDirAction || f.action == forgetAction)
+	confirm := m.actionStyle(false)
 	lines = append(lines, confirm.Render(f.confirmButton())+"  "+muted.Render(cancelButton))
 	return m.box(rect, lines, true)
 }
@@ -78,8 +77,6 @@ func (f *form) confirmButton() string {
 		return "[Salvar]"
 	case forwardAction:
 		return "[Abrir túnel]"
-	case deleteSessionAction, deleteFileAction, deleteDirAction, forgetAction:
-		return "[Excluir]"
 	default:
 		return "[Confirmar]"
 	}
@@ -89,7 +86,17 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 	if !m.fitsTerminal() || mouse.Button != tea.MouseLeft {
 		return nil
 	}
-	rect := m.layout().main
+	l := m.layout()
+	if m.form.isConfirmation() {
+		switch m.confirmation(l).Hit(mouse.X, mouse.Y).ID() {
+		case confirmYes:
+			return m.chooseConfirmation(true)
+		case confirmNo:
+			return m.chooseConfirmation(false)
+		}
+		return nil
+	}
+	rect := l.main
 	x := mouse.X - rect.Min.X - 2
 	if mouse.Y != rect.Max.Y-2 || x < 0 {
 		return nil
