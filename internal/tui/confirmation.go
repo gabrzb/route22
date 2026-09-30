@@ -44,13 +44,13 @@ func (m *Model) confirmation(l layout) *lipgloss.Compositor {
 	lines = append(lines, "", "", "", "")
 	frame := lipgloss.NewLayer(m.box(rect, lines, true)).X(x).Y(y)
 
-	yes := m.confirmationButton(confirmYes, f.confirmYes)
 	no := m.confirmationButton(confirmNo, !f.confirmYes)
+	yes := m.confirmationButton(confirmYes, f.confirmYes)
 	const gap = 2
-	yesX := rect.Min.X + (width-yes.Width()-no.Width()-gap)/2
-	yes.X(yesX).Y(rect.Max.Y - buttonHeight - 1)
-	no.X(yesX + yes.Width() + gap).Y(yes.GetY())
-	return lipgloss.NewCompositor(frame, yes, no)
+	noX := rect.Min.X + (width-no.Width()-yes.Width()-gap)/2
+	no.X(noX).Y(rect.Max.Y - buttonHeight - 1)
+	yes.X(noX + no.Width() + gap).Y(no.GetY())
+	return lipgloss.NewCompositor(frame, no, yes)
 }
 
 func (m *Model) confirmationButton(label string, focused bool) *lipgloss.Layer {
@@ -76,9 +76,9 @@ func (m *Model) confirmationKey(key string) tea.Cmd {
 	f := m.form
 	switch key {
 	case "left":
-		f.confirmYes = true
-	case "right":
 		f.confirmYes = false
+	case "right":
+		f.confirmYes = true
 	case "tab", "shift+tab":
 		f.confirmYes = !f.confirmYes
 	case "enter", "space":

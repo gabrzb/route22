@@ -149,7 +149,7 @@ func TestEditAndDeleteSessionPersistChanges(t *testing.T) {
 	}
 
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDelete}))
-	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyLeft}))
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyRight}))
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	saved, err = store.Profiles()
 	if err != nil || len(saved) != 0 || m.current() != nil {
