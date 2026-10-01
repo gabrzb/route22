@@ -71,9 +71,9 @@ func (m *Model) View() tea.View {
 	rule := colorStyle(p.muted).Faint(true).Render(strings.Repeat("─", m.width))
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
 	screen := header + "\n" + rule + "\n" + content + "\n" + m.footer()
-	if m.form != nil && m.form.isConfirmation() && m.help == nil {
+	if m.form != nil && m.help == nil {
 		canvas := lipgloss.NewCanvas(m.width, m.height)
-		screen = canvas.Compose(lipgloss.NewLayer(screen)).Compose(m.confirmation(l)).Render()
+		screen = canvas.Compose(lipgloss.NewLayer(screen)).Compose(m.modal(l)).Render()
 	}
 	v := terminalView(screen, true)
 	if m.shellFocused() && m.current().shell.screen != nil {
@@ -203,8 +203,6 @@ func (m *Model) mainView(l layout) string {
 	switch {
 	case m.help != nil:
 		return m.viewportView(l.main, "Atalhos", m.help)
-	case m.form != nil && !m.form.isConfirmation():
-		return m.dialog(l.main)
 	case m.preview != nil:
 		return m.viewportView(l.main, safeLine(m.title), m.preview)
 	case m.showProfiles:

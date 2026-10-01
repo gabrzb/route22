@@ -19,31 +19,58 @@ func TestConfirmationRespondsToClicksOnItsButtons(t *testing.T) {
 	click := func(x, y int) {
 		m.Update(tea.MouseClickMsg(tea.Mouse{X: x, Y: y, Button: tea.MouseLeft}))
 	}
-	clickButton := func(label string) {
-		for y, line := range strings.Split(ansi.Strip(m.View().Content), "\n") {
-			if before, _, found := strings.Cut(line, "  "+label+"  "); found {
-				click(ansi.StringWidth(before)+2, y)
-				return
-			}
-		}
-		t.Fatalf("button %q is missing from the confirmation", label)
-	}
 
 	open()
 	click(0, m.layout().sidebar.Min.Y+3)
 	if m.form == nil || !session.busy {
 		t.Fatal("clicking outside the modal should leave it open without disconnecting")
 	}
-	clickButton("Não")
+	clickModalButton(t, m, "Não")
 	if m.form != nil || !session.busy {
 		t.Fatal("clicking No should close the modal without disconnecting")
 	}
 
 	open()
-	clickButton("Sim")
+	clickModalButton(t, m, "Sim")
 	if m.form != nil || session.busy {
 		t.Fatal("clicking Yes should close the modal and disconnect")
 	}
+}
+
+func TestDataFormOverlaysWorkspaceAndKeepsButtonsAfterResize(t *testing.T) {
+	m := &Model{width: 80, height: 28}
+	m.connectForm(settings.Profile{Port: "22"})
+	screen := ansi.Strip(m.View().Content)
+	if !strings.Contains(screen, "Sessões SSH") || !strings.Contains(screen, "Nova conexão SSH") {
+		t.Fatal("the connection form should open over the sessions screen")
+	}
+
+	m.Update(tea.WindowSizeMsg{Width: minWidth, Height: minHeight})
+	clickModalButton(t, m, "Conectar")
+	if m.form == nil || m.form.err == nil {
+		t.Fatal("clicking Connect should validate the incomplete form")
+	}
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
+	if screen := ansi.Strip(m.View().Content); !strings.Contains(screen, "Senha ou passphrase") ||
+		!strings.Contains(screen, m.form.err.Error()) {
+		t.Fatal("the focused field and validation error should both remain visible at the minimum size")
+	}
+
+	clickModalButton(t, m, "Cancelar")
+	if m.form != nil {
+		t.Fatal("clicking Cancel should dismiss the modal")
+	}
+}
+
+func clickModalButton(t *testing.T, m *Model, label string) {
+	t.Helper()
+	for y, line := range strings.Split(ansi.Strip(m.View().Content), "\n") {
+		if before, _, found := strings.Cut(line, "  "+label+"  "); found {
+			m.Update(tea.MouseClickMsg(tea.Mouse{X: ansi.StringWidth(before) + 2, Y: y, Button: tea.MouseLeft}))
+			return
+		}
+	}
+	t.Fatalf("button %q is missing from the modal", label)
 }
 
 func TestFormArrowKeysMoveBetweenFields(t *testing.T) {

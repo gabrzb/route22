@@ -159,7 +159,7 @@ func (f *form) setStyles(p palette) {
 func (m *Model) start(a action, title, detail, target string, fields []field) tea.Cmd {
 	f := &form{action: a, title: title, detail: detail, fields: fields, target: target}
 	m.form = f
-	f.resize(m.dialogWidth())
+	f.resize(m.modalWidth() - 4)
 	f.setStyles(m.colors())
 	if len(fields) > 0 {
 		return f.fields[0].input.Focus()

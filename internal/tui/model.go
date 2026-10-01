@@ -225,7 +225,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		if m.form != nil {
-			m.form.resize(m.dialogWidth())
+			m.form.resize(m.modalWidth() - 4)
 		}
 		if m.preview != nil {
 			m.resizeViewport(m.preview)
