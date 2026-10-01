@@ -31,11 +31,13 @@ func (m *Model) modal(l layout) *lipgloss.Compositor {
 	frame := lipgloss.NewLayer(m.box(rect, lines, true)).X(x).Y(y)
 
 	cancelLabel, submitLabel := "Cancelar", f.submitLabel()
+	cancelFocused, submitFocused := f.focus == len(f.fields), f.focus == len(f.fields)+1
 	if f.isConfirmation() {
 		cancelLabel, submitLabel = "Não", "Sim"
+		cancelFocused, submitFocused = !f.confirmYes, f.confirmYes
 	}
-	cancel := m.modalButton(dialogCancel, cancelLabel, f.isConfirmation() && !f.confirmYes)
-	submit := m.modalButton(dialogSubmit, submitLabel, !f.isConfirmation() || f.confirmYes)
+	cancel := m.modalButton(dialogCancel, cancelLabel, cancelFocused)
+	submit := m.modalButton(dialogSubmit, submitLabel, submitFocused)
 	const gap = 2
 	buttonX := rect.Min.X + (width-cancel.Width()-submit.Width()-gap)/2
 	cancel.X(buttonX).Y(rect.Max.Y - cancel.Height() - 1)
@@ -76,11 +78,12 @@ func (m *Model) dialogBody(width, rows int) []string {
 	}
 	if !f.isConfirmation() {
 		visible := (rows - len(lines) - errorRows) / fieldHeight
+		fieldIndex := min(f.focus, len(f.fields)-1)
 		if len(f.fields) > visible {
-			position := muted.Render(fmt.Sprintf("%d/%d", f.focus+1, len(f.fields)))
+			position := muted.Render(fmt.Sprintf("%d/%d", fieldIndex+1, len(f.fields)))
 			lines[0] = align(lines[0], position, width)
 		}
-		start := windowStart(f.focus, visible)
+		start := windowStart(fieldIndex, visible)
 		for i := start; i < min(len(f.fields), start+visible); i++ {
 			field := f.fields[i]
 			label, style := "  "+field.label, muted

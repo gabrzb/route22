@@ -94,3 +94,30 @@ func TestFormArrowKeysMoveBetweenFields(t *testing.T) {
 		t.Fatalf("the up arrow did not return to the alias field: %q", got)
 	}
 }
+
+func TestFormButtonsCanBeChosenWithTheKeyboard(t *testing.T) {
+	m := &Model{width: minWidth, height: minHeight}
+	open := func() {
+		m.start(localGotoAction, "Ir para pasta local", "", "", []field{input("Caminho local", t.TempDir(), false)})
+	}
+	press := func(code rune, mod tea.KeyMod) {
+		m.Update(tea.KeyPressMsg(tea.Key{Code: code, Mod: mod}))
+	}
+
+	open()
+	press(tea.KeyTab, 0)
+	m.Update(tea.PasteMsg{Content: "ignored while a button has focus"})
+	press(tea.KeyEnter, 0)
+	if m.form != nil || m.local.busy {
+		t.Fatal("Tab should focus Cancel and Enter should dismiss the form without navigating")
+	}
+
+	open()
+	press(tea.KeyTab, tea.ModShift)
+	press(tea.KeyLeft, 0)
+	press(tea.KeyRight, 0)
+	press(tea.KeyEnter, 0)
+	if m.form != nil || !m.local.busy {
+		t.Fatal("choosing the submit button with the keyboard should start navigation")
+	}
+}

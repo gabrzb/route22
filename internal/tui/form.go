@@ -57,6 +57,24 @@ type form struct {
 
 func (f *form) isConfirmation() bool { return len(f.fields) == 0 }
 
+func (f *form) focusedInput() *textinput.Model {
+	if f.focus >= len(f.fields) {
+		return nil
+	}
+	return &f.fields[f.focus].input
+}
+
+func (f *form) moveFocus(index int) tea.Cmd {
+	if in := f.focusedInput(); in != nil {
+		in.Blur()
+	}
+	f.focus = index
+	if in := f.focusedInput(); in != nil {
+		return in.Focus()
+	}
+	return nil
+}
+
 func input(label, value string, password bool) field {
 	in := textinput.New()
 	in.Prompt = ""
@@ -169,27 +187,45 @@ func (m *Model) start(a action, title, detail, target string, fields []field) te
 
 func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 	f := m.form
+	name := key.String()
 	if f.isConfirmation() {
-		return m.confirmationKey(key.String())
+		return m.confirmationKey(name)
 	}
-	switch key.String() {
+	cancel := len(f.fields)
+	submit := cancel + 1
+	focusCount := submit + 1
+	switch name {
 	case "esc":
 		m.form = nil
-	case "down", "up", "tab", "shift+tab":
-		count := len(f.fields)
-		f.fields[f.focus].input.Blur()
-		delta := 1
-		if key.String() == "up" || key.String() == "shift+tab" {
-			delta = count - 1
+		return nil
+	case "tab":
+		return f.moveFocus((f.focus + 1) % focusCount)
+	case "shift+tab":
+		return f.moveFocus((f.focus + focusCount - 1) % focusCount)
+	case "up":
+		return f.moveFocus((min(f.focus, cancel) + cancel - 1) % cancel)
+	case "down":
+		return f.moveFocus((min(f.focus, cancel-1) + 1) % cancel)
+	}
+
+	if in := f.focusedInput(); in != nil {
+		if name == "enter" {
+			return m.submit(f)
 		}
-		f.focus = (f.focus + delta) % count
-		return f.fields[f.focus].input.Focus()
-	case "enter":
-		return m.submit(f)
-	default:
 		var cmd tea.Cmd
-		f.fields[f.focus].input, cmd = f.fields[f.focus].input.Update(key)
+		*in, cmd = in.Update(key)
 		return cmd
+	}
+	switch name {
+	case "left":
+		return f.moveFocus(cancel)
+	case "right":
+		return f.moveFocus(submit)
+	case "enter", "space":
+		if f.focus == submit {
+			return m.submit(f)
+		}
+		m.form = nil
 	}
 	return nil
 }
