@@ -47,6 +47,10 @@ O shell usa um PTY remoto dentro da interface e acompanha o redimensionamento do
 
 O download sugere a pasta aberta no painel Local e permite editar o destino antes de confirmar. O envio usa o nome do arquivo local na pasta aberta no painel Remoto. As transferências são de arquivos individuais e preservam destinos existentes. A prévia exibe até 64 KiB de texto. A exclusão exige confirmação e só remove pastas vazias.
 
+Nos diálogos de confirmação, **Não** começa selecionado. Use `←`, `→` ou `Tab` para escolher um botão e `Enter` para executar a opção. Também é possível clicar nos botões ou pressionar `Esc` para cancelar.
+
+Os formulários também abrem sobre a tela atual. Use `Tab` e `Shift+Tab` para navegar entre campos e botões. As setas `↑` e `↓` mudam de campo, e `←` e `→` alternam entre os botões quando um deles está em foco. `Enter` aciona o botão em foco ou envia o formulário quando o foco está em um campo. Os botões também aceitam cliques, e `Esc` cancela.
+
 ## Túnel TCP local
 
 Selecione uma sessão já salva e escolha **Abrir túnel TCP** ou pressione `l`. Para reproduzir o encaminhamento `ssh -N -L 3030:127.0.0.1:3030`, preencha **Porta local** com `3030`, **Host de destino** com `127.0.0.1` e **Porta de destino** com `3030`. O Route22 usa o host, a porta SSH e a autenticação da sessão selecionada. Se a sessão estiver conectada, o túnel usa a conexão existente. O encaminhamento usa uma porta TCP local acessível em `127.0.0.1`, e o host de destino é interpretado pelo servidor SSH.

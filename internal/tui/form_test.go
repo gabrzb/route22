@@ -1,12 +1,77 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"ssh-client/internal/settings"
 )
+
+func TestConfirmationRespondsToClicksOnItsButtons(t *testing.T) {
+	session := &tab{busy: true}
+	m := &Model{width: minWidth, height: minHeight, tabs: []*tab{session}}
+	open := func() {
+		m.Update(tea.KeyPressMsg(tea.Key{Code: 'x', Text: "x"}))
+	}
+	click := func(x, y int) {
+		m.Update(tea.MouseClickMsg(tea.Mouse{X: x, Y: y, Button: tea.MouseLeft}))
+	}
+
+	open()
+	click(0, m.layout().sidebar.Min.Y+3)
+	if m.form == nil || !session.busy {
+		t.Fatal("clicking outside the modal should leave it open without disconnecting")
+	}
+	clickModalButton(t, m, "Não")
+	if m.form != nil || !session.busy {
+		t.Fatal("clicking No should close the modal without disconnecting")
+	}
+
+	open()
+	clickModalButton(t, m, "Sim")
+	if m.form != nil || session.busy {
+		t.Fatal("clicking Yes should close the modal and disconnect")
+	}
+}
+
+func TestDataFormOverlaysWorkspaceAndKeepsButtonsAfterResize(t *testing.T) {
+	m := &Model{width: 80, height: 28}
+	m.connectForm(settings.Profile{Port: "22"})
+	screen := ansi.Strip(m.View().Content)
+	if !strings.Contains(screen, "Sessões SSH") || !strings.Contains(screen, "Nova conexão SSH") {
+		t.Fatal("the connection form should open over the sessions screen")
+	}
+
+	m.Update(tea.WindowSizeMsg{Width: minWidth, Height: minHeight})
+	clickModalButton(t, m, "Conectar")
+	if m.form == nil || m.form.err == nil {
+		t.Fatal("clicking Connect should validate the incomplete form")
+	}
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
+	if screen := ansi.Strip(m.View().Content); !strings.Contains(screen, "Senha ou passphrase") ||
+		!strings.Contains(screen, m.form.err.Error()) {
+		t.Fatal("the focused field and validation error should both remain visible at the minimum size")
+	}
+
+	clickModalButton(t, m, "Cancelar")
+	if m.form != nil {
+		t.Fatal("clicking Cancel should dismiss the modal")
+	}
+}
+
+func clickModalButton(t *testing.T, m *Model, label string) {
+	t.Helper()
+	for y, line := range strings.Split(ansi.Strip(m.View().Content), "\n") {
+		if before, _, found := strings.Cut(line, "  "+label+"  "); found {
+			m.Update(tea.MouseClickMsg(tea.Mouse{X: ansi.StringWidth(before) + 2, Y: y, Button: tea.MouseLeft}))
+			return
+		}
+	}
+	t.Fatalf("button %q is missing from the modal", label)
+}
 
 func TestFormArrowKeysMoveBetweenFields(t *testing.T) {
 	m := &Model{width: 80, height: 24}
@@ -27,5 +92,32 @@ func TestFormArrowKeysMoveBetweenFields(t *testing.T) {
 	}
 	if got := m.form.fields[aliasField].input.Value(); got != "Produção!" {
 		t.Fatalf("the up arrow did not return to the alias field: %q", got)
+	}
+}
+
+func TestFormButtonsCanBeChosenWithTheKeyboard(t *testing.T) {
+	m := &Model{width: minWidth, height: minHeight}
+	open := func() {
+		m.start(localGotoAction, "Ir para pasta local", "", "", []field{input("Caminho local", t.TempDir(), false)})
+	}
+	press := func(code rune, mod tea.KeyMod) {
+		m.Update(tea.KeyPressMsg(tea.Key{Code: code, Mod: mod}))
+	}
+
+	open()
+	press(tea.KeyTab, 0)
+	m.Update(tea.PasteMsg{Content: "ignored while a button has focus"})
+	press(tea.KeyEnter, 0)
+	if m.form != nil || m.local.busy {
+		t.Fatal("Tab should focus Cancel and Enter should dismiss the form without navigating")
+	}
+
+	open()
+	press(tea.KeyTab, tea.ModShift)
+	press(tea.KeyLeft, 0)
+	press(tea.KeyRight, 0)
+	press(tea.KeyEnter, 0)
+	if m.form != nil || !m.local.busy {
+		t.Fatal("choosing the submit button with the keyboard should start navigation")
 	}
 }

@@ -70,7 +70,12 @@ func (m *Model) View() tea.View {
 	header := align(title, colorStyle(p.muted).Render(themes[m.theme].name+" "), m.width)
 	rule := colorStyle(p.muted).Faint(true).Render(strings.Repeat("─", m.width))
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
-	v := terminalView(header+"\n"+rule+"\n"+content+"\n"+m.footer(), true)
+	screen := header + "\n" + rule + "\n" + content + "\n" + m.footer()
+	if m.form != nil && m.help == nil {
+		canvas := lipgloss.NewCanvas(m.width, m.height)
+		screen = canvas.Compose(lipgloss.NewLayer(screen)).Compose(m.modal(l)).Render()
+	}
+	v := terminalView(screen, true)
 	if m.shellFocused() && m.current().shell.screen != nil {
 		if cursor, visible := m.current().shell.screen.Cursor(); visible {
 			v.Cursor = tea.NewCursor(l.main.Min.X+2+cursor.X, l.main.Min.Y+2+cursor.Y)
@@ -198,8 +203,6 @@ func (m *Model) mainView(l layout) string {
 	switch {
 	case m.help != nil:
 		return m.viewportView(l.main, "Atalhos", m.help)
-	case m.form != nil:
-		return m.dialog(l.main)
 	case m.preview != nil:
 		return m.viewportView(l.main, safeLine(m.title), m.preview)
 	case m.showProfiles:

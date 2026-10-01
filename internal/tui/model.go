@@ -225,7 +225,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		if m.form != nil {
-			m.form.resize(m.dialogWidth())
+			m.form.resize(m.modalWidth() - 4)
 		}
 		if m.preview != nil {
 			m.resizeViewport(m.preview)
@@ -408,11 +408,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			m.pasteShell(msg.Content)
 			return nil
 		}
-		if m.form != nil && len(m.form.fields) > 0 {
-			f := m.form
-			var cmd tea.Cmd
-			f.fields[f.focus].input, cmd = f.fields[f.focus].input.Update(msg)
-			return cmd
+		if m.form != nil {
+			if in := m.form.focusedInput(); in != nil {
+				var cmd tea.Cmd
+				*in, cmd = in.Update(msg)
+				return cmd
+			}
 		}
 	}
 	return nil

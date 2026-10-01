@@ -42,16 +42,37 @@ type field struct {
 }
 
 type form struct {
-	session *tab
-	forward *remote.Forward
-	profile settings.Profile
-	action  action
-	title   string
-	detail  string
-	target  string
-	fields  []field
-	focus   int
-	err     error
+	session    *tab
+	forward    *remote.Forward
+	profile    settings.Profile
+	action     action
+	title      string
+	detail     string
+	target     string
+	fields     []field
+	focus      int
+	confirmYes bool
+	err        error
+}
+
+func (f *form) isConfirmation() bool { return len(f.fields) == 0 }
+
+func (f *form) focusedInput() *textinput.Model {
+	if f.focus >= len(f.fields) {
+		return nil
+	}
+	return &f.fields[f.focus].input
+}
+
+func (f *form) moveFocus(index int) tea.Cmd {
+	if in := f.focusedInput(); in != nil {
+		in.Blur()
+	}
+	f.focus = index
+	if in := f.focusedInput(); in != nil {
+		return in.Focus()
+	}
+	return nil
 }
 
 func input(label, value string, password bool) field {
@@ -156,7 +177,7 @@ func (f *form) setStyles(p palette) {
 func (m *Model) start(a action, title, detail, target string, fields []field) tea.Cmd {
 	f := &form{action: a, title: title, detail: detail, fields: fields, target: target}
 	m.form = f
-	f.resize(m.dialogWidth())
+	f.resize(m.modalWidth() - 4)
 	f.setStyles(m.colors())
 	if len(fields) > 0 {
 		return f.fields[0].input.Focus()
@@ -166,29 +187,45 @@ func (m *Model) start(a action, title, detail, target string, fields []field) te
 
 func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 	f := m.form
-	switch key.String() {
+	name := key.String()
+	if f.isConfirmation() {
+		return m.confirmationKey(name)
+	}
+	cancel := len(f.fields)
+	submit := cancel + 1
+	focusCount := submit + 1
+	switch name {
 	case "esc":
 		m.form = nil
-	case "down", "up", "tab", "shift+tab":
-		count := len(f.fields)
-		if count == 0 {
-			return nil
+		return nil
+	case "tab":
+		return f.moveFocus((f.focus + 1) % focusCount)
+	case "shift+tab":
+		return f.moveFocus((f.focus + focusCount - 1) % focusCount)
+	case "up":
+		return f.moveFocus((min(f.focus, cancel) + cancel - 1) % cancel)
+	case "down":
+		return f.moveFocus((min(f.focus, cancel-1) + 1) % cancel)
+	}
+
+	if in := f.focusedInput(); in != nil {
+		if name == "enter" {
+			return m.submit(f)
 		}
-		f.fields[f.focus].input.Blur()
-		delta := 1
-		if key.String() == "up" || key.String() == "shift+tab" {
-			delta = count - 1
+		var cmd tea.Cmd
+		*in, cmd = in.Update(key)
+		return cmd
+	}
+	switch name {
+	case "left":
+		return f.moveFocus(cancel)
+	case "right":
+		return f.moveFocus(submit)
+	case "enter", "space":
+		if f.focus == submit {
+			return m.submit(f)
 		}
-		f.focus = (f.focus + delta) % count
-		return f.fields[f.focus].input.Focus()
-	case "enter":
-		return m.submit(f)
-	default:
-		if len(f.fields) > 0 {
-			var cmd tea.Cmd
-			f.fields[f.focus].input, cmd = f.fields[f.focus].input.Update(key)
-			return cmd
-		}
+		m.form = nil
 	}
 	return nil
 }
