@@ -3,6 +3,7 @@ package remote
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -123,6 +124,13 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	got, err = os.ReadFile(dest)
 	if err != nil || !slices.Equal(got, original) {
 		t.Fatalf("existing file changed: %q, error=%v", got, err)
+	}
+	missing := filepath.Join(local, "ausente.txt")
+	if err := c.Download(filepath.Join(remoteDir, "inexistente"), missing); err == nil {
+		t.Fatal("downloading a missing remote file succeeded")
+	}
+	if _, err := os.Lstat(missing); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a failed download left its destination behind: %v", err)
 	}
 	if err := c.Files.Remove(remoteDir, true); err == nil {
 		t.Fatal("nonempty directory was removed")
