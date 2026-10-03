@@ -18,23 +18,22 @@ import (
 )
 
 type tab struct {
-	savedID     int64
-	ctx         context.Context
-	shell       *shellPane
-	showShell   bool
-	browsing    bool
-	profile     settings.Profile
-	id          int
-	name        string
-	cancel      context.CancelFunc
-	conn        *remote.Connection
-	tunnel      *remote.Tunnel
-	sftpUntried bool
-	dir         string
-	entries     []sftp.Entry
-	cursor      int
-	busy        bool
-	notice      notice
+	savedID   int64
+	ctx       context.Context
+	shell     *shellPane
+	showShell bool
+	browsing  bool
+	profile   settings.Profile
+	id        int
+	name      string
+	cancel    context.CancelFunc
+	conn      *remote.Connection
+	tunnel    *remote.Tunnel
+	dir       string
+	entries   []sftp.Entry
+	cursor    int
+	busy      bool
+	notice    notice
 }
 
 type Model struct {
@@ -168,7 +167,6 @@ func (t *tab) disconnect() {
 	t.shell, t.showShell = nil, false
 	t.id, t.conn, t.busy, t.browsing = 0, nil, false, false
 	t.dir, t.entries, t.cursor = "", nil, 0
-	t.sftpUntried = false
 }
 
 func (m *Model) closeTab() {
@@ -271,7 +269,6 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		id, conn := t.id, t.conn
 		wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
 		if msg.forward != nil {
-			t.sftpUntried = true
 			serve, err := t.startForward(*msg.forward)
 			if err != nil {
 				t.report("", err)
@@ -516,10 +513,10 @@ func (m *Model) openSFTP(t *tab) tea.Cmd {
 		return nil
 	}
 	if t.conn.Files == nil {
-		if t.busy || !t.sftpUntried {
+		if t.busy {
 			return nil
 		}
-		t.busy, t.sftpUntried = true, false
+		t.busy = true
 		t.report("Abrindo SFTP…", nil)
 		id, conn := t.id, t.conn
 		return func() tea.Msg {

@@ -64,7 +64,7 @@ func (m *Model) sessionActions() []sessionAction {
 		} else if !t.busy {
 			actions = append(actions, sessionAction{"Abrir terminal SSH", "s", ">_"})
 		}
-		if t.conn.Files != nil || (t.sftpUntried && !t.busy) {
+		if t.conn.Files != nil || !t.busy {
 			actions = append(actions, sessionAction{"Abrir SFTP", "f", "⇄"})
 		}
 	case !t.busy:
