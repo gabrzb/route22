@@ -6,7 +6,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -357,7 +356,7 @@ func (m *Model) submit(f *form) tea.Cmd {
 			return c.Upload(value, dir)
 		})
 	case downloadAction:
-		return t.operation(10*time.Minute, func(c *remote.Connection) result {
+		return t.operation(func(c *remote.Connection) result {
 			err := c.Download(f.target, value)
 			return result{label: "Download concluído", err: err, refreshLocal: err == nil}
 		})
@@ -403,7 +402,7 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 		case e.IsDir():
 			return t.list(target)
 		case e.IsFile():
-			return t.operation(30*time.Second, func(c *remote.Connection) result {
+			return t.operation(func(c *remote.Connection) result {
 				content, truncated, err := c.Preview(target)
 				return result{label: e.Name, preview: content, truncated: truncated, view: true, err: err}
 			})

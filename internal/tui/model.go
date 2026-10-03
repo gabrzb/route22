@@ -314,6 +314,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if msg.refresh != nil {
 			t.report("", fmt.Errorf("%s. Falha ao atualizar a lista: %w", msg.label, msg.refresh))
 		}
+		if t.conn.Files != nil && t.conn.Files.Err() != nil {
+			m.closeSFTP(t)
+			return refresh
+		}
 		if msg.dir != "" && msg.err == nil && msg.refresh == nil {
 			if msg.dir != t.dir {
 				t.cursor = 0
@@ -575,13 +579,11 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	return nil
 }
 
-func (t *tab) operation(timeout time.Duration, work func(*remote.Connection) result) tea.Cmd {
+func (t *tab) operation(work func(*remote.Connection) result) tea.Cmd {
 	t.busy = true
 	t.report("Operação em andamento…", nil)
 	id, c := t.id, t.conn
 	return func() tea.Msg {
-		c.Deadline(time.Now().Add(timeout))
-		defer c.Deadline(time.Time{})
 		r := work(c)
 		r.id = id
 		return r
@@ -589,7 +591,7 @@ func (t *tab) operation(timeout time.Duration, work func(*remote.Connection) res
 }
 
 func (t *tab) list(dir string) tea.Cmd {
-	return t.operation(30*time.Second, func(c *remote.Connection) result {
+	return t.operation(func(c *remote.Connection) result {
 		canonical, err := c.Files.RealPath(dir)
 		if err != nil {
 			return result{err: err}
@@ -601,7 +603,7 @@ func (t *tab) list(dir string) tea.Cmd {
 
 func (t *tab) change(label string, work func(*remote.Connection) error) tea.Cmd {
 	dir := t.dir
-	return t.operation(10*time.Minute, func(c *remote.Connection) result {
+	return t.operation(func(c *remote.Connection) result {
 		if err := work(c); err != nil {
 			return result{err: err}
 		}
@@ -630,4 +632,14 @@ func safePreview(s string) string {
 		lines[i] = safeLine(strings.ReplaceAll(line, "\t", "    "))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// closeSFTP forgets a channel that failed, keeping SSH open so SFTP can be reopened.
+func (m *Model) closeSFTP(t *tab) {
+	t.conn.Files = nil
+	t.dir, t.entries, t.cursor = "", nil, 0
+	if t.browsing && m.current() == t {
+		m.focus = sessionPane
+	}
+	t.browsing = false
 }

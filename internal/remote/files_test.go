@@ -47,7 +47,7 @@ func openSSHFiles(t *testing.T, dir string) *Connection {
 		_ = in.Close()
 		_ = cmd.Wait()
 	})
-	files, err := sftp.New(in, out)
+	files, err := sftp.New(in, out, in)
 	if err != nil {
 		t.Fatal(err)
 	}

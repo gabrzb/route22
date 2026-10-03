@@ -9,6 +9,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"time"
 )
 
 const (
@@ -34,23 +35,45 @@ const (
 	maxPacket = 256 << 10
 )
 
-// Client uses a single request at a time. Callers must serialize operations.
+// Client uses one SFTP channel. Callers must serialize operations.
 type Client struct {
-	out io.Writer
-	in  io.Reader
-	id  uint32
+	out     io.Writer
+	in      io.Reader
+	closer  io.Closer
+	timeout time.Duration
+	id      uint32
+	err     error
 }
 
-func New(out io.Writer, in io.Reader) (*Client, error) {
-	c := &Client{out: out, in: in}
-	reply, err := c.exchange(fxpInit, packet{}.number(3))
+// replyTimeout bounds the wait for each reply, so slow but steady transfers
+// never expire while a stalled server releases only this channel.
+const replyTimeout = 30 * time.Second
+
+// New starts SFTP v3 on a channel. closer must end the channel so a stalled read returns.
+func New(out io.Writer, in io.Reader, closer io.Closer) (*Client, error) {
+	c := &Client{out: out, in: in, closer: closer, timeout: replyTimeout}
+	if err := c.write(fxpInit, packet{}.number(3)); err != nil {
+		return nil, err
+	}
+	reply, err := c.read()
 	if err != nil {
 		return nil, err
 	}
 	if len(reply) < 5 || reply[0] != fxpVersion || binary.BigEndian.Uint32(reply[1:]) != 3 {
-		return nil, errors.New("o servidor não negociou SFTP v3")
+		return nil, c.fail(errors.New("o servidor não negociou SFTP v3"))
 	}
 	return c, nil
+}
+
+// Err reports the failure that closed the channel. A closed client must be replaced.
+func (c *Client) Err() error { return c.err }
+
+func (c *Client) fail(err error) error {
+	if c.err == nil {
+		c.err = err
+		_ = c.closer.Close()
+	}
+	return c.err
 }
 
 type packet []byte
@@ -83,20 +106,42 @@ func (d *decoder) number() uint32 {
 
 func (d *decoder) field() string { return string(d.take(d.number())) }
 
-func (c *Client) exchange(kind byte, body packet) ([]byte, error) {
+func (c *Client) write(kind byte, body packet) error {
+	if c.err != nil {
+		return c.err
+	}
 	size := 1 + len(body)
 	if size > maxPacket {
-		return nil, errors.New("requisição SFTP excede o limite")
+		return errors.New("requisição SFTP excede o limite")
 	}
 	msg := append(packet{}.number(uint32(size)), kind)
 	msg = append(msg, body...)
 	n, err := c.out.Write(msg)
+	if err == nil && n != len(msg) {
+		err = io.ErrShortWrite
+	}
 	if err != nil {
-		return nil, err
+		return c.fail(err)
 	}
-	if n != len(msg) {
-		return nil, io.ErrShortWrite
+	return nil
+}
+
+func (c *Client) read() ([]byte, error) {
+	if c.err != nil {
+		return nil, c.err
 	}
+	timer := time.AfterFunc(c.timeout, func() { _ = c.closer.Close() })
+	reply, err := c.readPacket()
+	if !timer.Stop() {
+		err = fmt.Errorf("o servidor SFTP não respondeu em %s", c.timeout)
+	}
+	if err != nil {
+		return nil, c.fail(err)
+	}
+	return reply, nil
+}
+
+func (c *Client) readPacket() ([]byte, error) {
 	var header [4]byte
 	if _, err := io.ReadFull(c.in, header[:]); err != nil {
 		return nil, err
@@ -106,21 +151,31 @@ func (c *Client) exchange(kind byte, body packet) ([]byte, error) {
 		return nil, errors.New("tamanho inválido de pacote SFTP")
 	}
 	reply := make([]byte, length)
-	_, err = io.ReadFull(c.in, reply)
+	_, err := io.ReadFull(c.in, reply)
 	return reply, err
 }
 
-func (c *Client) request(kind, want byte, body packet) (*decoder, error) {
+func (c *Client) send(kind byte, body packet) (uint32, error) {
 	c.id++
-	reply, err := c.exchange(kind, append(packet{}.number(c.id), body...))
+	return c.id, c.write(kind, append(packet{}.number(c.id), body...))
+}
+
+// receive returns the next reply, which may answer any pending request.
+func (c *Client) receive() (id uint32, kind byte, d *decoder, err error) {
+	reply, err := c.read()
 	if err != nil {
-		return nil, err
+		return 0, 0, nil, err
 	}
-	d := &decoder{data: reply[1:]}
-	if id := d.number(); d.err != nil || id != c.id {
-		return nil, errors.New("identificador de resposta SFTP inválido")
+	d = &decoder{data: reply[1:]}
+	if id = d.number(); d.err != nil {
+		return 0, 0, nil, c.fail(errors.New("resposta SFTP sem identificador"))
 	}
-	if reply[0] == fxpStatus {
+	return id, reply[0], d, nil
+}
+
+// result interprets a reply of type got to a request of type kind.
+func result(kind, want, got byte, d *decoder) (*decoder, error) {
+	if got == fxpStatus {
 		code := d.number()
 		message := d.field()
 		_ = d.field() // language tag
@@ -136,10 +191,25 @@ func (c *Client) request(kind, want byte, body packet) (*decoder, error) {
 			return nil, fmt.Errorf("SFTP %d: %s", code, message)
 		}
 	}
-	if reply[0] != want || want == fxpStatus {
-		return nil, fmt.Errorf("tipo inesperado de resposta SFTP: %d", reply[0])
+	if got != want || want == fxpStatus {
+		return nil, fmt.Errorf("tipo inesperado de resposta SFTP: %d", got)
 	}
 	return d, nil
+}
+
+func (c *Client) request(kind, want byte, body packet) (*decoder, error) {
+	id, err := c.send(kind, body)
+	if err != nil {
+		return nil, err
+	}
+	got, reply, d, err := c.receive()
+	if err != nil {
+		return nil, err
+	}
+	if got != id {
+		return nil, c.fail(errors.New("identificador de resposta SFTP inválido"))
+	}
+	return result(kind, want, reply, d)
 }
 
 type Entry struct {
