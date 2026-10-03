@@ -18,23 +18,22 @@ import (
 )
 
 type tab struct {
-	savedID     int64
-	ctx         context.Context
-	shell       *shellPane
-	showShell   bool
-	browsing    bool
-	profile     settings.Profile
-	id          int
-	name        string
-	cancel      context.CancelFunc
-	conn        *remote.Connection
-	tunnel      *remote.Tunnel
-	sftpUntried bool
-	dir         string
-	entries     []sftp.Entry
-	cursor      int
-	busy        bool
-	notice      notice
+	savedID   int64
+	ctx       context.Context
+	shell     *shellPane
+	showShell bool
+	browsing  bool
+	profile   settings.Profile
+	id        int
+	name      string
+	cancel    context.CancelFunc
+	conn      *remote.Connection
+	tunnel    *remote.Tunnel
+	dir       string
+	entries   []sftp.Entry
+	cursor    int
+	busy      bool
+	notice    notice
 }
 
 type Model struct {
@@ -168,7 +167,6 @@ func (t *tab) disconnect() {
 	t.shell, t.showShell = nil, false
 	t.id, t.conn, t.busy, t.browsing = 0, nil, false, false
 	t.dir, t.entries, t.cursor = "", nil, 0
-	t.sftpUntried = false
 }
 
 func (m *Model) closeTab() {
@@ -271,7 +269,6 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		id, conn := t.id, t.conn
 		wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
 		if msg.forward != nil {
-			t.sftpUntried = true
 			serve, err := t.startForward(*msg.forward)
 			if err != nil {
 				t.report("", err)
@@ -316,6 +313,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		t.report(msg.label, msg.err)
 		if msg.refresh != nil {
 			t.report("", fmt.Errorf("%s. Falha ao atualizar a lista: %w", msg.label, msg.refresh))
+		}
+		if t.conn.Files != nil && t.conn.Files.Err() != nil {
+			m.closeSFTP(t)
+			return refresh
 		}
 		if msg.dir != "" && msg.err == nil && msg.refresh == nil {
 			if msg.dir != t.dir {
@@ -516,10 +517,10 @@ func (m *Model) openSFTP(t *tab) tea.Cmd {
 		return nil
 	}
 	if t.conn.Files == nil {
-		if t.busy || !t.sftpUntried {
+		if t.busy {
 			return nil
 		}
-		t.busy, t.sftpUntried = true, false
+		t.busy = true
 		t.report("Abrindo SFTP…", nil)
 		id, conn := t.id, t.conn
 		return func() tea.Msg {
@@ -578,13 +579,11 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	return nil
 }
 
-func (t *tab) operation(timeout time.Duration, work func(*remote.Connection) result) tea.Cmd {
+func (t *tab) operation(work func(*remote.Connection) result) tea.Cmd {
 	t.busy = true
 	t.report("Operação em andamento…", nil)
 	id, c := t.id, t.conn
 	return func() tea.Msg {
-		c.Deadline(time.Now().Add(timeout))
-		defer c.Deadline(time.Time{})
 		r := work(c)
 		r.id = id
 		return r
@@ -592,7 +591,7 @@ func (t *tab) operation(timeout time.Duration, work func(*remote.Connection) res
 }
 
 func (t *tab) list(dir string) tea.Cmd {
-	return t.operation(30*time.Second, func(c *remote.Connection) result {
+	return t.operation(func(c *remote.Connection) result {
 		canonical, err := c.Files.RealPath(dir)
 		if err != nil {
 			return result{err: err}
@@ -604,7 +603,7 @@ func (t *tab) list(dir string) tea.Cmd {
 
 func (t *tab) change(label string, work func(*remote.Connection) error) tea.Cmd {
 	dir := t.dir
-	return t.operation(10*time.Minute, func(c *remote.Connection) result {
+	return t.operation(func(c *remote.Connection) result {
 		if err := work(c); err != nil {
 			return result{err: err}
 		}
@@ -633,4 +632,14 @@ func safePreview(s string) string {
 		lines[i] = safeLine(strings.ReplaceAll(line, "\t", "    "))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// closeSFTP forgets a channel that failed, keeping SSH open so SFTP can be reopened.
+func (m *Model) closeSFTP(t *tab) {
+	t.conn.Files = nil
+	t.dir, t.entries, t.cursor = "", nil, 0
+	if t.browsing && m.current() == t {
+		m.focus = sessionPane
+	}
+	t.browsing = false
 }

@@ -2,10 +2,12 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
+	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
 )
 
@@ -28,5 +30,12 @@ func TestKeyboardCanReachSessionActionsAndReturnToTabs(t *testing.T) {
 	press(tea.KeyEnter)
 	if m.form != nil || m.current() != second || !second.busy {
 		t.Fatal("returning to the sidebar should let the keyboard select another session")
+	}
+}
+
+func TestSFTPCanBeRetriedWhileConnected(t *testing.T) {
+	m := &Model{tabs: []*tab{{conn: &remote.Connection{}}}}
+	if !slices.ContainsFunc(m.sessionActions(), func(a sessionAction) bool { return a.key == "f" }) {
+		t.Fatal("a connection without SFTP should still offer to open it")
 	}
 }

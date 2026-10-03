@@ -57,22 +57,33 @@ func decodePreview(data []byte) (string, bool, error) {
 	return string(data), truncated, nil
 }
 
-func (c *Connection) Download(remotePath, localPath string) error {
+func (c *Connection) Download(remotePath, localPath string) (err error) {
 	dest, err := ExpandHome(localPath)
 	if err != nil {
 		return err
 	}
-	// Publish only a complete download, and never replace an existing path.
+	// Claim the name first so an existing path is never replaced. Renaming over
+	// the claim publishes only a complete file and, unlike a hard link, works
+	// on exFAT, FAT and network shares.
+	claim, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	_ = claim.Close()
+	defer func() {
+		if err != nil {
+			_ = os.Remove(dest)
+		}
+	}()
 	tmp, err := os.CreateTemp(filepath.Dir(dest), ".ssh-client-download-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	copyErr := c.Files.Read(remotePath, tmp, -1)
-	if err := errors.Join(copyErr, tmp.Close()); err != nil {
+	if err := errors.Join(c.Files.Read(remotePath, tmp, -1), tmp.Close()); err != nil {
 		return err
 	}
-	return os.Link(tmp.Name(), dest)
+	return os.Rename(tmp.Name(), dest)
 }
 
 func (c *Connection) Upload(localPath, remoteDir string) error {

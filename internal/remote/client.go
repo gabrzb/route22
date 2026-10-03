@@ -288,7 +288,7 @@ func (c *Connection) OpenSFTP() (*sftp.Client, string, error) {
 	if err := session.RequestSubsystem("sftp"); err != nil {
 		return nil, "", err
 	}
-	files, err := sftp.New(in, out)
+	files, err := sftp.New(in, out, session)
 	if err != nil {
 		return nil, "", err
 	}

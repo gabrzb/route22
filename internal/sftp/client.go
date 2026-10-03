@@ -9,6 +9,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"time"
 )
 
 const (
@@ -34,23 +35,45 @@ const (
 	maxPacket = 256 << 10
 )
 
-// Client uses a single request at a time. Callers must serialize operations.
+// Client uses one SFTP channel. Callers must serialize operations.
 type Client struct {
-	out io.Writer
-	in  io.Reader
-	id  uint32
+	out     io.Writer
+	in      io.Reader
+	closer  io.Closer
+	timeout time.Duration
+	id      uint32
+	err     error
 }
 
-func New(out io.Writer, in io.Reader) (*Client, error) {
-	c := &Client{out: out, in: in}
-	reply, err := c.exchange(fxpInit, packet{}.number(3))
+// replyTimeout bounds the wait for each reply, so slow but steady transfers
+// never expire while a stalled server releases only this channel.
+const replyTimeout = 30 * time.Second
+
+// New starts SFTP v3 on a channel. closer must end the channel so a stalled read returns.
+func New(out io.Writer, in io.Reader, closer io.Closer) (*Client, error) {
+	c := &Client{out: out, in: in, closer: closer, timeout: replyTimeout}
+	if err := c.write(fxpInit, packet{}.number(3)); err != nil {
+		return nil, err
+	}
+	reply, err := c.read()
 	if err != nil {
 		return nil, err
 	}
 	if len(reply) < 5 || reply[0] != fxpVersion || binary.BigEndian.Uint32(reply[1:]) != 3 {
-		return nil, errors.New("o servidor não negociou SFTP v3")
+		return nil, c.fail(errors.New("o servidor não negociou SFTP v3"))
 	}
 	return c, nil
+}
+
+// Err reports the failure that closed the channel. A closed client must be replaced.
+func (c *Client) Err() error { return c.err }
+
+func (c *Client) fail(err error) error {
+	if c.err == nil {
+		c.err = err
+		_ = c.closer.Close()
+	}
+	return c.err
 }
 
 type packet []byte
@@ -83,20 +106,42 @@ func (d *decoder) number() uint32 {
 
 func (d *decoder) field() string { return string(d.take(d.number())) }
 
-func (c *Client) exchange(kind byte, body packet) ([]byte, error) {
+func (c *Client) write(kind byte, body packet) error {
+	if c.err != nil {
+		return c.err
+	}
 	size := 1 + len(body)
 	if size > maxPacket {
-		return nil, errors.New("requisição SFTP excede o limite")
+		return errors.New("requisição SFTP excede o limite")
 	}
 	msg := append(packet{}.number(uint32(size)), kind)
 	msg = append(msg, body...)
 	n, err := c.out.Write(msg)
+	if err == nil && n != len(msg) {
+		err = io.ErrShortWrite
+	}
 	if err != nil {
-		return nil, err
+		return c.fail(err)
 	}
-	if n != len(msg) {
-		return nil, io.ErrShortWrite
+	return nil
+}
+
+func (c *Client) read() ([]byte, error) {
+	if c.err != nil {
+		return nil, c.err
 	}
+	timer := time.AfterFunc(c.timeout, func() { _ = c.closer.Close() })
+	reply, err := c.readPacket()
+	if !timer.Stop() {
+		err = fmt.Errorf("o servidor SFTP não respondeu em %s", c.timeout)
+	}
+	if err != nil {
+		return nil, c.fail(err)
+	}
+	return reply, nil
+}
+
+func (c *Client) readPacket() ([]byte, error) {
 	var header [4]byte
 	if _, err := io.ReadFull(c.in, header[:]); err != nil {
 		return nil, err
@@ -106,21 +151,31 @@ func (c *Client) exchange(kind byte, body packet) ([]byte, error) {
 		return nil, errors.New("tamanho inválido de pacote SFTP")
 	}
 	reply := make([]byte, length)
-	_, err = io.ReadFull(c.in, reply)
+	_, err := io.ReadFull(c.in, reply)
 	return reply, err
 }
 
-func (c *Client) request(kind, want byte, body packet) (*decoder, error) {
+func (c *Client) send(kind byte, body packet) (uint32, error) {
 	c.id++
-	reply, err := c.exchange(kind, append(packet{}.number(c.id), body...))
+	return c.id, c.write(kind, append(packet{}.number(c.id), body...))
+}
+
+// receive returns the next reply, which may answer any pending request.
+func (c *Client) receive() (id uint32, kind byte, d *decoder, err error) {
+	reply, err := c.read()
 	if err != nil {
-		return nil, err
+		return 0, 0, nil, err
 	}
-	d := &decoder{data: reply[1:]}
-	if id := d.number(); d.err != nil || id != c.id {
-		return nil, errors.New("identificador de resposta SFTP inválido")
+	d = &decoder{data: reply[1:]}
+	if id = d.number(); d.err != nil {
+		return 0, 0, nil, c.fail(errors.New("resposta SFTP sem identificador"))
 	}
-	if reply[0] == fxpStatus {
+	return id, reply[0], d, nil
+}
+
+// result interprets a reply of type got to a request of type kind.
+func result(kind, want, got byte, d *decoder) (*decoder, error) {
+	if got == fxpStatus {
 		code := d.number()
 		message := d.field()
 		_ = d.field() // language tag
@@ -136,10 +191,25 @@ func (c *Client) request(kind, want byte, body packet) (*decoder, error) {
 			return nil, fmt.Errorf("SFTP %d: %s", code, message)
 		}
 	}
-	if reply[0] != want || want == fxpStatus {
-		return nil, fmt.Errorf("tipo inesperado de resposta SFTP: %d", reply[0])
+	if got != want || want == fxpStatus {
+		return nil, fmt.Errorf("tipo inesperado de resposta SFTP: %d", got)
 	}
 	return d, nil
+}
+
+func (c *Client) request(kind, want byte, body packet) (*decoder, error) {
+	id, err := c.send(kind, body)
+	if err != nil {
+		return nil, err
+	}
+	got, reply, d, err := c.receive()
+	if err != nil {
+		return nil, err
+	}
+	if got != id {
+		return nil, c.fail(errors.New("identificador de resposta SFTP inválido"))
+	}
+	return result(kind, want, reply, d)
 }
 
 type Entry struct {
@@ -223,7 +293,7 @@ func (c *Client) ReadDir(p string) (entries []Entry, err error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, c.close(h)) }()
+	defer func() { err = c.closeHandle(h, err) }()
 
 	// shortcut: cap entries per listing, add paged reads for larger directories.
 	const maxEntries = 20_000
@@ -263,39 +333,107 @@ func (c *Client) ReadDir(p string) (entries []Entry, err error) {
 	return entries, nil
 }
 
+// window is how many reads or writes may await a reply at once. Keeping
+// several in flight hides the round trip, which otherwise caps throughput.
+const window = 16
+
+// drain consumes replies still owed after an operation stopped early,
+// so later requests stay matched with their replies.
+func (c *Client) drain(n int) {
+	for ; n > 0 && c.err == nil; n-- {
+		_, _, _, _ = c.receive()
+	}
+}
+
+// closeHandle closes h unless the channel itself already failed.
+func (c *Client) closeHandle(h string, err error) error {
+	if c.err != nil {
+		return err
+	}
+	return errors.Join(err, c.close(h))
+}
+
 func (c *Client) Read(p string, out io.Writer, limit int64) (err error) {
 	h, err := c.handle(fxpOpen, packet{}.field(p).number(1).number(0))
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, c.close(h)) }()
-
-	for offset := int64(0); limit < 0 || offset < limit; {
-		size := int64(chunkSize)
-		if limit >= 0 {
-			size = min(size, limit-offset)
+	type span struct {
+		offset int64
+		size   uint32
+	}
+	pending := make(map[uint32]span, window)
+	defer func() { err = c.closeHandle(h, err) }()
+	defer func() {
+		if err != nil {
+			c.drain(len(pending))
 		}
-		body := packet{}.field(h).number(uint32(offset >> 32)).number(uint32(offset)).number(uint32(size))
-		d, err := c.request(fxpRead, fxpData, body)
+	}()
+
+	ask := func(offset int64, size uint32) error {
+		body := packet{}.field(h).number(uint32(offset >> 32)).number(uint32(offset)).number(size)
+		id, err := c.send(fxpRead, body)
+		if err == nil {
+			pending[id] = span{offset, size}
+		}
+		return err
+	}
+	arrived := make(map[int64][]byte) // blocks that came before an earlier offset
+	var next, written int64
+	eof := false
+	for {
+		for !eof && len(pending) < window && (limit < 0 || next < limit) {
+			size := int64(chunkSize)
+			if limit >= 0 {
+				size = min(size, limit-next)
+			}
+			if err := ask(next, uint32(size)); err != nil {
+				return err
+			}
+			next += size
+		}
+		if len(pending) == 0 {
+			break
+		}
+		id, kind, d, err := c.receive()
+		if err != nil {
+			return err
+		}
+		s, ok := pending[id]
+		if !ok {
+			return c.fail(errors.New("identificador de resposta SFTP inválido"))
+		}
+		delete(pending, id)
+		d, err = result(fxpRead, fxpData, kind, d)
 		if errors.Is(err, io.EOF) {
-			return nil
+			eof = true
+			continue
 		}
 		if err != nil {
 			return err
 		}
 		n := d.number()
 		data := d.take(n)
-		if d.err != nil || n == 0 || int64(n) > size {
+		if d.err != nil || n == 0 || n > s.size {
 			return errors.New("bloco SFTP inválido")
 		}
-		written, err := out.Write(data)
-		if err != nil {
-			return err
+		if n < s.size {
+			// A short read is not EOF; ask again for the rest of the block.
+			if err := ask(s.offset+int64(n), s.size-n); err != nil {
+				return err
+			}
 		}
-		if written != len(data) {
-			return io.ErrShortWrite
+		arrived[s.offset] = data
+		for block, ok := arrived[written]; ok; block, ok = arrived[written] {
+			delete(arrived, written)
+			if _, err := out.Write(block); err != nil {
+				return err
+			}
+			written += int64(len(block))
 		}
-		offset += int64(written)
+	}
+	if len(arrived) > 0 {
+		return errors.New("leitura SFTP incompleta")
 	}
 	return nil
 }
@@ -306,25 +444,46 @@ func (c *Client) WriteNew(p string, in io.Reader, size int64) (err error) {
 	if err != nil {
 		return err
 	}
+	pending := make(map[uint32]bool, window)
 	defer func() {
-		err = errors.Join(err, c.close(h))
-		if err != nil {
+		err = c.closeHandle(h, err)
+		if err != nil && c.err == nil {
 			err = errors.Join(err, c.Remove(p, false))
+		}
+	}()
+	defer func() {
+		if err != nil {
+			c.drain(len(pending))
 		}
 	}()
 
 	buf := make([]byte, chunkSize)
-	for offset := int64(0); offset < size; {
-		chunk := buf[:min(chunkSize, size-offset)]
-		if _, err := io.ReadFull(in, chunk); err != nil {
+	for offset := int64(0); offset < size || len(pending) > 0; {
+		if offset < size && len(pending) < window {
+			chunk := buf[:min(chunkSize, size-offset)]
+			if _, err := io.ReadFull(in, chunk); err != nil {
+				return err
+			}
+			body := packet{}.field(h).number(uint32(offset >> 32)).number(uint32(offset))
+			id, err := c.send(fxpWrite, append(body.number(uint32(len(chunk))), chunk...))
+			if err != nil {
+				return err
+			}
+			pending[id] = true
+			offset += int64(len(chunk))
+			continue
+		}
+		id, kind, d, err := c.receive()
+		if err != nil {
 			return err
 		}
-		body := packet{}.field(h).number(uint32(offset >> 32)).number(uint32(offset))
-		body = append(body.number(uint32(len(chunk))), chunk...)
-		if _, err := c.request(fxpWrite, fxpStatus, body); err != nil {
+		if !pending[id] {
+			return c.fail(errors.New("identificador de resposta SFTP inválido"))
+		}
+		delete(pending, id)
+		if _, err := result(fxpWrite, fxpStatus, kind, d); err != nil {
 			return err
 		}
-		offset += int64(len(chunk))
 	}
 	return nil
 }
