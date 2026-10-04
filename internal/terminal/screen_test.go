@@ -1,0 +1,88 @@
+package terminal
+
+import (
+	"bytes"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+)
+
+func lines(s *Screen) []string {
+	rows := strings.Split(ansi.Strip(s.Render()), "\n")
+	for i, row := range rows {
+		rows[i] = strings.TrimRight(row, " ")
+	}
+	for len(rows) > 0 && rows[len(rows)-1] == "" {
+		rows = rows[:len(rows)-1]
+	}
+	return rows
+}
+
+func TestScreenInterpretsOutput(t *testing.T) {
+	tests := []struct {
+		name          string
+		width, height int
+		input         string
+		want          []string
+	}{
+		{"text", 10, 3, "hello", []string{"hello"}},
+		{"newline", 10, 3, "ab\r\ncd", []string{"ab", "cd"}},
+		{"wrap", 4, 3, "abcdef", []string{"abcd", "ef"}},
+		{"scroll", 4, 2, "1\r\n2\r\n3", []string{"2", "3"}},
+		{"clear and home", 10, 3, "xxxx\r\nyyyy\x1b[2J\x1b[1;1Hz", []string{"z"}},
+		{"erase to end of line", 10, 3, "abcd\x1b[1;3H\x1b[K", []string{"ab"}},
+		{"backspace", 10, 3, "abc\bX", []string{"abX"}},
+		{"tab", 20, 3, "a\tb", []string{"a       b"}},
+		{"wide", 10, 3, "界a", []string{"界a"}},
+		{"combining", 10, 3, "é!", []string{"é!"}},
+		{"alternate screen", 10, 3, "main\x1b[?1049hALT\x1b[?1049l", []string{"main"}},
+		{"scroll region", 4, 3, "top\x1b[2;3r\x1b[2;1Ha\r\nb\r\nc", []string{"top", "b", "c"}},
+		{"insert line", 4, 3, "a\r\nb\r\nc\x1b[2;1H\x1b[L", []string{"a", "", "b"}},
+		{"delete lines", 4, 3, "a\r\nb\r\nc\x1b[1;1H\x1b[2M", []string{"c"}},
+		{"reverse index at top", 4, 3, "a\r\nb\x1b[1;1H\x1bM", []string{"", "a", "b"}},
+		{"scroll down", 4, 3, "a\r\nb\r\nc\x1b[2T", []string{"", "", "a"}},
+		{"control characters dropped", 10, 3, "a\x1b]0;title\x07b", []string{"ab"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := New(tt.width, tt.height, nil)
+			s.Write([]byte(tt.input))
+			if got := lines(s); !slices.Equal(got, tt.want) {
+				t.Fatalf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestScreenAnswersCursorQueries(t *testing.T) {
+	var replies []string
+	s := New(10, 3, func(r string) { replies = append(replies, r) })
+	s.Write([]byte("ab\x1b[6n\x1b[c"))
+	if want := []string{"\x1b[1;3R", "\x1b[?1;2c"}; !slices.Equal(replies, want) {
+		t.Fatalf("replies = %q, want %q", replies, want)
+	}
+}
+
+func TestScreenTracksModes(t *testing.T) {
+	s := New(10, 3, nil)
+	s.Write([]byte("\x1b[?1h\x1b[?2004h\x1b[?25l"))
+	if _, visible := s.Cursor(); !s.ApplicationCursor || !s.BracketedPaste || visible {
+		t.Fatal("private modes were not applied")
+	}
+	s.Write([]byte("\x1bc"))
+	if _, visible := s.Cursor(); s.ApplicationCursor || s.BracketedPaste || !visible {
+		t.Fatal("reset did not restore the default modes")
+	}
+}
+
+func BenchmarkScreenWrite(b *testing.B) {
+	text := bytes.Repeat([]byte("drwxr-xr-x  2 deploy deploy 4096 Nov 27 10:00 arquivo.txt — ok\r\n"), 1000)
+	s := New(120, 40, nil)
+	b.SetBytes(int64(len(text)))
+	b.ReportAllocs()
+	for b.Loop() {
+		s.Write(text)
+	}
+}
