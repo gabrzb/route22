@@ -185,6 +185,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
+	// Shell output is the busiest message and changes neither busy state nor local files.
+	if output, ok := msg.(shellOutput); ok {
+		return m, tea.Batch(m.updateShell(output), m.noticeTimer())
+	}
+
 	cmd := m.update(msg)
 	if !m.hasWork() {
 		m.activity = nil
@@ -331,8 +336,6 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return refresh
 	case shellOpened:
 		return m.finishShellOpen(msg)
-	case shellOutput:
-		return m.updateShell(msg)
 	case tea.KeyPressMsg:
 		if m.launchFrame != 0 {
 			m.launchFrame = 0

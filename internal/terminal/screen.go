@@ -4,7 +4,9 @@ package terminal
 import (
 	"fmt"
 	"image"
+	"slices"
 	"unicode"
+	"unicode/utf8"
 
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
@@ -53,19 +55,32 @@ func (s *Screen) move(x, y int) {
 
 func (s *Screen) linefeed() {
 	if s.position.Y == s.bottom-1 {
-		s.grid.DeleteLineArea(s.top, 1, nil, uv.Rect(0, s.top, s.grid.Width(), s.bottom-s.top))
+		s.scroll(s.top, 1)
 	} else {
 		s.move(s.position.X, s.position.Y+1)
 	}
 	s.wrap = false
 }
 
+// ascii holds one-byte strings, so printing ASCII neither allocates nor measures graphemes.
+var ascii = func() (table [utf8.RuneSelf]string) {
+	for i := range table {
+		table[i] = string(rune(i))
+	}
+	return table
+}()
+
 func (s *Screen) print(r rune) {
 	if !unicode.IsPrint(r) {
 		return
 	}
-	text := string(r)
-	width := ansi.StringWidth(text)
+	text, width := "", 1
+	if r < utf8.RuneSelf {
+		text = ascii[r]
+	} else {
+		text = string(r)
+		width = ansi.StringWidth(text)
+	}
 	if width == 0 {
 		x := s.position.X - 1
 		if s.wrap {
@@ -86,7 +101,8 @@ func (s *Screen) print(r rune) {
 		s.position.X = 0
 		s.linefeed()
 	}
-	s.grid.SetCell(s.position.X, s.position.Y, &uv.Cell{Content: text, Width: width, Style: s.style})
+	cell := uv.Cell{Content: text, Width: width, Style: s.style}
+	s.grid.SetCell(s.position.X, s.position.Y, &cell)
 	s.wrap = s.position.X+width == s.grid.Width()
 	s.position.X = min(s.position.X+width, s.grid.Width()-1)
 }
@@ -121,7 +137,7 @@ func (s *Screen) escape(cmd ansi.Cmd) {
 		s.linefeed()
 	case 'M':
 		if s.position.Y == s.top {
-			s.grid.InsertLineArea(s.top, 1, nil, uv.Rect(0, s.top, s.grid.Width(), s.bottom-s.top))
+			s.scroll(s.top, -1)
 		} else {
 			s.move(s.position.X, s.position.Y-1)
 		}
@@ -183,7 +199,6 @@ func (s *Screen) csi(cmd ansi.Cmd, params ansi.Params) {
 	x, y := s.position.X, s.position.Y
 	w, h := s.grid.Width(), s.grid.Height()
 	n := position(0, 1)
-	region := uv.Rect(0, s.top, w, s.bottom-s.top)
 	switch cmd.Final() {
 	case 'A':
 		s.move(x, y-n)
@@ -232,13 +247,13 @@ func (s *Screen) csi(cmd ansi.Cmd, params ansi.Params) {
 			s.move(0, 0)
 		}
 	case 'L':
-		s.grid.InsertLineArea(y, n, nil, region)
+		s.scroll(y, -n)
 	case 'M':
-		s.grid.DeleteLineArea(y, n, nil, region)
+		s.scroll(y, n)
 	case 'S':
-		s.grid.DeleteLineArea(s.top, n, nil, region)
+		s.scroll(s.top, n)
 	case 'T':
-		s.grid.InsertLineArea(s.top, n, nil, region)
+		s.scroll(s.top, -n)
 	case '@':
 		s.grid.InsertCell(x, y, n, nil)
 	case 'P':
@@ -256,6 +271,33 @@ func (s *Screen) csi(cmd ansi.Cmd, params ansi.Params) {
 	case 'c':
 		if s.reply != nil {
 			s.reply("\x1b[?1;2c")
+		}
+	}
+}
+
+// scroll moves the rows from top to the bottom margin up by n, or down when n
+// is negative, and blanks the rows it uncovers. Rotating whole rows keeps a
+// scroll proportional to the width instead of the whole region.
+func (s *Screen) scroll(top, n int) {
+	if top < s.top || top >= s.bottom || n == 0 {
+		return
+	}
+	rows := s.grid.Lines[top:s.bottom]
+	count := min(max(n, -n), len(rows))
+	shift := count
+	if n < 0 {
+		shift = len(rows) - count
+	}
+	slices.Reverse(rows[:shift])
+	slices.Reverse(rows[shift:])
+	slices.Reverse(rows)
+	blank := rows[len(rows)-count:]
+	if n < 0 {
+		blank = rows[:count]
+	}
+	for _, row := range blank {
+		for x := range row {
+			row[x] = uv.EmptyCell
 		}
 	}
 }
