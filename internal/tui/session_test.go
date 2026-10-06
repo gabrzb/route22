@@ -39,3 +39,17 @@ func TestSFTPCanBeRetriedWhileConnected(t *testing.T) {
 		t.Fatal("a connection without SFTP should still offer to open it")
 	}
 }
+
+func TestFormActsOnTheTabThatOpenedIt(t *testing.T) {
+	first, second := &tab{busy: true}, &tab{busy: true}
+	m := &Model{width: 80, height: 24, tabs: []*tab{first, second}}
+	press := func(code rune, text string) { m.Update(tea.KeyPressMsg(tea.Key{Code: code, Text: text})) }
+
+	press('x', "x")
+	m.active = 1
+	press(tea.KeyRight, "")
+	press(tea.KeyEnter, "")
+	if first.busy || !second.busy {
+		t.Fatal("the disconnect confirmation should apply to the tab it was opened for")
+	}
+}

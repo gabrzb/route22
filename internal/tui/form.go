@@ -174,7 +174,8 @@ func (f *form) setStyles(p palette) {
 }
 
 func (m *Model) start(a action, title, detail, target string, fields []field) tea.Cmd {
-	f := &form{action: a, title: title, detail: detail, fields: fields, target: target}
+	// A form acts on the tab that opened it, even if the selection changes before submit.
+	f := &form{session: m.current(), action: a, title: title, detail: detail, fields: fields, target: target}
 	m.form = f
 	f.resize(m.modalWidth() - 4)
 	f.setStyles(m.colors())
@@ -297,7 +298,7 @@ func (m *Model) submit(f *form) tea.Cmd {
 		m.form = nil
 		return m.connect(o, t.profile, t, f.forward)
 	}
-	t := m.current()
+	t := f.session
 	switch f.action {
 	case deleteSessionAction:
 		if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
@@ -305,7 +306,7 @@ func (m *Model) submit(f *form) tea.Cmd {
 			return nil
 		}
 		m.form = nil
-		m.closeTab()
+		m.closeTab(t)
 		return nil
 	case disconnectAction:
 		m.form = nil

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -169,9 +170,14 @@ func (t *tab) disconnect() {
 	t.dir, t.entries, t.cursor = "", nil, 0
 }
 
-func (m *Model) closeTab() {
-	m.current().disconnect()
-	m.tabs = append(m.tabs[:m.active], m.tabs[m.active+1:]...)
+func (m *Model) closeTab(t *tab) {
+	t.disconnect()
+	if i := slices.Index(m.tabs, t); i >= 0 {
+		m.tabs = slices.Delete(m.tabs, i, i+1)
+		if i < m.active {
+			m.active--
+		}
+	}
 	m.active = max(0, min(m.active, len(m.tabs)-1))
 }
 
