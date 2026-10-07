@@ -84,7 +84,7 @@ func (m *Model) loadVisibleLocalMetadata() tea.Cmd {
 	}
 
 	rect := m.layout().local
-	rows := rect.Dy() - 5
+	rows := listRows(rect, fileListTop)
 	start := windowStart(l.cursor, rows)
 	end := min(len(l.entries), start+rows)
 	if rect.Dx()-4 < fileColumnsMinWidth {

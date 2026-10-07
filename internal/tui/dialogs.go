@@ -152,7 +152,7 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 
 func (m *Model) profilesView(rect image.Rectangle) string {
 	lines := []string{m.heading("Servidores salvos", true), ""}
-	width, rows := rect.Dx()-4, rect.Dy()-4
+	width, rows := rect.Dx()-4, listRows(rect, shortListTop)
 	if len(m.profiles) == 0 {
 		lines = append(lines, "Nenhum servidor salvo.")
 	}

@@ -42,7 +42,7 @@ func TestLocalMetadataLoadsOnlyVisibleEntriesAndReusesThem(t *testing.T) {
 		t.Fatal("file metadata should be requested outside the event loop")
 	}
 	_, next := m.Update(load())
-	if want := m.layout().local.Dy() - 5; calls != want || next != nil {
+	if want := listRows(m.layout().local, fileListTop); calls != want || next != nil {
 		t.Fatalf("read %d entries, expected only the %d visible rows", calls, want)
 	}
 	size, permissions := m.local.metadata[0].labels()

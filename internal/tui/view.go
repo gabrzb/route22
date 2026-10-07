@@ -175,7 +175,7 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 	focused := m.focus == sessionPane && !m.overlay()
 	p := m.colors()
 	muted := colorStyle(p.muted)
-	width, rows := rect.Dx()-4, rect.Dy()-4
+	width, rows := rect.Dx()-4, listRows(rect, shortListTop)
 	lines := []string{m.withCount(m.heading("Conexões", focused), len(m.tabs), width), ""}
 	if len(m.tabs) == 0 {
 		lines = append(lines, muted.Render("Sem conexões"))
@@ -287,7 +287,7 @@ func fileSize(size uint64) string {
 func (m *Model) localView(rect image.Rectangle) string {
 	l := m.local
 	focused := m.focus == localPane
-	width, rows := rect.Dx()-4, rect.Dy()-5
+	width, rows := rect.Dx()-4, listRows(rect, fileListTop)
 	lines := m.fileHeader("Local", l.dir, len(l.entries), width, focused, l.metadata[l.cursor])
 	if len(l.entries) == 0 {
 		switch {
@@ -311,7 +311,7 @@ func (m *Model) localView(rect image.Rectangle) string {
 func (m *Model) remoteView(rect image.Rectangle) string {
 	t := m.current()
 	focused := m.focus == remotePane
-	width, rows := rect.Dx()-4, rect.Dy()-5
+	width, rows := rect.Dx()-4, listRows(rect, fileListTop)
 	selected := fileMetadata{}
 	if len(t.entries) > 0 {
 		selected = remoteMetadata(t.entries[t.cursor])

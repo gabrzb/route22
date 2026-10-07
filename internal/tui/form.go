@@ -372,7 +372,7 @@ func (m *Model) fileKey(t *tab, key string) tea.Cmd {
 		}
 		return nil
 	}
-	if cursor, ok := moveCursor(key, t.cursor, len(t.entries), m.layout().remote.Dy()-5); ok {
+	if cursor, ok := moveCursor(key, t.cursor, len(t.entries), listRows(m.layout().remote, fileListTop)); ok {
 		t.cursor = cursor
 		return nil
 	}

@@ -123,7 +123,7 @@ func (m *Model) localKey(key string) tea.Cmd {
 	if l.busy {
 		return nil
 	}
-	if cursor, ok := moveCursor(key, l.cursor, len(l.entries), m.layout().local.Dy()-5); ok {
+	if cursor, ok := moveCursor(key, l.cursor, len(l.entries), listRows(m.layout().local, fileListTop)); ok {
 		l.cursor = cursor
 		return nil
 	}
