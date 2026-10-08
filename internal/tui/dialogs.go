@@ -30,7 +30,7 @@ func (m *Model) modal(l layout) *lipgloss.Compositor {
 	lines = append(lines, "", "", "", "")
 	frame := lipgloss.NewLayer(m.box(rect, lines, true)).X(x).Y(y)
 
-	cancelLabel, submitLabel := "Cancelar", f.submitLabel()
+	cancelLabel, submitLabel := "Cancelar", f.submitLabel
 	cancelFocused, submitFocused := f.focus == len(f.fields), f.focus == len(f.fields)+1
 	if f.isConfirmation() {
 		cancelLabel, submitLabel = "Não", "Sim"
@@ -109,11 +109,8 @@ func (m *Model) modalButton(id, label string, highlighted bool) *lipgloss.Layer 
 	border, buttonColor := lipgloss.RoundedBorder(), p.muted
 	if highlighted {
 		border, buttonColor = lipgloss.ThickBorder(), p.accent
-		if id == dialogSubmit {
-			switch m.form.action {
-			case deleteSessionAction, deleteFileAction, deleteDirAction, forgetAction:
-				buttonColor = p.error
-			}
+		if id == dialogSubmit && m.form.danger {
+			buttonColor = p.error
 		}
 	}
 	style := colorStyle(buttonColor).Bold(highlighted).Border(border).Padding(0, 2)
@@ -121,19 +118,6 @@ func (m *Model) modalButton(id, label string, highlighted bool) *lipgloss.Layer 
 		style = style.BorderForeground(buttonColor)
 	}
 	return lipgloss.NewLayer(style.Render(label)).ID(id).Z(1)
-}
-
-func (f *form) submitLabel() string {
-	switch f.action {
-	case connectAction, authenticateAction:
-		return "Conectar"
-	case editSessionAction:
-		return "Salvar"
-	case forwardAction:
-		return "Abrir túnel"
-	default:
-		return "Confirmar"
-	}
 }
 
 func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {

@@ -15,43 +15,35 @@ import (
 	"ssh-client/internal/sftp"
 )
 
-type action int
-
-const (
-	connectAction action = iota
-	authenticateAction
-	editSessionAction
-	deleteSessionAction
-	disconnectAction
-	forwardAction
-	localGotoAction
-	gotoAction
-	mkdirAction
-	renameAction
-	deleteFileAction
-	deleteDirAction
-	uploadAction
-	downloadAction
-	forgetAction
-)
-
 type field struct {
 	label string
 	input textinput.Model
 }
 
+// submitFunc receives the field values. An error keeps the form open and shows it.
+type submitFunc func(values []string) (tea.Cmd, error)
+
 type form struct {
-	session    *tab
-	forward    *remote.Forward
-	profile    settings.Profile
-	action     action
-	title      string
-	detail     string
-	target     string
-	fields     []field
-	focus      int
-	confirmYes bool
-	err        error
+	session     *tab // the tab that opened the form
+	title       string
+	detail      string
+	submitLabel string
+	danger      bool
+	fields      []field
+	focus       int
+	confirmYes  bool
+	err         error
+	onSubmit    submitFunc
+}
+
+// oneValue adapts a handler for a form with a single required field.
+func oneValue(handle func(value string) (tea.Cmd, error)) submitFunc {
+	return func(values []string) (tea.Cmd, error) {
+		if values[0] == "" {
+			return nil, errors.New("preencha o campo")
+		}
+		return handle(values[0])
+	}
 }
 
 func (f *form) isConfirmation() bool { return len(f.fields) == 0 }
@@ -124,15 +116,39 @@ func (m *Model) connectForm(p settings.Profile) tea.Cmd {
 	m.showProfiles = false
 	secret := input("Senha ou passphrase", "", true)
 	secret.input.Placeholder = "Opcional"
-	fields := append(profileFields(p), secret)
-	return m.start(connectAction, "Nova conexão SSH", "Senhas e passphrases ficam fora dos perfis.", "", fields)
+	return m.start(&form{
+		title:       "Nova conexão SSH",
+		detail:      "Senhas e passphrases ficam fora dos perfis.",
+		submitLabel: "Conectar",
+		fields:      append(profileFields(p), secret),
+		onSubmit: func(values []string) (tea.Cmd, error) {
+			options, profile, err := connection(values)
+			if err != nil {
+				return nil, err
+			}
+			t, err := m.addSession(profile)
+			if err != nil {
+				return nil, err
+			}
+			options.Secret = values[len(values)-1]
+			return m.connect(options, profile, t, nil), nil
+		},
+	})
 }
 
 func (m *Model) credentialForm(t *tab, label string, forward *remote.Forward) tea.Cmd {
-	cmd := m.start(authenticateAction, "Reconectar à sessão", profileDetails(t.profile), "", []field{input(label, "", true)})
-	m.form.session = t
-	m.form.forward = forward
-	return cmd
+	return m.start(&form{
+		session:     t,
+		title:       "Reconectar à sessão",
+		detail:      profileDetails(t.profile),
+		submitLabel: "Conectar",
+		fields:      []field{input(label, "", true)},
+		onSubmit: oneValue(func(secret string) (tea.Cmd, error) {
+			o := connectionOptions(t.profile)
+			o.Secret = secret
+			return m.connect(o, t.profile, t, forward), nil
+		}),
+	})
 }
 
 func (m *Model) editSession(t *tab) tea.Cmd {
@@ -140,24 +156,46 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 	if t.conn != nil {
 		detail = "Mudar host, porta, usuário ou chave encerra a conexão."
 	}
-	cmd := m.start(editSessionAction, "Editar configuração da sessão", detail, "", profileFields(t.profile))
-	m.form.session = t
-	return cmd
+	return m.start(&form{
+		session:     t,
+		title:       "Editar configuração da sessão",
+		detail:      detail,
+		submitLabel: "Salvar",
+		fields:      profileFields(t.profile),
+		onSubmit: func(values []string) (tea.Cmd, error) {
+			_, profile, err := connection(values)
+			if err != nil {
+				return nil, err
+			}
+			previous := t.profile
+			if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, previous); err != nil {
+				return nil, err
+			}
+			previous.Alias = profile.Alias
+			if previous != profile {
+				t.disconnect()
+				m.focus = sessionPane
+			}
+			t.profile, t.name = profile, profileName(profile)
+			t.report("Configuração salva", nil)
+			return nil, nil
+		},
+	})
 }
 
-func (f *form) connection() (remote.Options, settings.Profile, error) {
+func connection(values []string) (remote.Options, settings.Profile, error) {
 	o := remote.Options{
-		Host:    strings.TrimSpace(f.fields[hostField].input.Value()),
-		Port:    strings.TrimSpace(f.fields[portField].input.Value()),
-		User:    strings.TrimSpace(f.fields[userField].input.Value()),
-		KeyPath: f.fields[keyField].input.Value(),
+		Host:    strings.TrimSpace(values[hostField]),
+		Port:    strings.TrimSpace(values[portField]),
+		User:    strings.TrimSpace(values[userField]),
+		KeyPath: values[keyField],
 	}
 	address, err := o.Address()
 	if err != nil {
 		return o, settings.Profile{}, err
 	}
 	host, port, err := net.SplitHostPort(address)
-	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(f.fields[aliasField].input.Value())}, err
+	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField])}, err
 }
 
 func (f *form) setStyles(p palette) {
@@ -173,13 +211,18 @@ func (f *form) setStyles(p palette) {
 	}
 }
 
-func (m *Model) start(a action, title, detail, target string, fields []field) tea.Cmd {
-	// A form acts on the tab that opened it, even if the selection changes before submit.
-	f := &form{session: m.current(), action: a, title: title, detail: detail, fields: fields, target: target}
+func (m *Model) start(f *form) tea.Cmd {
+	if f.session == nil {
+		// A form acts on the tab that opened it, even if the selection changes before submit.
+		f.session = m.current()
+	}
+	if f.submitLabel == "" {
+		f.submitLabel = "Confirmar"
+	}
 	m.form = f
 	f.resize(m.modalWidth() - 4)
 	f.setStyles(m.colors())
-	if len(fields) > 0 {
+	if len(f.fields) > 0 {
 		return f.fields[0].input.Focus()
 	}
 	return nil
@@ -231,136 +274,37 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 }
 
 func (m *Model) submit(f *form) tea.Cmd {
-	if f.action == forwardAction {
-		return m.submitForward(f)
+	values := make([]string, len(f.fields))
+	for i := range f.fields {
+		values[i] = f.fields[i].input.Value()
 	}
-	if f.action == forgetAction {
-		m.form = nil
-		err := m.store.DeleteProfile(f.profile)
-		m.reportSettings(err)
-		if err == nil {
-			m.loadProfiles()
-		}
+	cmd, err := f.onSubmit(values)
+	if err != nil {
+		f.err = err
 		return nil
 	}
-	if f.action == connectAction || f.action == editSessionAction {
-		options, profile, err := f.connection()
-		if err != nil {
-			f.err = err
-			return nil
+	for i := range f.fields {
+		if f.fields[i].input.EchoMode == textinput.EchoPassword {
+			f.fields[i].input.Reset()
 		}
-		t := f.session
-		if f.action == editSessionAction {
-			previous := t.profile
-			if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, previous); err != nil {
-				f.err = err
-				return nil
-			}
-			previous.Alias = profile.Alias
-			if previous != profile {
-				t.disconnect()
-				m.focus = sessionPane
-			}
-			t.profile, t.name = profile, profileName(profile)
-			m.form = nil
-			t.report("Configuração salva", nil)
-			return nil
-		}
-		t, err = m.addSession(profile)
-		if err != nil {
-			f.err = err
-			return nil
-		}
-		secret := &f.fields[len(f.fields)-1].input
-		options.Secret = secret.Value()
-		secret.Reset()
-		m.form = nil
-		return m.connect(options, profile, t, nil)
 	}
+	if m.form == f {
+		m.form = nil
+	}
+	return cmd
+}
 
-	var value string
-	if len(f.fields) > 0 {
-		value = f.fields[0].input.Value()
-		if value == "" {
-			f.err = errors.New("preencha o campo")
-			return nil
-		}
-	}
-	if (f.action == mkdirAction || f.action == renameAction) && !sftp.ValidName(value) {
-		f.err = errors.New("informe um nome sem barras, diferente de . e ..")
-		return nil
-	}
-	if f.action == authenticateAction {
-		t := f.session
-		o := connectionOptions(t.profile)
-		o.Secret = value
-		f.fields[0].input.Reset()
-		m.form = nil
-		return m.connect(o, t.profile, t, f.forward)
-	}
-	t := f.session
-	switch f.action {
-	case deleteSessionAction:
-		if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
-			f.err = err
-			return nil
-		}
-		m.form = nil
-		m.closeTab(t)
-		return nil
-	case disconnectAction:
-		m.form = nil
-		t.disconnect()
-		t.report("Sessão desconectada", nil)
-		return nil
-	case localGotoAction:
-		target, err := remote.ExpandHome(value)
-		if err != nil {
-			f.err = err
-			return nil
-		}
-		if !filepath.IsAbs(target) && m.local.dir != "" {
-			target = filepath.Join(m.local.dir, target)
-		}
-		m.form = nil
-		return m.loadLocal(target)
-	}
+// remoteReady reports whether the remote folder a form was opened on can still be used.
+func remoteReady(t *tab) error {
 	if !filesReady(t) {
-		f.err = errors.New("a pasta remota já não está disponível")
-		return nil
+		return errors.New("a pasta remota já não está disponível")
 	}
-	m.form = nil
-	dir := t.dir
-	switch f.action {
-	case gotoAction:
-		if !path.IsAbs(value) {
-			value = path.Join(dir, value)
-		}
-		return t.list(value)
-	case mkdirAction:
-		return t.change("Pasta criada", func(c *remote.Connection) error {
-			return c.Files.Mkdir(path.Join(dir, value))
-		})
-	case renameAction:
-		return t.change("Item renomeado", func(c *remote.Connection) error {
-			return c.Files.Rename(f.target, path.Join(dir, value))
-		})
-	case deleteFileAction, deleteDirAction:
-		return t.change("Item excluído", func(c *remote.Connection) error {
-			return c.Files.Remove(f.target, f.action == deleteDirAction)
-		})
-	case uploadAction:
-		if len(f.fields) == 0 {
-			value = f.target
-		}
-		return t.change("Upload concluído", func(c *remote.Connection) error {
-			return c.Upload(value, dir)
-		})
-	case downloadAction:
-		return t.operation(func(c *remote.Connection) result {
-			err := c.Download(f.target, value)
-			return result{label: "Download concluído", err: err, refreshLocal: err == nil}
-		})
+	return nil
+}
+
+func validName(name string) error {
+	if !sftp.ValidName(name) {
+		return errors.New("informe um nome sem barras, diferente de . e ..")
 	}
 	return nil
 }
@@ -382,17 +326,44 @@ func (m *Model) fileKey(t *tab, key string) tea.Cmd {
 	case "r":
 		return t.list(t.dir)
 	case "g":
-		return m.start(gotoAction, "Ir para pasta", t.dir, "", []field{input("Caminho remoto", "", false)})
+		return m.start(&form{title: "Ir para pasta", detail: t.dir, fields: []field{input("Caminho remoto", "", false)},
+			onSubmit: oneValue(func(target string) (tea.Cmd, error) {
+				if err := remoteReady(t); err != nil {
+					return nil, err
+				}
+				if !path.IsAbs(target) {
+					target = path.Join(t.dir, target)
+				}
+				return t.list(target), nil
+			})})
 	case "m":
-		return m.start(mkdirAction, "Criar pasta", t.dir, "", []field{input("Nome", "", false)})
+		return m.start(&form{title: "Criar pasta", detail: t.dir, fields: []field{input("Nome", "", false)},
+			onSubmit: oneValue(func(name string) (tea.Cmd, error) {
+				if err := errors.Join(validName(name), remoteReady(t)); err != nil {
+					return nil, err
+				}
+				dir := path.Join(t.dir, name)
+				return t.change("Pasta criada", func(c *remote.Connection) error { return c.Files.Mkdir(dir) }), nil
+			})})
 	case "u":
-		return m.start(uploadAction, "Enviar arquivo", "Destino: "+t.dir, "", []field{input("Caminho local", "", false)})
+		return m.start(&form{title: "Enviar arquivo", detail: "Destino: " + t.dir, fields: []field{input("Caminho local", "", false)},
+			onSubmit: oneValue(func(source string) (tea.Cmd, error) {
+				return m.upload(t, source)
+			})})
 	default:
 		if len(t.entries) > 0 {
 			return m.entryKey(t, t.entries[t.cursor], key)
 		}
 	}
 	return nil
+}
+
+func (m *Model) upload(t *tab, source string) (tea.Cmd, error) {
+	if err := remoteReady(t); err != nil {
+		return nil, err
+	}
+	dir := t.dir
+	return t.change("Upload concluído", func(c *remote.Connection) error { return c.Upload(source, dir) }), nil
 }
 
 func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
@@ -411,29 +382,53 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 			t.report("O item selecionado não é uma pasta nem um arquivo regular", nil)
 		}
 	case "d", "f5":
-		if e.IsFile() {
-			dest := ""
-			if m.local.dir != "" {
-				candidate := filepath.Join(m.local.dir, e.Name)
-				// Prefill only when the terminal can present the full path faithfully.
-				if len(candidate) <= 4096 && candidate == safeLine(candidate) && sftp.ValidName(e.Name) {
-					dest = candidate
-				}
-			}
-			return m.start(downloadAction, "Baixar arquivo", target, target, []field{input("Destino local (com nome)", dest, false)})
+		if !e.IsFile() {
+			t.report("Selecione um arquivo regular para baixar", nil)
+			return nil
 		}
-		t.report("Selecione um arquivo regular para baixar", nil)
+		dest := ""
+		if m.local.dir != "" {
+			candidate := filepath.Join(m.local.dir, e.Name)
+			// Prefill only when the terminal can present the full path faithfully.
+			if len(candidate) <= 4096 && candidate == safeLine(candidate) && sftp.ValidName(e.Name) {
+				dest = candidate
+			}
+		}
+		return m.start(&form{title: "Baixar arquivo", detail: target, fields: []field{input("Destino local (com nome)", dest, false)},
+			onSubmit: oneValue(func(dest string) (tea.Cmd, error) {
+				if err := remoteReady(t); err != nil {
+					return nil, err
+				}
+				return t.operation(func(c *remote.Connection) result {
+					err := c.Download(target, dest)
+					return result{label: "Download concluído", err: err, refreshLocal: err == nil}
+				}), nil
+			})})
 	case "f2":
 		name := e.Name
 		if safeLine(name) != name {
 			name = ""
 		}
-		return m.start(renameAction, "Renomear item", target, target, []field{input("Novo nome", name, false)})
+		return m.start(&form{title: "Renomear item", detail: target, fields: []field{input("Novo nome", name, false)},
+			onSubmit: oneValue(func(name string) (tea.Cmd, error) {
+				if err := errors.Join(validName(name), remoteReady(t)); err != nil {
+					return nil, err
+				}
+				renamed := path.Join(t.dir, name)
+				return t.change("Item renomeado", func(c *remote.Connection) error { return c.Files.Rename(target, renamed) }), nil
+			})})
 	case "delete":
+		title := "Excluir arquivo"
 		if e.IsDir() {
-			return m.start(deleteDirAction, "Excluir pasta vazia", target, target, nil)
+			title = "Excluir pasta vazia"
 		}
-		return m.start(deleteFileAction, "Excluir arquivo", target, target, nil)
+		return m.start(&form{title: title, detail: target, danger: true,
+			onSubmit: func([]string) (tea.Cmd, error) {
+				if err := remoteReady(t); err != nil {
+					return nil, err
+				}
+				return t.change("Item excluído", func(c *remote.Connection) error { return c.Files.Remove(target, e.IsDir()) }), nil
+			}})
 	}
 	return nil
 }

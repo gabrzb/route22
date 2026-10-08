@@ -494,7 +494,12 @@ func (m *Model) key(key string) tea.Cmd {
 		}
 	case "x":
 		if t != nil && (t.conn != nil || t.busy) {
-			return m.start(disconnectAction, "Desconectar sessão", profileDetails(t.profile), "", nil)
+			return m.start(&form{title: "Desconectar sessão", detail: profileDetails(t.profile),
+				onSubmit: func([]string) (tea.Cmd, error) {
+					t.disconnect()
+					t.report("Sessão desconectada", nil)
+					return nil, nil
+				}})
 		}
 	case "s":
 		return m.openShell(t)
@@ -585,7 +590,14 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	case "enter":
 		return m.resumeSession(t)
 	case "delete":
-		return m.start(deleteSessionAction, "Excluir sessão e perfil salvo", profileDetails(t.profile), "", nil)
+		return m.start(&form{title: "Excluir sessão e perfil salvo", detail: profileDetails(t.profile), danger: true,
+			onSubmit: func([]string) (tea.Cmd, error) {
+				if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
+					return nil, err
+				}
+				m.closeTab(t)
+				return nil, nil
+			}})
 	}
 	return nil
 }
