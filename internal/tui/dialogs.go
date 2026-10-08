@@ -30,7 +30,7 @@ func (m *Model) modal(l layout) *lipgloss.Compositor {
 	lines = append(lines, "", "", "", "")
 	frame := lipgloss.NewLayer(m.box(rect, lines, true)).X(x).Y(y)
 
-	cancelLabel, submitLabel := "Cancelar", f.submitLabel()
+	cancelLabel, submitLabel := "Cancelar", f.submitLabel
 	cancelFocused, submitFocused := f.focus == len(f.fields), f.focus == len(f.fields)+1
 	if f.isConfirmation() {
 		cancelLabel, submitLabel = "Não", "Sim"
@@ -109,11 +109,8 @@ func (m *Model) modalButton(id, label string, highlighted bool) *lipgloss.Layer 
 	border, buttonColor := lipgloss.RoundedBorder(), p.muted
 	if highlighted {
 		border, buttonColor = lipgloss.ThickBorder(), p.accent
-		if id == dialogSubmit {
-			switch m.form.action {
-			case deleteSessionAction, deleteFileAction, deleteDirAction, forgetAction:
-				buttonColor = p.error
-			}
+		if id == dialogSubmit && m.form.danger {
+			buttonColor = p.error
 		}
 	}
 	style := colorStyle(buttonColor).Bold(highlighted).Border(border).Padding(0, 2)
@@ -121,19 +118,6 @@ func (m *Model) modalButton(id, label string, highlighted bool) *lipgloss.Layer 
 		style = style.BorderForeground(buttonColor)
 	}
 	return lipgloss.NewLayer(style.Render(label)).ID(id).Z(1)
-}
-
-func (f *form) submitLabel() string {
-	switch f.action {
-	case connectAction, authenticateAction:
-		return "Conectar"
-	case editSessionAction:
-		return "Salvar"
-	case forwardAction:
-		return "Abrir túnel"
-	default:
-		return "Confirmar"
-	}
 }
 
 func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
@@ -152,7 +136,7 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 
 func (m *Model) profilesView(rect image.Rectangle) string {
 	lines := []string{m.heading("Servidores salvos", true), ""}
-	width, rows := rect.Dx()-4, rect.Dy()-4
+	width, rows := rect.Dx()-4, listRows(rect, shortListTop)
 	if len(m.profiles) == 0 {
 		lines = append(lines, "Nenhum servidor salvo.")
 	}
@@ -161,4 +145,24 @@ func (m *Model) profilesView(rect image.Rectangle) string {
 		lines = append(lines, m.row(safeLine(profileName(m.profiles[i])), width, i == m.profileIndex, true))
 	}
 	return m.box(rect, lines, true)
+}
+
+func (m *Model) confirmationKey(key string) tea.Cmd {
+	f := m.form
+	switch key {
+	case "left":
+		f.confirmYes = false
+	case "right":
+		f.confirmYes = true
+	case "tab", "shift+tab":
+		f.confirmYes = !f.confirmYes
+	case "enter", "space":
+		if f.confirmYes {
+			return m.submit(f)
+		}
+		m.form = nil
+	case "esc":
+		m.form = nil
+	}
+	return nil
 }

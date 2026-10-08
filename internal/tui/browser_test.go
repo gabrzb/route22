@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -21,7 +22,7 @@ func TestTransferUsesFocusedPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := &Model{width: 80, height: 24, focus: localPane, tabs: []*tab{{
-		browsing: true,
+		showSFTP: true,
 		conn:     &remote.Connection{Files: new(sftp.Client)},
 		dir:      "/destino",
 		entries:  []sftp.Entry{{Name: "baixar.txt", Mode: 0100000}},
@@ -29,13 +30,13 @@ func TestTransferUsesFocusedPane(t *testing.T) {
 	m.Update(m.loadLocal(local)())
 
 	m.key("f5")
-	if f := m.form; f == nil || f.action != uploadAction || f.target != source {
+	if f := m.form; f == nil || f.title != "Enviar arquivo" || !strings.HasPrefix(f.detail, source+" → ") {
 		t.Fatalf("local copy did not choose the selected local file: %+v", f)
 	}
 	m.form = nil
 	m.key("f6")
 	m.key("f5")
-	if f := m.form; f == nil || f.action != downloadAction || f.target != "/destino/baixar.txt" ||
+	if f := m.form; f == nil || f.title != "Baixar arquivo" || f.detail != "/destino/baixar.txt" ||
 		f.fields[0].input.Value() != filepath.Join(local, "baixar.txt") {
 		t.Fatalf("remote copy did not propose the visible local folder: %+v", f)
 	}
@@ -54,7 +55,7 @@ func TestDisconnectKeepsTabAndIgnoresPreviousAttempt(t *testing.T) {
 	m.connectForm(settings.Profile{Host: "servidor.test", Port: "22", User: "deploy"})
 	m.submit(m.form)
 	tab := m.current()
-	oldID := tab.id
+	oldID := tab.generation
 	m.key("x")
 	m.submit(m.form)
 	if m.current() != tab || tab.busy || tab.conn != nil {
@@ -208,8 +209,8 @@ func TestReopensTabsInactiveWithTheirOwnAliases(t *testing.T) {
 	}
 
 	active := model.current()
-	model.Update(connected{id: active.id, err: remote.ErrPasswordRequired, promptOnFailure: true})
-	if model.form == nil || model.form.action != authenticateAction || model.form.session != active ||
+	model.Update(connected{id: active.generation, err: remote.ErrPasswordRequired, promptOnFailure: true})
+	if model.form == nil || model.form.title != "Reconectar à sessão" || model.form.session != active ||
 		len(model.form.fields) != 1 || model.form.fields[0].label != "Senha SSH" {
 		t.Fatal("a server requesting a password should open only the password field")
 	}

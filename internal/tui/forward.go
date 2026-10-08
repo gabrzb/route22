@@ -27,35 +27,29 @@ func (m *Model) toggleForward(t *tab) tea.Cmd {
 	if t.busy {
 		return nil
 	}
-	cmd := m.start(forwardAction, "Abrir túnel TCP", "Escuta local em 127.0.0.1. O destino é acessado pelo servidor SSH.", "", []field{
-		input("Porta local", "", false),
-		input("Host de destino", "127.0.0.1", false),
-		input("Porta de destino", "", false),
+	return m.start(&form{
+		session:     t,
+		title:       "Abrir túnel TCP",
+		detail:      "Escuta local em 127.0.0.1. O destino é acessado pelo servidor SSH.",
+		submitLabel: "Abrir túnel",
+		fields: []field{
+			input("Porta local", "", false),
+			input("Host de destino", "127.0.0.1", false),
+			input("Porta de destino", "", false),
+		},
+		onSubmit: func(values []string) (tea.Cmd, error) {
+			forward, err := remote.NewForward(values[0], values[1], values[2])
+			if err != nil {
+				return nil, err
+			}
+			if t.conn != nil {
+				return t.startForward(forward)
+			}
+			options := connectionOptions(t.profile)
+			options.PromptForPassword = true
+			return m.connect(options, t.profile, t, &forward), nil
+		},
 	})
-	m.form.session = t
-	return cmd
-}
-
-func (m *Model) submitForward(f *form) tea.Cmd {
-	forward, err := remote.NewForward(f.fields[0].input.Value(), f.fields[1].input.Value(), f.fields[2].input.Value())
-	if err != nil {
-		f.err = err
-		return nil
-	}
-	t := f.session
-	if t.conn != nil {
-		cmd, err := t.startForward(forward)
-		if err != nil {
-			f.err = err
-			return nil
-		}
-		m.form = nil
-		return cmd
-	}
-	m.form = nil
-	options := connectionOptions(t.profile)
-	options.PromptForPassword = true
-	return m.connect(options, t.profile, t, &forward)
 }
 
 func (t *tab) startForward(forward remote.Forward) (tea.Cmd, error) {
@@ -65,7 +59,7 @@ func (t *tab) startForward(forward remote.Forward) (tea.Cmd, error) {
 	}
 	t.tunnel = tunnel
 	t.report("Túnel TCP ativo", nil)
-	id := t.id
+	id := t.generation
 	return func() tea.Msg { return forwardStopped{id, tunnel, tunnel.Serve()} }, nil
 }
 

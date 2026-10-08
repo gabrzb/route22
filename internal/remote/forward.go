@@ -6,11 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/netip"
-	"strconv"
-	"strings"
 	"time"
-	"unicode"
 )
 
 type Forward struct {
@@ -19,39 +15,22 @@ type Forward struct {
 }
 
 func NewForward(localPort, host, remotePort string) (Forward, error) {
-	local, err := forwardPort(localPort)
+	local, err := parsePort(localPort)
 	if err != nil {
 		return Forward{}, fmt.Errorf("porta local: %w", err)
 	}
-	target, err := forwardPort(remotePort)
+	target, err := parsePort(remotePort)
 	if err != nil {
 		return Forward{}, fmt.Errorf("porta remota: %w", err)
 	}
-	host = strings.TrimSpace(host)
-	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
-		host = host[1 : len(host)-1]
-	}
-	if host == "" || strings.ContainsAny(host, "/\\[]") ||
-		strings.ContainsFunc(host, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
-		return Forward{}, errors.New("informe um host de destino válido")
-	}
-	if strings.Contains(host, ":") {
-		if addr, err := netip.ParseAddr(host); err != nil || !addr.Is6() {
-			return Forward{}, errors.New("informe o host de destino sem a porta")
-		}
+	host, ok := parseHost(host)
+	if !ok {
+		return Forward{}, errors.New("informe um host de destino válido, sem a porta")
 	}
 	return Forward{
 		local:  net.JoinHostPort("127.0.0.1", local),
 		target: net.JoinHostPort(host, target),
 	}, nil
-}
-
-func forwardPort(value string) (string, error) {
-	port, err := strconv.ParseUint(strings.TrimSpace(value), 10, 16)
-	if err != nil || port == 0 {
-		return "", errors.New("informe um número entre 1 e 65535")
-	}
-	return strconv.FormatUint(port, 10), nil
 }
 
 type Tunnel struct {

@@ -65,9 +65,15 @@ func (m *Model) profileKey(key string) tea.Cmd {
 			m.showProfiles = false
 			return m.resumeSession(t)
 		}
-		cmd := m.start(forgetAction, "Esquecer servidor salvo", profileDetails(p), "", nil)
-		m.form.profile = p
-		return cmd
+		return m.start(&form{title: "Esquecer servidor salvo", detail: profileDetails(p), danger: true,
+			onSubmit: func([]string) (tea.Cmd, error) {
+				err := m.store.DeleteProfile(p)
+				m.reportSettings(err)
+				if err == nil {
+					m.loadProfiles()
+				}
+				return nil, nil
+			}})
 	}
 	return nil
 }

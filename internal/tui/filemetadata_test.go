@@ -36,13 +36,13 @@ func TestLocalMetadataLoadsOnlyVisibleEntriesAndReusesThem(t *testing.T) {
 		entries[i] = countedEntry{entry, &calls}
 	}
 
-	m := &Model{width: 80, height: 16, tabs: []*tab{{browsing: true}}}
+	m := &Model{width: 80, height: 16, tabs: []*tab{{showSFTP: true}}}
 	_, load := m.Update(localResult{dir: dir, entries: entries})
 	if load == nil || calls != 0 {
 		t.Fatal("file metadata should be requested outside the event loop")
 	}
 	_, next := m.Update(load())
-	if want := m.layout().local.Dy() - 5; calls != want || next != nil {
+	if want := listRows(m.layout().local, fileListTop); calls != want || next != nil {
 		t.Fatalf("read %d entries, expected only the %d visible rows", calls, want)
 	}
 	size, permissions := m.local.metadata[0].labels()

@@ -17,16 +17,18 @@ func (m *Model) footerHeight() int {
 
 func (m *Model) fitsTerminal() bool { return m.width >= minWidth && m.height >= minHeight }
 
-type pane int
+type focusArea int
 
 const (
-	sessionPane pane = iota
+	sessionPane focusArea = iota
 	localPane
 	remotePane
-	paneCount
 	shellFocus
 	sessionActionsFocus
 )
+
+// sftpPanes are the areas F6 cycles through while SFTP is open.
+var sftpPanes = []focusArea{sessionPane, localPane, remotePane}
 
 type layout struct {
 	sidebar, main, local, remote image.Rectangle
@@ -76,6 +78,14 @@ func moveCursor(key string, cursor, count, page int) (int, bool) {
 	return cursor, false
 }
 
+// Lists begin below the top border and their header rows, and end above the bottom border.
+const (
+	shortListTop = 3 // border, heading and one line
+	fileListTop  = 4 // border, heading, folder and column names
+)
+
+func listRows(rect image.Rectangle, top int) int { return rect.Dy() - top - 1 }
+
 func windowStart(cursor, rows int) int { return max(0, cursor-max(1, rows)+1) }
 
 func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
@@ -90,14 +100,15 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	l := m.layout()
 	var panel image.Rectangle
 	var cursor *int
-	count, first := 0, 4
+	count, first := 0, fileListTop
 	switch {
 	case point.In(l.sidebar):
+		// "+ Nova" sits on the second row of the sidebar, after the border and a space.
 		if _, click := msg.(tea.MouseClickMsg); click && len(m.tabs) > 0 &&
 			point.Y == l.sidebar.Min.Y+2 && point.X >= l.sidebar.Min.X+2 && point.X < l.sidebar.Min.X+8 {
 			return m.key("n")
 		}
-		m.focus, panel, cursor, count, first = sessionPane, l.sidebar, &m.active, len(m.tabs), 3
+		m.focus, panel, cursor, count, first = sessionPane, l.sidebar, &m.active, len(m.tabs), shortListTop
 	case m.current() != nil && m.current().showShell:
 		if _, click := msg.(tea.MouseClickMsg); click && point.In(l.main) {
 			m.focus = shellFocus
@@ -133,7 +144,7 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	if count == 0 {
 		return nil
 	}
-	rows := panel.Dy() - first - 1
+	rows := listRows(panel, first)
 	line := point.Y - panel.Min.Y - first
 	if _, ok := msg.(tea.MouseClickMsg); ok && line >= 0 && line < rows {
 		index := windowStart(*cursor, rows) + line

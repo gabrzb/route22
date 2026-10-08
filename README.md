@@ -82,8 +82,4 @@ go test ./...
 go vet ./...
 ```
 
-O teste de integração SFTP usa o `sftp-server` do OpenSSH, quando disponível. A listagem tem limite de 20 mil entradas por pasta. Cada transferência tem um prazo de dez minutos, e uma interrupção de rede pode deixar um arquivo temporário oculto no servidor.
-
-## Git local
-
-O histórico local está no diretório `.git-data`. Na raiz do projeto, use `git --git-dir=.git-data --work-tree=. status` e `git --git-dir=.git-data --work-tree=. log --oneline`.
+O teste de integração SFTP usa o `sftp-server` do OpenSSH, quando disponível. A listagem tem limite de 20 mil entradas por pasta. Se o servidor SFTP passar 30 segundos sem responder, só o canal SFTP é encerrado. A conexão SSH, o shell e os túneis continuam, e o SFTP pode ser aberto de novo na tela da sessão. Uma interrupção de rede pode deixar um arquivo temporário oculto no servidor.

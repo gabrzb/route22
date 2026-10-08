@@ -98,7 +98,7 @@ func TestFormArrowKeysMoveBetweenFields(t *testing.T) {
 func TestFormButtonsCanBeChosenWithTheKeyboard(t *testing.T) {
 	m := &Model{width: minWidth, height: minHeight}
 	open := func() {
-		m.start(localGotoAction, "Ir para pasta local", "", "", []field{input("Caminho local", t.TempDir(), false)})
+		m.localGotoForm(t.TempDir())
 	}
 	press := func(code rune, mod tea.KeyMod) {
 		m.Update(tea.KeyPressMsg(tea.Key{Code: code, Mod: mod}))

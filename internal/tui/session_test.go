@@ -20,7 +20,7 @@ func TestKeyboardCanReachSessionActionsAndReturnToTabs(t *testing.T) {
 	press(tea.KeyRight)
 	press(tea.KeyDown)
 	press(tea.KeyEnter)
-	if m.form == nil || m.form.action != editSessionAction || m.form.session != first {
+	if m.form == nil || m.form.title != "Editar configuração da sessão" || m.form.session != first {
 		t.Fatal("the keyboard should open the selected action on the current session")
 	}
 
@@ -37,5 +37,19 @@ func TestSFTPCanBeRetriedWhileConnected(t *testing.T) {
 	m := &Model{tabs: []*tab{{conn: &remote.Connection{}}}}
 	if !slices.ContainsFunc(m.sessionActions(), func(a sessionAction) bool { return a.key == "f" }) {
 		t.Fatal("a connection without SFTP should still offer to open it")
+	}
+}
+
+func TestFormActsOnTheTabThatOpenedIt(t *testing.T) {
+	first, second := &tab{busy: true}, &tab{busy: true}
+	m := &Model{width: 80, height: 24, tabs: []*tab{first, second}}
+	press := func(code rune, text string) { m.Update(tea.KeyPressMsg(tea.Key{Code: code, Text: text})) }
+
+	press('x', "x")
+	m.active = 1
+	press(tea.KeyRight, "")
+	press(tea.KeyEnter, "")
+	if first.busy || !second.busy {
+		t.Fatal("the disconnect confirmation should apply to the tab it was opened for")
 	}
 }

@@ -123,7 +123,7 @@ func (m *Model) localKey(key string) tea.Cmd {
 	if l.busy {
 		return nil
 	}
-	if cursor, ok := moveCursor(key, l.cursor, len(l.entries), m.layout().local.Dy()-5); ok {
+	if cursor, ok := moveCursor(key, l.cursor, len(l.entries), listRows(m.layout().local, fileListTop)); ok {
 		l.cursor = cursor
 		return nil
 	}
@@ -134,7 +134,7 @@ func (m *Model) localKey(key string) tea.Cmd {
 		}
 		return m.refreshLocal()
 	case "g":
-		return m.start(localGotoAction, "Ir para pasta local", l.dir, "", []field{input("Caminho local", "", false)})
+		return m.localGotoForm("")
 	case "backspace", "left":
 		if l.dir != "" {
 			return m.loadLocal(filepath.Dir(l.dir))
@@ -166,7 +166,22 @@ func (m *Model) localKey(key string) tea.Cmd {
 			return nil
 		}
 		l.notice = notice{}
-		return m.start(uploadAction, "Enviar arquivo", target+" → "+t.dir, target, nil)
+		return m.start(&form{title: "Enviar arquivo", detail: target + " → " + t.dir,
+			onSubmit: func([]string) (tea.Cmd, error) { return m.upload(t, target) }})
 	}
 	return nil
+}
+
+func (m *Model) localGotoForm(value string) tea.Cmd {
+	return m.start(&form{title: "Ir para pasta local", detail: m.local.dir, fields: []field{input("Caminho local", value, false)},
+		onSubmit: oneValue(func(target string) (tea.Cmd, error) {
+			target, err := remote.ExpandHome(target)
+			if err != nil {
+				return nil, err
+			}
+			if !filepath.IsAbs(target) && m.local.dir != "" {
+				target = filepath.Join(m.local.dir, target)
+			}
+			return m.loadLocal(target), nil
+		})})
 }

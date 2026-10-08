@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sort"
@@ -42,16 +43,41 @@ type Connection struct {
 }
 
 func (o Options) Address() (string, error) {
-	host := strings.TrimPrefix(strings.TrimSuffix(o.Host, "]"), "[")
-	if host == "" || o.User == "" || strings.ContainsAny(host, "/\\,[]*?!") ||
-		strings.ContainsFunc(host, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+	host, ok := parseHost(o.Host)
+	if !ok || o.User == "" {
 		return "", errors.New("informe um host e um usuário válidos")
 	}
-	port, err := strconv.ParseUint(o.Port, 10, 16)
+	port, err := parsePort(o.Port)
+	if err != nil {
+		return "", err
+	}
+	return net.JoinHostPort(host, port), nil
+}
+
+// parseHost accepts a host name or IP address without a port. IPv6 may be bracketed.
+func parseHost(host string) (string, bool) {
+	host = strings.TrimSpace(host)
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = host[1 : len(host)-1]
+	}
+	if host == "" || strings.ContainsAny(host, "/\\,[]*?!") ||
+		strings.ContainsFunc(host, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+		return "", false
+	}
+	if strings.Contains(host, ":") {
+		if addr, err := netip.ParseAddr(host); err != nil || !addr.Is6() {
+			return "", false
+		}
+	}
+	return host, true
+}
+
+func parsePort(value string) (string, error) {
+	port, err := strconv.ParseUint(strings.TrimSpace(value), 10, 16)
 	if err != nil || port == 0 {
 		return "", errors.New("informe uma porta entre 1 e 65535")
 	}
-	return net.JoinHostPort(host, strconv.FormatUint(port, 10)), nil
+	return strconv.FormatUint(port, 10), nil
 }
 
 func ExpandHome(p string) (string, error) {

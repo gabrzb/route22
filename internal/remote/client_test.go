@@ -103,3 +103,30 @@ func TestSavedConnectionPromptsForPasswordWhenOffered(t *testing.T) {
 		t.Fatal("the prompt should be requested before a password is sent")
 	}
 }
+
+func TestHostAndPortValidation(t *testing.T) {
+	tests := []struct {
+		host, port, want string
+	}{
+		{"example.com", "22", "example.com:22"},
+		{" 10.0.0.1 ", " 2222 ", "10.0.0.1:2222"},
+		{"::1", "22", "[::1]:22"},
+		{"[::1]", "22", "[::1]:22"},
+		{"example.com:22", "22", ""},
+		{"exa mple", "22", ""},
+		{"a/b", "22", ""},
+		{"", "22", ""},
+		{"example.com", "0", ""},
+		{"example.com", "65536", ""},
+	}
+	for _, tt := range tests {
+		got, err := Options{Host: tt.host, Port: tt.port, User: "deploy"}.Address()
+		if got != tt.want || (err == nil) != (tt.want != "") {
+			t.Errorf("Address(%q, %q) = %q, %v; want %q", tt.host, tt.port, got, err, tt.want)
+		}
+		forward, err := NewForward("3030", tt.host, tt.port)
+		if forward.target != tt.want || (err == nil) != (tt.want != "") {
+			t.Errorf("NewForward(%q, %q) = %q, %v; want %q", tt.host, tt.port, forward.target, err, tt.want)
+		}
+	}
+}
