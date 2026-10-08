@@ -36,7 +36,7 @@ func TestLocalMetadataLoadsOnlyVisibleEntriesAndReusesThem(t *testing.T) {
 		entries[i] = countedEntry{entry, &calls}
 	}
 
-	m := &Model{width: 80, height: 16, tabs: []*tab{{browsing: true}}}
+	m := &Model{width: 80, height: 16, tabs: []*tab{{showSFTP: true}}}
 	_, load := m.Update(localResult{dir: dir, entries: entries})
 	if load == nil || calls != 0 {
 		t.Fatal("file metadata should be requested outside the event loop")

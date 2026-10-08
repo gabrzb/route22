@@ -51,7 +51,7 @@ func (m *Model) openShell(t *tab) tea.Cmd {
 	t.showShell, t.busy = true, true
 	t.report("Abrindo terminal SSH…", nil)
 	m.focus = shellFocus
-	id, conn, ctx := t.id, t.conn, t.ctx
+	id, conn, ctx := t.generation, t.conn, t.ctx
 	width, height := m.shellSize()
 	return func() tea.Msg {
 		stream, err := conn.OpenShell(ctx, width, height)

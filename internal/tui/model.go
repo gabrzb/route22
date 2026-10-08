@@ -23,18 +23,20 @@ type tab struct {
 	ctx       context.Context
 	shell     *shellPane
 	showShell bool
-	browsing  bool
+	showSFTP  bool
 	profile   settings.Profile
-	id        int
-	name      string
-	cancel    context.CancelFunc
-	conn      *remote.Connection
-	tunnel    *remote.Tunnel
-	dir       string
-	entries   []sftp.Entry
-	cursor    int
-	busy      bool
-	notice    notice
+	// generation changes on every connection and is 0 while disconnected, so
+	// replies from a previous connection no longer match the tab.
+	generation int
+	name       string
+	cancel     context.CancelFunc
+	conn       *remote.Connection
+	tunnel     *remote.Tunnel
+	dir        string
+	entries    []sftp.Entry
+	cursor     int
+	busy       bool
+	notice     notice
 }
 
 type Model struct {
@@ -42,7 +44,7 @@ type Model struct {
 	lightTerminal  bool
 	activity       *spinner.Model
 	actionKey      string
-	focus          pane
+	focus          focusArea
 	local          localBrowser
 	store          *settings.Store
 	profiles       []settings.Profile
@@ -53,7 +55,7 @@ type Model struct {
 	ctx            context.Context
 	tabs           []*tab
 	active         int
-	nextID         int
+	lastGeneration int
 	width          int
 	height         int
 	theme          int
@@ -100,9 +102,10 @@ func (m *Model) current() *tab {
 	return m.tabs[m.active]
 }
 
-func (m *Model) find(id int) *tab {
+// find returns the tab whose current connection has the given generation.
+func (m *Model) find(generation int) *tab {
 	for _, t := range m.tabs {
-		if t.id == id {
+		if t.generation == generation {
 			return t
 		}
 	}
@@ -129,24 +132,23 @@ type disconnected struct {
 	err error
 }
 
+// result reports a finished remote operation. A listing sets dir and entries.
 type result struct {
 	id           int
 	label        string
 	dir          string
 	entries      []sftp.Entry
 	err          error
-	refresh      error
-	preview      string
-	view         bool
-	truncated    bool
+	refreshErr   error
+	preview      *filePreview // set when the operation read a file to show
 	refreshLocal bool
 }
 
 func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab, forward *remote.Forward) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
-	m.nextID++
-	id := m.nextID
-	t.id, t.profile, t.name = id, profile, profileName(profile)
+	m.lastGeneration++
+	id := m.lastGeneration
+	t.generation, t.profile, t.name = id, profile, profileName(profile)
 	t.ctx, t.cancel, t.busy = ctx, cancel, true
 	t.report("Conectando…", nil)
 	m.focus = sessionPane
@@ -166,7 +168,7 @@ func (t *tab) disconnect() {
 		t.cancel()
 	}
 	t.shell, t.showShell = nil, false
-	t.id, t.conn, t.busy, t.browsing = 0, nil, false, false
+	t.generation, t.conn, t.busy, t.showSFTP = 0, nil, false, false
 	t.dir, t.entries, t.cursor = "", nil, 0
 }
 
@@ -277,7 +279,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.showProfiles && err == nil {
 			m.loadProfiles()
 		}
-		id, conn := t.id, t.conn
+		id, conn := t.generation, t.conn
 		wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
 		if msg.forward != nil {
 			serve, err := t.startForward(*msg.forward)
@@ -322,22 +324,22 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		t.busy = false
 		t.report(msg.label, msg.err)
-		if msg.refresh != nil {
-			t.report("", fmt.Errorf("%s. Falha ao atualizar a lista: %w", msg.label, msg.refresh))
+		if msg.refreshErr != nil {
+			t.report("", fmt.Errorf("%s. Falha ao atualizar a lista: %w", msg.label, msg.refreshErr))
 		}
 		if t.conn.Files != nil && t.conn.Files.Err() != nil {
 			m.closeSFTP(t)
 			return refresh
 		}
-		if msg.dir != "" && msg.err == nil && msg.refresh == nil {
+		if msg.dir != "" && msg.err == nil && msg.refreshErr == nil {
 			if msg.dir != t.dir {
 				t.cursor = 0
 			}
 			t.dir, t.entries = msg.dir, msg.entries
 			t.cursor = min(t.cursor, max(0, len(t.entries)-1))
 		}
-		if msg.view && msg.err == nil && m.current() == t && t.browsing && m.focus == remotePane {
-			m.openPreview(msg.label, msg.preview, msg.truncated)
+		if msg.preview != nil && msg.err == nil && m.current() == t && t.showSFTP && m.focus == remotePane {
+			m.openPreview(msg.label, msg.preview.content, msg.preview.truncated)
 		}
 		return refresh
 	case shellOpened:
@@ -464,15 +466,15 @@ func (m *Model) key(key string) tea.Cmd {
 		if t != nil && t.showShell {
 			t.showShell = false
 			m.focus = sessionPane
-		} else if t != nil && t.browsing {
-			t.browsing = false
+		} else if t != nil && t.showSFTP {
+			t.showSFTP = false
 			m.focus = sessionPane
 		} else if m.focus == sessionActionsFocus {
 			m.focus = sessionPane
 		}
 	case "f6":
 		if m.browsing() {
-			m.focus = (m.focus + 1) % paneCount
+			m.focus = sftpPanes[(slices.Index(sftpPanes, m.focus)+1)%len(sftpPanes)]
 		} else if t == nil || !t.showShell {
 			if m.focus == sessionActionsFocus {
 				m.focus = sessionPane
@@ -518,7 +520,7 @@ func (m *Model) key(key string) tea.Cmd {
 
 func (m *Model) browsing() bool {
 	t := m.current()
-	return t != nil && t.browsing && !t.showShell
+	return t != nil && t.showSFTP && !t.showShell
 }
 
 func (m *Model) openSFTP(t *tab) tea.Cmd {
@@ -531,7 +533,7 @@ func (m *Model) openSFTP(t *tab) tea.Cmd {
 		}
 		t.busy = true
 		t.report("Abrindo SFTP…", nil)
-		id, conn := t.id, t.conn
+		id, conn := t.generation, t.conn
 		return func() tea.Msg {
 			conn.Deadline(time.Now().Add(15 * time.Second))
 			defer conn.Deadline(time.Time{})
@@ -539,7 +541,7 @@ func (m *Model) openSFTP(t *tab) tea.Cmd {
 			return sftpOpened{id, files, home, err}
 		}
 	}
-	t.browsing, t.showShell = true, false
+	t.showSFTP, t.showShell = true, false
 	m.focus = remotePane
 	var local, remote tea.Cmd
 	if m.local.dir == "" && !m.local.busy {
@@ -591,7 +593,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 func (t *tab) operation(work func(*remote.Connection) result) tea.Cmd {
 	t.busy = true
 	t.report("Operação em andamento…", nil)
-	id, c := t.id, t.conn
+	id, c := t.generation, t.conn
 	return func() tea.Msg {
 		r := work(c)
 		r.id = id
@@ -617,7 +619,7 @@ func (t *tab) change(label string, work func(*remote.Connection) error) tea.Cmd 
 			return result{err: err}
 		}
 		files, err := c.Files.ReadDir(dir)
-		return result{dir: dir, entries: files, label: label, refresh: err}
+		return result{dir: dir, entries: files, label: label, refreshErr: err}
 	})
 }
 
@@ -647,8 +649,13 @@ func safePreview(s string) string {
 func (m *Model) closeSFTP(t *tab) {
 	t.conn.Files = nil
 	t.dir, t.entries, t.cursor = "", nil, 0
-	if t.browsing && m.current() == t {
+	if t.showSFTP && m.current() == t {
 		m.focus = sessionPane
 	}
-	t.browsing = false
+	t.showSFTP = false
+}
+
+type filePreview struct {
+	content   string
+	truncated bool
 }

@@ -405,7 +405,7 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 		case e.IsFile():
 			return t.operation(func(c *remote.Connection) result {
 				content, truncated, err := c.Preview(target)
-				return result{label: e.Name, preview: content, truncated: truncated, view: true, err: err}
+				return result{label: e.Name, preview: &filePreview{content, truncated}, err: err}
 			})
 		default:
 			t.report("O item selecionado não é uma pasta nem um arquivo regular", nil)

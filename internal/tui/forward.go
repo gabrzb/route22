@@ -65,7 +65,7 @@ func (t *tab) startForward(forward remote.Forward) (tea.Cmd, error) {
 	}
 	t.tunnel = tunnel
 	t.report("Túnel TCP ativo", nil)
-	id := t.id
+	id := t.generation
 	return func() tea.Msg { return forwardStopped{id, tunnel, tunnel.Serve()} }, nil
 }
 

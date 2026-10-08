@@ -17,16 +17,18 @@ func (m *Model) footerHeight() int {
 
 func (m *Model) fitsTerminal() bool { return m.width >= minWidth && m.height >= minHeight }
 
-type pane int
+type focusArea int
 
 const (
-	sessionPane pane = iota
+	sessionPane focusArea = iota
 	localPane
 	remotePane
-	paneCount
 	shellFocus
 	sessionActionsFocus
 )
+
+// sftpPanes are the areas F6 cycles through while SFTP is open.
+var sftpPanes = []focusArea{sessionPane, localPane, remotePane}
 
 type layout struct {
 	sidebar, main, local, remote image.Rectangle

@@ -21,7 +21,7 @@ func TestTransferUsesFocusedPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := &Model{width: 80, height: 24, focus: localPane, tabs: []*tab{{
-		browsing: true,
+		showSFTP: true,
 		conn:     &remote.Connection{Files: new(sftp.Client)},
 		dir:      "/destino",
 		entries:  []sftp.Entry{{Name: "baixar.txt", Mode: 0100000}},
@@ -54,7 +54,7 @@ func TestDisconnectKeepsTabAndIgnoresPreviousAttempt(t *testing.T) {
 	m.connectForm(settings.Profile{Host: "servidor.test", Port: "22", User: "deploy"})
 	m.submit(m.form)
 	tab := m.current()
-	oldID := tab.id
+	oldID := tab.generation
 	m.key("x")
 	m.submit(m.form)
 	if m.current() != tab || tab.busy || tab.conn != nil {
@@ -208,7 +208,7 @@ func TestReopensTabsInactiveWithTheirOwnAliases(t *testing.T) {
 	}
 
 	active := model.current()
-	model.Update(connected{id: active.id, err: remote.ErrPasswordRequired, promptOnFailure: true})
+	model.Update(connected{id: active.generation, err: remote.ErrPasswordRequired, promptOnFailure: true})
 	if model.form == nil || model.form.action != authenticateAction || model.form.session != active ||
 		len(model.form.fields) != 1 || model.form.fields[0].label != "Senha SSH" {
 		t.Fatal("a server requesting a password should open only the password field")
