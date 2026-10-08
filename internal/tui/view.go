@@ -333,3 +333,25 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	}
 	return m.box(rect, lines, focused)
 }
+
+func safeLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r < 32, r >= 127 && r <= 159:
+			return '�'
+		case r == 0x061c, r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+			return '�'
+		default:
+			return r
+		}
+	}, s)
+}
+
+func safePreview(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		lines[i] = safeLine(strings.ReplaceAll(line, "\t", "    "))
+	}
+	return strings.Join(lines, "\n")
+}

@@ -432,7 +432,3 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 	}
 	return nil
 }
-
-func filesReady(t *tab) bool {
-	return t != nil && t.conn != nil && t.conn.Files != nil && !t.busy && t.dir != ""
-}

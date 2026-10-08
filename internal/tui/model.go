@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/spinner"
@@ -635,28 +634,6 @@ func (t *tab) change(label string, work func(*remote.Connection) error) tea.Cmd 
 	})
 }
 
-func safeLine(s string) string {
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r < 32, r >= 127 && r <= 159:
-			return '�'
-		case r == 0x061c, r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
-			return '�'
-		default:
-			return r
-		}
-	}, s)
-}
-
-func safePreview(s string) string {
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	lines := strings.Split(s, "\n")
-	for i, line := range lines {
-		lines[i] = safeLine(strings.ReplaceAll(line, "\t", "    "))
-	}
-	return strings.Join(lines, "\n")
-}
-
 // closeSFTP forgets a channel that failed, keeping SSH open so SFTP can be reopened.
 func (m *Model) closeSFTP(t *tab) {
 	t.conn.Files = nil
@@ -670,4 +647,8 @@ func (m *Model) closeSFTP(t *tab) {
 type filePreview struct {
 	content   string
 	truncated bool
+}
+
+func filesReady(t *tab) bool {
+	return t != nil && t.conn != nil && t.conn.Files != nil && !t.busy && t.dir != ""
 }
