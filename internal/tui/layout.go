@@ -8,13 +8,6 @@ import (
 
 const minWidth, minHeight = 44, 16
 
-func (m *Model) footerHeight() int {
-	if m.height <= minHeight {
-		return 4
-	}
-	return 5
-}
-
 func (m *Model) fitsTerminal() bool { return m.width >= minWidth && m.height >= minHeight }
 
 type focusArea int
@@ -36,7 +29,7 @@ type layout struct {
 
 func (m *Model) layout() layout {
 	const top = 2
-	bottom := m.footerHeight()
+	const bottom = 1 // the shortcut line
 	height := max(12, m.height)
 	width := max(36, m.width)
 	side := min(30, max(15, width/4))

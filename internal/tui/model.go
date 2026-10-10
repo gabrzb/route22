@@ -442,7 +442,11 @@ func (m *Model) key(key string) tea.Cmd {
 		return tea.Quit
 	case "t":
 		m.theme = (m.theme + 1) % len(themes)
-		m.reportSettings(m.store.SaveTheme(themes[m.theme].name))
+		err := m.store.SaveTheme(themes[m.theme].name)
+		m.reportSettings(err)
+		if err == nil {
+			m.settingsNotice = newNotice("Tema: "+themes[m.theme].name, nil)
+		}
 		if m.theme != 0 {
 			return tea.RequestBackgroundColor
 		}

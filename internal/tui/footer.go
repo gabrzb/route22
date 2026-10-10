@@ -107,31 +107,30 @@ func (m *Model) footerHelpClicked(mouse tea.Mouse) bool {
 	return mouse.X >= start && mouse.X < end
 }
 
-func (m *Model) footer() string {
-	shortcuts, _, _ := m.footerShortcuts()
-	alertRows := m.footerHeight() - 1
+// noticeLayer shows the current notice as a toast over the bottom right of the
+// workspace, so no rows stay reserved for it while nothing is reported.
+func (m *Model) noticeLayer(l layout) *lipgloss.Layer {
 	n := m.footerNotice(time.Now())
-	alert := ""
-	if n.text != "" {
-		textWidth := m.width - 4
-		lines := strings.Split(ansi.Wrap(safeLine(n.text), textWidth, ""), "\n")
-		limit := alertRows - 2
-		if len(lines) > limit {
-			lines = lines[:limit]
-			lines[limit-1] = clip(lines[limit-1]+" …", textWidth)
-		}
-		p := m.colors()
-		c := p.accent
-		if n.failed {
-			c = p.error
-		}
-		box := colorStyle(c).Border(lipgloss.RoundedBorder()).Padding(0, 1)
-		if c != nil {
-			box = box.BorderForeground(c)
-		}
-		alert = box.Render(strings.Join(lines, "\n"))
+	if n.text == "" {
+		return nil
 	}
-	space := lipgloss.NewStyle().Width(m.width).Height(alertRows).
-		AlignHorizontal(lipgloss.Right).AlignVertical(lipgloss.Bottom).Render(alert)
-	return space + "\n" + shortcuts
+	const maxLines = 2
+	textWidth := max(1, l.main.Dx()-6) // inside the panel border, with the toast border and padding
+	lines := strings.Split(ansi.Wrap(safeLine(n.text), textWidth, ""), "\n")
+	if len(lines) > maxLines {
+		lines = lines[:maxLines]
+		lines[maxLines-1] = clip(lines[maxLines-1]+" …", textWidth)
+	}
+	p := m.colors()
+	c := p.accent
+	if n.failed {
+		c = p.error
+	}
+	box := colorStyle(c).Border(lipgloss.RoundedBorder()).Padding(0, 1)
+	if c != nil {
+		box = box.BorderForeground(c)
+	}
+	toast := box.Render(strings.Join(lines, "\n"))
+	// Sit just inside the bottom right corner of the main panel.
+	return lipgloss.NewLayer(toast).X(l.main.Max.X - 1 - lipgloss.Width(toast)).Y(l.main.Max.Y - 1 - lipgloss.Height(toast)).Z(1)
 }

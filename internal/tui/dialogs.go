@@ -76,6 +76,10 @@ func (m *Model) dialogBody(width, rows int) []string {
 			lines = append(lines, muted.Render(line))
 		}
 	}
+	// Separate the description from the fields when every field still fits.
+	if f.detail != "" && !f.isConfirmation() && rows-len(lines)-errorRows-1 >= len(f.fields)*fieldHeight {
+		lines = append(lines, "")
+	}
 	if !f.isConfirmation() {
 		visible := (rows - len(lines) - errorRows) / fieldHeight
 		fieldIndex := min(f.focus, len(f.fields)-1)
