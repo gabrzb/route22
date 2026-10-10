@@ -49,7 +49,7 @@ func (m *Model) dialogBody(width, rows int) []string {
 	f := m.form
 	p := m.colors()
 	muted := colorStyle(p.muted)
-	title := f.title
+	title := safeLine(f.title)
 	if f.isConfirmation() {
 		title += "?"
 	}
@@ -62,22 +62,8 @@ func (m *Model) dialogBody(width, rows int) []string {
 	if f.err != nil {
 		errorRows = 1
 	}
-	detailRows := rows - len(lines) - errorRows
-	if !f.isConfirmation() {
-		detailRows -= fieldHeight
-	}
-	detailRows = min(detailRows, 3)
-	if f.detail != "" && detailRows > 0 {
-		detail := strings.Split(ansi.Wrap(safeLine(f.detail), width, "/"), "\n")
-		if len(detail) > detailRows {
-			detail = append(detail[:detailRows-1], pathLine("…"+detail[len(detail)-1], width))
-		}
-		for _, line := range detail {
-			lines = append(lines, muted.Render(line))
-		}
-	}
-	// Separate the description from the fields when every field still fits.
-	if f.detail != "" && !f.isConfirmation() && rows-len(lines)-errorRows-1 >= len(f.fields)*fieldHeight {
+	// Separate the title from the fields when every field still fits.
+	if !f.isConfirmation() && rows-len(lines)-errorRows-1 >= len(f.fields)*fieldHeight {
 		lines = append(lines, "")
 	}
 	if !f.isConfirmation() {

@@ -30,7 +30,6 @@ func (m *Model) toggleForward(t *tab) tea.Cmd {
 	return m.start(&form{
 		session:     t,
 		title:       "Abrir túnel TCP",
-		detail:      "Escuta local em 127.0.0.1. O destino é acessado pelo servidor SSH.",
 		submitLabel: "Abrir túnel",
 		fields: []field{
 			input("Porta local", "", false),

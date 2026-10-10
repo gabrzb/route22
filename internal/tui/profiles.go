@@ -19,13 +19,6 @@ func profileName(p settings.Profile) string {
 	return profileEndpoint(p)
 }
 
-func profileDetails(p settings.Profile) string {
-	if p.Alias != "" {
-		return p.Alias + " (" + profileEndpoint(p) + ")"
-	}
-	return profileEndpoint(p)
-}
-
 func (m *Model) loadProfiles() {
 	profiles, err := m.store.Profiles()
 	m.reportSettings(err)
@@ -65,7 +58,7 @@ func (m *Model) profileKey(key string) tea.Cmd {
 			m.showProfiles = false
 			return m.resumeSession(t)
 		}
-		return m.start(&form{title: "Esquecer servidor salvo", detail: profileDetails(p),
+		return m.start(&form{title: "Esquecer servidor salvo",
 			onSubmit: func([]string) (tea.Cmd, error) {
 				err := m.store.DeleteProfile(p)
 				m.reportSettings(err)

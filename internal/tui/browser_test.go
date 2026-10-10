@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -30,13 +29,13 @@ func TestTransferUsesFocusedPane(t *testing.T) {
 	m.Update(m.loadLocal(local)())
 
 	m.key("f5")
-	if f := m.form; f == nil || f.title != "Enviar arquivo" || !strings.HasPrefix(f.detail, source+" → ") {
+	if f := m.form; f == nil || f.title != "Enviar "+filepath.Base(source) {
 		t.Fatalf("local copy did not choose the selected local file: %+v", f)
 	}
 	m.form = nil
 	m.key("f6")
 	m.key("f5")
-	if f := m.form; f == nil || f.title != "Baixar arquivo" || f.detail != "/destino/baixar.txt" ||
+	if f := m.form; f == nil || f.title != "Baixar arquivo" ||
 		f.fields[0].input.Value() != filepath.Join(local, "baixar.txt") {
 		t.Fatalf("remote copy did not propose the visible local folder: %+v", f)
 	}
