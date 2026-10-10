@@ -5,6 +5,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestFooterNoticeExpiresWithoutHidingANewerNotice(t *testing.T) {
@@ -14,7 +16,7 @@ func TestFooterNoticeExpiresWithoutHidingANewerNotice(t *testing.T) {
 
 		session.report("Primeira ação", nil)
 		_, firstTimer := m.Update(nil)
-		if firstTimer == nil || !strings.Contains(m.footer(), "Primeira ação") {
+		if firstTimer == nil || !strings.Contains(ansi.Strip(m.View().Content), "Primeira ação") {
 			t.Fatal("the first completed action should appear in the footer")
 		}
 
@@ -27,12 +29,12 @@ func TestFooterNoticeExpiresWithoutHidingANewerNotice(t *testing.T) {
 		}
 
 		m.Update(firstTimer())
-		if !strings.Contains(m.footer(), "Nova ação") {
+		if !strings.Contains(ansi.Strip(m.View().Content), "Nova ação") {
 			t.Fatal("an earlier timer hid the new alert")
 		}
 
 		m.Update(secondTimer())
-		if time.Since(start) != 3*time.Second || strings.Contains(m.footer(), "Nova ação") {
+		if time.Since(start) != 3*time.Second || strings.Contains(ansi.Strip(m.View().Content), "Nova ação") {
 			t.Fatal("the new alert should disappear after three seconds")
 		}
 	})

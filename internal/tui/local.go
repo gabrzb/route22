@@ -166,14 +166,14 @@ func (m *Model) localKey(key string) tea.Cmd {
 			return nil
 		}
 		l.notice = notice{}
-		return m.start(&form{title: "Enviar arquivo", detail: target + " → " + t.dir,
+		return m.start(&form{title: "Enviar " + entry.Name(),
 			onSubmit: func([]string) (tea.Cmd, error) { return m.upload(t, target) }})
 	}
 	return nil
 }
 
 func (m *Model) localGotoForm(value string) tea.Cmd {
-	return m.start(&form{title: "Ir para pasta local", detail: m.local.dir, fields: []field{input("Caminho local", value, false)},
+	return m.start(&form{title: "Ir para pasta local", fields: []field{input("Caminho local", value, false)},
 		onSubmit: oneValue(func(target string) (tea.Cmd, error) {
 			target, err := remote.ExpandHome(target)
 			if err != nil {

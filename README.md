@@ -49,7 +49,7 @@ O download sugere a pasta aberta no painel Local e permite editar o destino ante
 
 Nos diálogos de confirmação, **Não** começa selecionado. Use `←`, `→` ou `Tab` para escolher um botão e `Enter` para executar a opção. Também é possível clicar nos botões ou pressionar `Esc` para cancelar.
 
-Os formulários também abrem sobre a tela atual. Use `Tab` e `Shift+Tab` para navegar entre campos e botões. As setas `↑` e `↓` mudam de campo, e `←` e `→` alternam entre os botões quando um deles está em foco. `Enter` aciona o botão em foco ou envia o formulário quando o foco está em um campo. Os botões também aceitam cliques, e `Esc` cancela.
+Os formulários também abrem sobre a tela atual. Use `Tab` e `Shift+Tab` para navegar entre campos e botões. As setas `↑` e `↓` mudam de campo, e `↓` no último campo leva ao botão de envio. `←` e `→` alternam entre os botões quando um deles está em foco. **Cancelar** e **Não** aparecem em vermelho em todos os temas. `Enter` aciona o botão em foco ou envia o formulário quando o foco está em um campo. Os botões também aceitam cliques, e `Esc` cancela.
 
 ## Túnel TCP local
 
@@ -65,7 +65,7 @@ O indicador `⇢` na barra lateral mostra que a porta está ativa. A tela da ses
 
 O servidor precisa constar em `~/.ssh/known_hosts` ou em `/etc/ssh/ssh_known_hosts`. Para uma primeira conexão, confirme a impressão digital por um canal confiável, como o console do provedor ou o administrador, antes de registrar a chave no OpenSSH. O cliente recusa chaves desconhecidas, alteradas ou revogadas.
 
-A aplicação preserva o fundo do terminal em todos os temas. Os temas aplicam cores ao texto, às bordas e aos indicadores. Uma borda mais destacada identifica o painel com foco, e o indicador de atividade só anima durante operações em andamento. O rodapé centraliza os atalhos da área com foco. Use `?` para abrir a ajuda completa ou `F1` enquanto edita um formulário. Um tema escolhido com `t` é lembrado nas próximas execuções.
+A aplicação preserva o fundo do terminal em todos os temas. Os temas aplicam cores ao texto, às bordas e aos indicadores. Uma borda mais destacada identifica o painel com foco, e o indicador de atividade só anima durante operações em andamento. O rodapé centraliza os atalhos da área com foco. Avisos e erros aparecem no canto inferior direito do painel principal e somem após três segundos, exceto enquanto uma operação está em andamento. Use `?` para abrir a ajuda completa ou `F1` enquanto edita um formulário. Ao trocar de tema com `t`, o nome do tema aparece num aviso, e a escolha é lembrada nas próximas execuções.
 
 O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema, as abas de sessão e os perfis salvos com alias, host, porta, usuário e caminho da chave. Na primeira abertura após a atualização, os servidores já salvos aparecem como abas inativas. Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco.
 

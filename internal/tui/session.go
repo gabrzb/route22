@@ -11,7 +11,8 @@ import (
 	"ssh-client/internal/settings"
 )
 
-const sessionActionRow = 4
+// sessionActionRow is where actions start: border, heading, status, detail and a gap.
+const sessionActionRow = 5
 
 type sessionAction struct {
 	label string
@@ -130,7 +131,7 @@ func (m *Model) activateSessionAction(action sessionAction) tea.Cmd {
 
 func (m *Model) sessionView(rect image.Rectangle) string {
 	t := m.current()
-	title, status := "Sessões SSH", "Nenhuma sessão selecionada"
+	title, status, detail := "Sessões SSH", "Nenhuma sessão aberta", ""
 	if t != nil {
 		title = "Sessão SSH"
 		switch {
@@ -142,16 +143,17 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 			status = "Desconectada"
 		}
 		status = m.sessionIcon(t) + " " + status
+		detail = profileEndpoint(t.profile)
+		if t.tunnel != nil {
+			detail = t.tunnel.String()
+		}
 	}
 	p := m.colors()
 	focused := m.focus == sessionActionsFocus
-	lines := []string{m.heading(title, focused), colorStyle(p.muted).Render(status), ""}
-	if t != nil && t.profile.Alias != "" {
-		lines[2] = colorStyle(p.muted).Render(safeLine(profileEndpoint(t.profile)))
-	}
+	muted := colorStyle(p.muted)
+	lines := []string{m.heading(title, focused), muted.Render(status), muted.Render(safeLine(detail)), ""}
 	if t != nil && t.tunnel != nil {
 		lines[1] += colorStyle(p.accent).Bold(true).Render(" · Túnel ativo")
-		lines[2] = colorStyle(p.muted).Render(safeLine(t.tunnel.String()))
 	}
 	actions := m.sessionActions()
 	selected := m.selectedAction(actions)

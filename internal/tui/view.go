@@ -28,7 +28,8 @@ var themes = []struct {
 func (m *Model) colors() palette {
 	theme := themes[m.theme]
 	if theme.onDark == "" {
-		return palette{}
+		// Without a theme the terminal palette decides; only errors and Cancel use ANSI red.
+		return palette{error: lipgloss.Red}
 	}
 	if m.lightTerminal {
 		return palette{lipgloss.Color(theme.onLight), lipgloss.Color("#525D66"), lipgloss.Color("#991F30")}
@@ -67,13 +68,22 @@ func (m *Model) View() tea.View {
 	if t := m.current(); t != nil {
 		title += "  /  " + safeLine(t.name)
 	}
-	header := align(title, colorStyle(p.muted).Render(themes[m.theme].name+" "), m.width)
+	header := clip(title, m.width)
 	rule := colorStyle(p.muted).Faint(true).Render(strings.Repeat("─", m.width))
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
-	screen := header + "\n" + rule + "\n" + content + "\n" + m.footer()
-	if m.form != nil && m.help == nil {
-		canvas := lipgloss.NewCanvas(m.width, m.height)
-		screen = canvas.Compose(lipgloss.NewLayer(screen)).Compose(m.modal(l)).Render()
+	shortcuts, _, _ := m.footerShortcuts()
+	screen := header + "\n" + rule + "\n" + content + "\n" + shortcuts
+	toast := m.noticeLayer(l)
+	modal := m.form != nil && m.help == nil
+	if toast != nil || modal {
+		canvas := lipgloss.NewCanvas(m.width, m.height).Compose(lipgloss.NewLayer(screen))
+		if toast != nil {
+			canvas.Compose(lipgloss.NewCompositor(toast))
+		}
+		if modal {
+			canvas.Compose(m.modal(l))
+		}
+		screen = canvas.Render()
 	}
 	v := terminalView(screen, true)
 	if m.shellFocused() && m.current().shell.screen != nil {
@@ -176,9 +186,9 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 	p := m.colors()
 	muted := colorStyle(p.muted)
 	width, rows := rect.Dx()-4, listRows(rect, shortListTop)
-	lines := []string{m.withCount(m.heading("Conexões", focused), len(m.tabs), width), ""}
+	lines := []string{m.heading("Conexões", focused), ""}
 	if len(m.tabs) == 0 {
-		lines = append(lines, muted.Render("Sem conexões"))
+		lines = append(lines, muted.Render("  Nenhuma"))
 	} else {
 		lines[1] = m.actionStyle(false).Render("+ Nova")
 	}
@@ -292,11 +302,11 @@ func (m *Model) localView(rect image.Rectangle) string {
 	if len(l.entries) == 0 {
 		switch {
 		case l.busy:
-			lines = append(lines, m.activityIcon()+" Carregando…")
+			lines = append(lines, "  "+m.activityIcon()+" Carregando…")
 		case l.dir != "":
-			lines = append(lines, "Pasta vazia")
+			lines = append(lines, colorStyle(m.colors().muted).Render("  Pasta vazia"))
 		case l.notice.failed:
-			lines = append(lines, "Pasta indisponível")
+			lines = append(lines, colorStyle(m.colors().muted).Render("  Pasta indisponível"))
 		}
 	}
 	start := windowStart(l.cursor, rows)
@@ -319,11 +329,11 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	lines := m.fileHeader("Remoto", t.dir, len(t.entries), width, focused, selected)
 	switch {
 	case t.busy && t.dir == "":
-		lines = append(lines, m.activityIcon()+" Carregando…")
+		lines = append(lines, "  "+m.activityIcon()+" Carregando…")
 	case t.dir == "":
-		lines = append(lines, "Pasta indisponível")
+		lines = append(lines, colorStyle(m.colors().muted).Render("  Pasta indisponível"))
 	case len(t.entries) == 0:
-		lines = append(lines, "Pasta vazia")
+		lines = append(lines, colorStyle(m.colors().muted).Render("  Pasta vazia"))
 	}
 	start := windowStart(t.cursor, rows)
 	for i := start; i < min(len(t.entries), start+rows); i++ {

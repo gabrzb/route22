@@ -442,7 +442,11 @@ func (m *Model) key(key string) tea.Cmd {
 		return tea.Quit
 	case "t":
 		m.theme = (m.theme + 1) % len(themes)
-		m.reportSettings(m.store.SaveTheme(themes[m.theme].name))
+		err := m.store.SaveTheme(themes[m.theme].name)
+		m.reportSettings(err)
+		if err == nil {
+			m.settingsNotice = newNotice("Tema: "+themes[m.theme].name, nil)
+		}
 		if m.theme != 0 {
 			return tea.RequestBackgroundColor
 		}
@@ -493,7 +497,7 @@ func (m *Model) key(key string) tea.Cmd {
 		}
 	case "x":
 		if t != nil && (t.conn != nil || t.busy) {
-			return m.start(&form{title: "Desconectar sessão", detail: profileDetails(t.profile),
+			return m.start(&form{title: "Desconectar sessão",
 				onSubmit: func([]string) (tea.Cmd, error) {
 					t.disconnect()
 					t.report("Sessão desconectada", nil)
@@ -589,7 +593,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	case "enter":
 		return m.resumeSession(t)
 	case "delete":
-		return m.start(&form{title: "Excluir sessão e perfil salvo", detail: profileDetails(t.profile), danger: true,
+		return m.start(&form{title: "Excluir sessão e perfil salvo",
 			onSubmit: func([]string) (tea.Cmd, error) {
 				if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
 					return nil, err

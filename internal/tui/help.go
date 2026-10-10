@@ -35,7 +35,7 @@ var shortcutGroups = []struct {
 		shortcut("Esc", "Voltar à sessão SSH"),
 	}},
 	{"Formulários e listas", []key.Binding{
-		shortcut("↑ ↓", "Alternar campos"),
+		shortcut("↑ ↓", "Mudar de campo; ↓ no último vai aos botões"),
 		shortcut("Tab / Shift+Tab", "Mover foco entre campos e botões"),
 		shortcut("← →", "Alternar entre botões quando em foco"),
 		shortcut("Enter / Esc", "Confirmar / cancelar formulário"),
