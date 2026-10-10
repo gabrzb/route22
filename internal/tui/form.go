@@ -28,7 +28,6 @@ type form struct {
 	title       string
 	detail      string
 	submitLabel string
-	danger      bool
 	fields      []field
 	focus       int
 	confirmYes  bool
@@ -248,7 +247,14 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 	case "up":
 		return f.moveFocus((min(f.focus, cancel) + cancel - 1) % cancel)
 	case "down":
-		return f.moveFocus((min(f.focus, cancel-1) + 1) % cancel)
+		// Past the last field, focus goes to the submit button; on the buttons it stays.
+		if f.focus >= cancel {
+			return nil
+		}
+		if f.focus == cancel-1 {
+			return f.moveFocus(submit)
+		}
+		return f.moveFocus(f.focus + 1)
 	}
 
 	if in := f.focusedInput(); in != nil {
@@ -422,7 +428,7 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 		if e.IsDir() {
 			title = "Excluir pasta vazia"
 		}
-		return m.start(&form{title: title, detail: target, danger: true,
+		return m.start(&form{title: title, detail: target,
 			onSubmit: func([]string) (tea.Cmd, error) {
 				if err := remoteReady(t); err != nil {
 					return nil, err

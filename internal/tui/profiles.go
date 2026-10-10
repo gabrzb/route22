@@ -65,7 +65,7 @@ func (m *Model) profileKey(key string) tea.Cmd {
 			m.showProfiles = false
 			return m.resumeSession(t)
 		}
-		return m.start(&form{title: "Esquecer servidor salvo", detail: profileDetails(p), danger: true,
+		return m.start(&form{title: "Esquecer servidor salvo", detail: profileDetails(p),
 			onSubmit: func([]string) (tea.Cmd, error) {
 				err := m.store.DeleteProfile(p)
 				m.reportSettings(err)

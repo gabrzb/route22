@@ -121,3 +121,35 @@ func TestFormButtonsCanBeChosenWithTheKeyboard(t *testing.T) {
 		t.Fatal("choosing the submit button with the keyboard should start navigation")
 	}
 }
+
+func TestDownArrowReachesTheSubmitButton(t *testing.T) {
+	m := &Model{width: 80, height: 24}
+	m.connectForm(settings.Profile{Port: "22"})
+	submit := len(m.form.fields) + 1
+	for range len(m.form.fields) + 2 {
+		m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	}
+	if m.form.focus != submit {
+		t.Fatalf("focus = %d, want the submit button (%d)", m.form.focus, submit)
+	}
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
+	if m.form.focus != len(m.form.fields)-1 {
+		t.Fatal("the up arrow should return from the buttons to the last field")
+	}
+}
+
+func TestCancelButtonIsRedInEveryTheme(t *testing.T) {
+	m := &Model{width: 80, height: 24}
+	m.connectForm(settings.Profile{})
+	for m.theme = range themes {
+		for _, focused := range []bool{false, true} {
+			cancel := m.modalButton(dialogCancel, "Cancelar", focused).GetContent()
+			submit := m.modalButton(dialogSubmit, "Conectar", focused).GetContent()
+			red := colorStyle(m.colors().error).Render("x")
+			code := red[:strings.Index(red, "x")]
+			if code == "" || !strings.Contains(cancel, code) || strings.Contains(submit, code) {
+				t.Fatalf("theme %q focused=%v: only Cancel should be red", themes[m.theme].name, focused)
+			}
+		}
+	}
+}

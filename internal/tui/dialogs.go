@@ -109,9 +109,10 @@ func (m *Model) modalButton(id, label string, highlighted bool) *lipgloss.Layer 
 	border, buttonColor := lipgloss.RoundedBorder(), p.muted
 	if highlighted {
 		border, buttonColor = lipgloss.ThickBorder(), p.accent
-		if id == dialogSubmit && m.form.danger {
-			buttonColor = p.error
-		}
+	}
+	if id == dialogCancel {
+		// Cancel and No are always red; focus shows as a thick, bold border.
+		buttonColor = p.error
 	}
 	style := colorStyle(buttonColor).Bold(highlighted).Border(border).Padding(0, 2)
 	if buttonColor != nil {

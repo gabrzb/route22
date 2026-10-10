@@ -589,7 +589,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	case "enter":
 		return m.resumeSession(t)
 	case "delete":
-		return m.start(&form{title: "Excluir sessão e perfil salvo", detail: profileDetails(t.profile), danger: true,
+		return m.start(&form{title: "Excluir sessão e perfil salvo", detail: profileDetails(t.profile),
 			onSubmit: func([]string) (tea.Cmd, error) {
 				if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
 					return nil, err

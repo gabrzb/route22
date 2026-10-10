@@ -28,7 +28,8 @@ var themes = []struct {
 func (m *Model) colors() palette {
 	theme := themes[m.theme]
 	if theme.onDark == "" {
-		return palette{}
+		// Without a theme the terminal palette decides; only errors and Cancel use ANSI red.
+		return palette{error: lipgloss.Red}
 	}
 	if m.lightTerminal {
 		return palette{lipgloss.Color(theme.onLight), lipgloss.Color("#525D66"), lipgloss.Color("#991F30")}
