@@ -40,6 +40,7 @@ var shortcutGroups = []struct {
 		shortcut("← →", "Alternar entre botões quando em foco"),
 		shortcut("Enter / Esc", "Confirmar / cancelar formulário"),
 		shortcut("Enter / Delete", "Conectar / esquecer servidor salvo"),
+		shortcut("Digite / Esc", "Buscar servidor salvo / limpar a busca"),
 		shortcut("↑ ↓ / Esc", "Rolar a prévia ou a ajuda / fechar"),
 		shortcut("F1", "Abrir ajuda durante a edição"),
 		shortcut("t / q", "Trocar tema / sair"),

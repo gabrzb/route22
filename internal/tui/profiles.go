@@ -2,8 +2,12 @@ package tui
 
 import (
 	"net"
+	"slices"
+	"strings"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"ssh-client/internal/settings"
 )
@@ -24,25 +28,88 @@ func (m *Model) loadProfiles() {
 	m.reportSettings(err)
 	if err == nil {
 		m.profiles = profiles
-		m.profileIndex = min(m.profileIndex, max(0, len(profiles)-1))
+		m.profileIndex = min(m.profileIndex, max(0, len(m.visibleProfiles())-1))
 	}
 }
 
-func (m *Model) profileKey(key string) tea.Cmd {
-	switch key {
-	case "esc", "p":
-		m.showProfiles = false
-	case "n":
-		return m.connectForm(settings.Profile{Port: "22"})
-	case "up", "k":
-		m.profileIndex = max(0, m.profileIndex-1)
-	case "down", "j":
-		m.profileIndex = min(max(0, len(m.profiles)-1), m.profileIndex+1)
-	case "enter", "delete":
-		if len(m.profiles) == 0 {
+// fold lowercases and drops Portuguese accents, so "producao" finds "Produção".
+var accents = strings.NewReplacer(
+	"á", "a", "à", "a", "â", "a", "ã", "a", "ä", "a", "é", "e", "è", "e", "ê", "e",
+	"í", "i", "ì", "i", "ó", "o", "ò", "o", "ô", "o", "õ", "o", "ú", "u", "ü", "u", "ç", "c",
+)
+
+func fold(s string) string { return accents.Replace(strings.ToLower(s)) }
+
+// matchProfiles keeps the profiles whose alias, user, host or port contain every
+// word of the query, ignoring case and accents. Substrings suit short, structured
+// names better than fuzzy matching, which would match "10.5" in most addresses.
+// Profiles whose alias or host starts with the first word come first.
+func matchProfiles(profiles []settings.Profile, query string) []settings.Profile {
+	terms := strings.Fields(fold(query))
+	if len(terms) == 0 {
+		return profiles
+	}
+	var matches []settings.Profile
+	for _, p := range profiles {
+		text := fold(p.Alias + " " + profileEndpoint(p))
+		if !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) }) {
+			matches = append(matches, p)
+		}
+	}
+	prefix := func(p settings.Profile) bool {
+		return strings.HasPrefix(fold(p.Alias), terms[0]) || strings.HasPrefix(fold(p.Host), terms[0])
+	}
+	slices.SortStableFunc(matches, func(a, b settings.Profile) int {
+		switch {
+		case prefix(a) == prefix(b):
+			return 0
+		case prefix(a):
+			return -1
+		default:
+			return 1
+		}
+	})
+	return matches
+}
+
+func (m *Model) visibleProfiles() []settings.Profile {
+	return matchProfiles(m.profiles, m.profileSearch.Value())
+}
+
+func (m *Model) openProfiles() tea.Cmd {
+	m.showProfiles, m.profileIndex = true, 0
+	m.loadProfiles()
+	m.profileSearch = textinput.New()
+	m.profileSearch.Prompt = "/ "
+	m.profileSearch.Placeholder = "Buscar por alias, host ou usuário"
+	m.profileSearch.CharLimit = 256
+	m.profileSearch.SetStyles(inputStyles(m.colors()))
+	m.resizeProfileSearch()
+	return m.profileSearch.Focus()
+}
+
+func (m *Model) resizeProfileSearch() {
+	m.profileSearch.SetWidth(max(1, m.layout().main.Dx()-4-ansi.StringWidth(m.profileSearch.Prompt)-1))
+}
+
+// profileKey sends text to the search bar; arrows, Enter, Delete and Esc act on the list.
+func (m *Model) profileKey(msg tea.KeyPressMsg) tea.Cmd {
+	matches := m.visibleProfiles()
+	switch key := msg.String(); key {
+	case "esc":
+		if m.profileSearch.Value() != "" {
+			m.profileSearch.SetValue("")
+			m.profileIndex = 0
 			return nil
 		}
-		p := m.profiles[m.profileIndex]
+		m.showProfiles = false
+	case "up", "down", "pgup", "pgdown":
+		m.profileIndex, _ = moveCursor(key, m.profileIndex, len(matches), listRows(m.layout().main, shortListTop))
+	case "enter", "delete":
+		if len(matches) == 0 {
+			return nil
+		}
+		p := matches[m.profileIndex]
 		if key == "enter" {
 			for i, t := range m.tabs {
 				if t.profile == p {
@@ -67,6 +134,18 @@ func (m *Model) profileKey(key string) tea.Cmd {
 				}
 				return nil, nil
 			}})
+	default:
+		return m.updateProfileSearch(msg)
 	}
 	return nil
+}
+
+func (m *Model) updateProfileSearch(msg tea.Msg) tea.Cmd {
+	before := m.profileSearch.Value()
+	var cmd tea.Cmd
+	m.profileSearch, cmd = m.profileSearch.Update(msg)
+	if m.profileSearch.Value() != before {
+		m.profileIndex = 0
+	}
+	return cmd
 }

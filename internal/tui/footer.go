@@ -30,7 +30,7 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 	case m.preview != nil:
 		return []key.Binding{scrollContent, back}, "?"
 	case m.showProfiles:
-		return []key.Binding{moveSelection, shortcut("Enter", "Conectar"), back, shortcut("Delete", "Esquecer")}, "?"
+		return []key.Binding{moveSelection, shortcut("Enter", "Conectar"), shortcut("Esc", "Limpar/Voltar"), shortcut("Delete", "Esquecer")}, "?"
 	case m.shellFocused():
 		return []key.Binding{shortcut("Ctrl+]", "Voltar à sessão")}, ""
 	}
