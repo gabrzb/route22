@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
@@ -47,7 +48,8 @@ type Model struct {
 	local          localBrowser
 	store          *settings.Store
 	profiles       []settings.Profile
-	profileIndex   int
+	profileIndex   int // position in visibleProfiles
+	profileSearch  textinput.Model
 	showProfiles   bool
 	settingsNotice notice
 	noticeDeadline time.Time
@@ -232,6 +234,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.help != nil {
 			m.resizeHelp()
 		}
+		m.profileSearch.SetStyles(inputStyles(m.colors()))
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		if m.form != nil {
@@ -242,6 +245,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		if m.help != nil {
 			m.resizeHelp()
+		}
+		if m.showProfiles {
+			m.resizeProfileSearch()
 		}
 		m.resizeShells()
 	case localResult:
@@ -390,7 +396,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 
 		if m.showProfiles {
-			return m.profileKey(msg.String())
+			return m.profileKey(msg)
 		}
 		return m.key(msg.String())
 	case tea.MouseClickMsg, tea.MouseWheelMsg:
@@ -426,6 +432,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 				return cmd
 			}
 		}
+		if m.showProfiles && m.preview == nil {
+			return m.updateProfileSearch(msg)
+		}
 	}
 	return nil
 }
@@ -436,8 +445,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "n":
 		return m.connectForm(settings.Profile{Port: "22"})
 	case "p":
-		m.showProfiles = true
-		m.loadProfiles()
+		return m.openProfiles()
 	case "q":
 		return tea.Quit
 	case "t":

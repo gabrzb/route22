@@ -126,14 +126,29 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 }
 
 func (m *Model) profilesView(rect image.Rectangle) string {
-	lines := []string{m.heading("Servidores salvos", true), ""}
+	muted := colorStyle(m.colors().muted)
 	width, rows := rect.Dx()-4, listRows(rect, shortListTop)
-	if len(m.profiles) == 0 {
-		lines = append(lines, "Nenhum servidor salvo.")
+	matches := m.visibleProfiles()
+	heading := m.heading("Servidores salvos", true)
+	if m.profileSearch.Value() != "" {
+		heading = align(heading, muted.Render(fmt.Sprintf("%d de %d", len(matches), len(m.profiles))), width)
+	}
+	lines := []string{heading, m.profileSearch.View()}
+	switch {
+	case len(m.profiles) == 0:
+		lines = append(lines, muted.Render("  Nenhum servidor salvo"))
+	case len(matches) == 0:
+		lines = append(lines, muted.Render("  Nenhum servidor encontrado"))
 	}
 	start := windowStart(m.profileIndex, rows)
-	for i := start; i < min(len(m.profiles), start+rows); i++ {
-		lines = append(lines, m.row(safeLine(profileName(m.profiles[i])), width, i == m.profileIndex, true))
+	for i := start; i < min(len(matches), start+rows); i++ {
+		p := matches[i]
+		label := safeLine(profileName(p))
+		if p.Alias != "" {
+			// Show the endpoint too, since the search also matches it.
+			label += "  " + muted.Render(safeLine(profileEndpoint(p)))
+		}
+		lines = append(lines, m.row(label, width, i == m.profileIndex, true))
 	}
 	return m.box(rect, lines, true)
 }

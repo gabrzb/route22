@@ -17,7 +17,7 @@ Para gerar um binário local, use `go build -o route22 ./cmd/route22`. A nave so
 | Atalho | Ação |
 | --- | --- |
 | `n` | Criar conexão |
-| `p` | Abrir servidores salvos. Use `Enter` para carregar um perfil ou `Delete` para esquecê-lo |
+| `p` | Abrir servidores salvos. Digite para buscar por alias, host, usuário ou porta, sem diferenciar maiúsculas nem acentos. Use `Enter` para carregar o perfil selecionado, `Delete` para esquecê-lo e `Esc` para limpar a busca ou fechar a lista |
 | `Tab` / `Shift+Tab` | Selecionar a próxima sessão ou a anterior |
 | `←` / `→` | Mover o foco entre a barra lateral e as ações da sessão |
 | `F6` | Alternar o foco na tela de sessão ou entre os painéis do SFTP |
