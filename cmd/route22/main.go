@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"golang.org/x/term"
 
+	"ssh-client/internal/keychain"
 	"ssh-client/internal/settings"
 	"ssh-client/internal/tui"
 )
@@ -31,7 +32,7 @@ func run() error {
 		return fmt.Errorf("abrir configurações: %w", err)
 	}
 	defer store.Close()
-	model, err := tui.New(ctx, store)
+	model, err := tui.New(ctx, store, keychain.System{})
 	if err != nil {
 		return fmt.Errorf("carregar configurações: %w", err)
 	}

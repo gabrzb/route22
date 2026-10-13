@@ -4,6 +4,7 @@ package remote
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -33,6 +34,7 @@ type Options struct {
 var (
 	ErrPasswordRequired   = errors.New("senha SSH necessária")
 	ErrPassphraseRequired = errors.New("passphrase da chave privada necessária")
+	ErrSecretRejected     = errors.New("senha ou passphrase recusada")
 )
 
 type Connection struct {
@@ -150,7 +152,9 @@ func preferredHostKeys(verify ssh.HostKeyCallback, address string, remote net.Ad
 	return algorithms
 }
 
-func authMethod(ctx context.Context, o Options) (ssh.AuthMethod, io.Closer, error) {
+// authMethod sets *offered when the password reaches the server, so a failed
+// handshake can be told apart from other errors.
+func authMethod(ctx context.Context, o Options, offered *bool) (ssh.AuthMethod, io.Closer, error) {
 	switch {
 	case o.KeyPath != "":
 		p, err := ExpandHome(o.KeyPath)
@@ -180,13 +184,19 @@ func authMethod(ctx context.Context, o Options) (ssh.AuthMethod, io.Closer, erro
 			pass := []byte(o.Secret)
 			defer clear(pass)
 			signer, err = ssh.ParsePrivateKeyWithPassphrase(key, pass)
+			if errors.Is(err, x509.IncorrectPasswordError) {
+				return nil, nil, ErrSecretRejected
+			}
 		}
 		if err != nil {
 			return nil, nil, fmt.Errorf("ler chave privada: %w", err)
 		}
 		return ssh.PublicKeys(signer), nil, nil
 	case o.Secret != "":
-		return ssh.Password(o.Secret), nil, nil
+		return ssh.PasswordCallback(func() (string, error) {
+			*offered = true
+			return o.Secret, nil
+		}), nil, nil
 	default:
 		p := os.Getenv("SSH_AUTH_SOCK")
 		if p == "" {
@@ -209,8 +219,8 @@ func authMethod(ctx context.Context, o Options) (ssh.AuthMethod, io.Closer, erro
 	}
 }
 
-func authentication(ctx context.Context, o Options) ([]ssh.AuthMethod, io.Closer, error) {
-	method, socket, err := authMethod(ctx, o)
+func authentication(ctx context.Context, o Options, offered *bool) ([]ssh.AuthMethod, io.Closer, error) {
+	method, socket, err := authMethod(ctx, o, offered)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -238,7 +248,8 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	}
 	connect, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	auth, agentSocket, err := authentication(connect, o)
+	var offered bool
+	auth, agentSocket, err := authentication(connect, o, &offered)
 	if err != nil {
 		return nil, err
 	}
@@ -273,6 +284,9 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 		Auth:              auth,
 	}
 	transport, channels, requests, err := ssh.NewClientConn(socket, address, config)
+	if err != nil && offered {
+		return nil, fmt.Errorf("%w: %v", ErrSecretRejected, err)
+	}
 	if err != nil {
 		return nil, err
 	}

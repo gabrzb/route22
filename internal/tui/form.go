@@ -140,6 +140,7 @@ func (m *Model) credentialForm(t *tab, label string, forward *remote.Forward) te
 		onSubmit: oneValue(func(secret string) (tea.Cmd, error) {
 			o := connectionOptions(t.profile)
 			o.Secret = secret
+			o.PromptForPassword = true // ask again if this one is refused too
 			return m.connect(o, t.profile, t, forward), nil
 		}),
 	})
@@ -160,6 +161,10 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 			if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, previous); err != nil {
 				return nil, err
 			}
+			var forget tea.Cmd
+			if profileEndpoint(previous) != profileEndpoint(profile) {
+				forget = m.forgetSecret(previous)
+			}
 			previous.Alias = profile.Alias
 			if previous != profile {
 				t.disconnect()
@@ -167,7 +172,7 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 			}
 			t.profile, t.name = profile, profileName(profile)
 			t.report("Configuração salva", nil)
-			return nil, nil
+			return forget, nil
 		},
 	})
 }

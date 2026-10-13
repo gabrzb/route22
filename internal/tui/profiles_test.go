@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
+	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
 )
 
@@ -81,4 +83,64 @@ func TestSearchFiltersSavedServers(t *testing.T) {
 	if m.showProfiles {
 		t.Fatal("Esc with an empty search should close the list")
 	}
+}
+
+type fakeSecrets map[string]string
+
+func (f fakeSecrets) Get(account string) (string, error) {
+	if s, ok := f[account]; ok {
+		return s, nil
+	}
+	return "", errors.New("not found")
+}
+func (f fakeSecrets) Set(account, secret string) error { f[account] = secret; return nil }
+func (f fakeSecrets) Delete(account string) error      { delete(f, account); return nil }
+
+func TestRefusedSavedPasswordAsksAgain(t *testing.T) {
+	session := &tab{profile: savedServers[1], generation: 1}
+	m := &Model{ctx: t.Context(), width: 80, height: 24, tabs: []*tab{session}}
+	m.Update(connected{id: 1, err: remote.ErrSecretRejected, promptOnFailure: true})
+	if m.form == nil || m.form.fields[0].label != "Senha SSH" || m.form.err == nil {
+		t.Fatal("a refused password should open the password prompt with an explanation")
+	}
+}
+
+func TestForgettingAServerForgetsItsPassword(t *testing.T) {
+	store, err := settings.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	p := savedServers[1]
+	if err := store.SaveProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	secrets := fakeSecrets{profileEndpoint(p): "segredo"}
+	m := &Model{ctx: t.Context(), width: 80, height: 24, store: store, secrets: secrets}
+	m.key("p")
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDelete}))
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyRight}))
+	_, cmd := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	for _, msg := range runAll(cmd) {
+		m.Update(msg)
+	}
+	if _, saved := secrets[profileEndpoint(p)]; saved {
+		t.Fatal("forgetting a server should remove its saved password")
+	}
+}
+
+// runAll runs a command and the commands it batches, returning their messages.
+func runAll(cmd tea.Cmd) []tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	msg := cmd()
+	if batch, ok := msg.(tea.BatchMsg); ok {
+		var msgs []tea.Msg
+		for _, c := range batch {
+			msgs = append(msgs, runAll(c)...)
+		}
+		return msgs
+	}
+	return []tea.Msg{msg}
 }

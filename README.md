@@ -67,7 +67,7 @@ O servidor precisa constar em `~/.ssh/known_hosts` ou em `/etc/ssh/ssh_known_hos
 
 A aplicação preserva o fundo do terminal em todos os temas. Os temas aplicam cores ao texto, às bordas e aos indicadores. Uma borda mais destacada identifica o painel com foco, e o indicador de atividade só anima durante operações em andamento. O rodapé centraliza os atalhos da área com foco. Avisos e erros aparecem no canto inferior direito do painel principal e somem após três segundos, exceto enquanto uma operação está em andamento. Use `?` para abrir a ajuda completa ou `F1` enquanto edita um formulário. Ao trocar de tema com `t`, o nome do tema aparece num aviso, e a escolha é lembrada nas próximas execuções.
 
-O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema, as abas de sessão e os perfis salvos com alias, host, porta, usuário e caminho da chave. Na primeira abertura após a atualização, os servidores já salvos aparecem como abas inativas. Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco.
+O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema, as abas de sessão e os perfis salvos com alias, host, porta, usuário e caminho da chave. Na primeira abertura após a atualização, os servidores já salvos aparecem como abas inativas. Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco. Depois da primeira conexão bem-sucedida, a senha ou passphrase digitada fica no chaveiro do sistema, sob o serviço `Route22`: o Keychain no macOS ou o Secret Service no Linux, via `secret-tool`. O aplicativo só volta a pedi-la quando o servidor ou a chave recusa a senha salva, que então é apagada. Esquecer o servidor, excluir a sessão ou mudar host, porta ou usuário também apaga a senha salva. Sem `secret-tool` no Linux, o aplicativo pede a senha a cada conexão.
 
 ## Estrutura e validação
 
@@ -76,6 +76,7 @@ O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do u
 - `internal/remote` cuida do transporte SSH, do shell e das transferências.
 - `internal/sftp` implementa as operações SFTP v3 usadas pelo navegador.
 - `internal/settings` persiste perfis e preferências no SQLite.
+- `internal/keychain` guarda senhas e passphrases no chaveiro do sistema.
 
 ```sh
 go test ./...

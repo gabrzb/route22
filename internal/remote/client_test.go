@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/pem"
 	"errors"
 	"net"
 	"os"
@@ -58,7 +59,7 @@ func TestRequiresTrustedHostKey(t *testing.T) {
 
 func TestSavedConnectionPromptsForPasswordWhenOffered(t *testing.T) {
 	t.Setenv("SSH_AUTH_SOCK", "")
-	methods, socket, err := authentication(context.Background(), Options{PromptForPassword: true})
+	methods, socket, err := authentication(context.Background(), Options{PromptForPassword: true}, new(bool))
 	if err != nil || socket != nil {
 		t.Fatalf("password fallback could not be prepared: %v", err)
 	}
@@ -128,5 +129,48 @@ func TestHostAndPortValidation(t *testing.T) {
 		if forward.target != tt.want || (err == nil) != (tt.want != "") {
 			t.Errorf("NewForward(%q, %q) = %q, %v; want %q", tt.host, tt.port, forward.target, err, tt.want)
 		}
+	}
+}
+
+func TestRejectedSecretsAreRecognized(t *testing.T) {
+	_, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, err := ssh.MarshalPrivateKeyWithPassphrase(private, "", []byte("certa"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyPath := filepath.Join(t.TempDir(), "id_ed25519")
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(block), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := authMethod(context.Background(), Options{KeyPath: keyPath, Secret: "errada"}, new(bool)); !errors.Is(err, ErrSecretRejected) {
+		t.Fatalf("wrong passphrase: %v", err)
+	}
+	if _, _, err := authMethod(context.Background(), Options{KeyPath: keyPath, Secret: "certa"}, new(bool)); err != nil {
+		t.Fatalf("right passphrase: %v", err)
+	}
+
+	serverSocket, clientSocket := socketPair(t)
+	config := &ssh.ServerConfig{PasswordCallback: func(ssh.ConnMetadata, []byte) (*ssh.Permissions, error) {
+		return nil, errors.New("senha incorreta")
+	}}
+	hostKey, err := ssh.NewSignerFromKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config.AddHostKey(hostKey)
+	go func() { _, _, _, _ = ssh.NewServerConn(serverSocket, config) }()
+	var offered bool
+	methods, _, err := authentication(context.Background(), Options{Secret: "errada"}, &offered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, _, err = ssh.NewClientConn(clientSocket, "server.test:22", &ssh.ClientConfig{
+		User: "deploy", Auth: methods, HostKeyCallback: ssh.FixedHostKey(hostKey.PublicKey()),
+	})
+	if err == nil || !offered {
+		t.Fatalf("a refused password should be marked as offered: offered=%v, err=%v", offered, err)
 	}
 }

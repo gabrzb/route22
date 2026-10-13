@@ -129,10 +129,11 @@ func (m *Model) profileKey(msg tea.KeyPressMsg) tea.Cmd {
 			onSubmit: func([]string) (tea.Cmd, error) {
 				err := m.store.DeleteProfile(p)
 				m.reportSettings(err)
-				if err == nil {
-					m.loadProfiles()
+				if err != nil {
+					return nil, nil
 				}
-				return nil, nil
+				m.loadProfiles()
+				return m.forgetSecret(p), nil
 			}})
 	default:
 		return m.updateProfileSearch(msg)
@@ -148,4 +149,15 @@ func (m *Model) updateProfileSearch(msg tea.Msg) tea.Cmd {
 		m.profileIndex = 0
 	}
 	return cmd
+}
+
+func (m *Model) forgetSecret(p settings.Profile) tea.Cmd {
+	if m.secrets == nil {
+		return nil
+	}
+	secrets, account := m.secrets, profileEndpoint(p)
+	return func() tea.Msg {
+		_ = secrets.Delete(account)
+		return nil
+	}
 }
