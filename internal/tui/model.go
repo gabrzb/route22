@@ -50,6 +50,7 @@ type Model struct {
 	profiles       []settings.Profile
 	profileIndex   int // position in visibleProfiles
 	profileSearch  textinput.Model
+	secrets        secretStore // nil disables saved passwords
 	showProfiles   bool
 	settingsNotice notice
 	noticeDeadline time.Time
@@ -66,7 +67,7 @@ type Model struct {
 	help           *viewport.Model
 }
 
-func New(ctx context.Context, store *settings.Store) (*Model, error) {
+func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Model, error) {
 	name, err := store.Theme()
 	if err != nil {
 		return nil, err
@@ -75,7 +76,7 @@ func New(ctx context.Context, store *settings.Store) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Model{ctx: ctx, store: store, width: 80, height: 24}
+	m := &Model{ctx: ctx, store: store, secrets: secrets, width: 80, height: 24}
 	for _, session := range sessions {
 		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
 	}
@@ -119,6 +120,14 @@ type connected struct {
 	err             error
 	promptOnFailure bool
 	forward         *remote.Forward
+	keychainErr     error
+}
+
+// secretStore keeps passwords and passphrases outside the settings database.
+type secretStore interface {
+	Get(account string) (string, error)
+	Set(account, secret string) error
+	Delete(account string) error
 }
 
 type sftpOpened struct {
@@ -145,7 +154,9 @@ type result struct {
 	refreshLocal bool
 }
 
-func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab, forward *remote.Forward) tea.Cmd {
+// connect dials in the background. remember says whether a typed secret should be
+// kept in the keychain after it works; when false, any saved one is removed.
+func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab, forward *remote.Forward, remember bool) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.lastGeneration++
 	id := m.lastGeneration
@@ -154,9 +165,28 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	t.report("Conectando…", nil)
 	m.focus = sessionPane
 	options.SkipSFTP = forward != nil
+	secrets, account := m.secrets, profileEndpoint(profile)
 	return func() tea.Msg {
+		saved := false
+		if secrets != nil && options.Secret == "" && options.PromptForPassword {
+			if secret, err := secrets.Get(account); err == nil {
+				options.Secret, saved = secret, true
+			}
+		}
 		conn, err := remote.Dial(ctx, options)
-		return connected{id: id, conn: conn, err: err, promptOnFailure: options.PromptForPassword, forward: forward}
+		msg := connected{id: id, conn: conn, err: err, promptOnFailure: options.PromptForPassword, forward: forward}
+		switch {
+		case secrets == nil:
+		case saved && errors.Is(err, remote.ErrSecretRejected):
+			// Forget it at once, so a stale password is not retried against the server.
+			_ = secrets.Delete(account)
+		case saved || options.Secret == "":
+		case !remember:
+			_ = secrets.Delete(account)
+		case conn != nil:
+			msg.keychainErr = secrets.Set(account, options.Secret)
+		}
+		return msg
 	}
 }
 
@@ -267,6 +297,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		t.busy = false
 		t.conn = msg.conn
 		t.report("Conectado", msg.err)
+		if msg.keychainErr != nil && msg.err == nil {
+			t.report("", fmt.Errorf("conectado, mas a senha não foi salva: %w", msg.keychainErr))
+		}
 		if t.conn == nil {
 			t.disconnect()
 			if msg.promptOnFailure && t == m.current() && !m.overlay() {
@@ -275,6 +308,14 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 					return m.credentialForm(t, "Senha SSH", msg.forward)
 				case errors.Is(msg.err, remote.ErrPassphraseRequired):
 					return m.credentialForm(t, "Passphrase da chave", msg.forward)
+				case errors.Is(msg.err, remote.ErrSecretRejected):
+					label := "Senha SSH"
+					if t.profile.KeyPath != "" {
+						label = "Passphrase da chave"
+					}
+					cmd := m.credentialForm(t, label, msg.forward)
+					m.form.err = errors.New("a senha não foi aceita, digite novamente")
+					return cmd
 				}
 			}
 			return nil
@@ -607,7 +648,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 					return nil, err
 				}
 				m.closeTab(t)
-				return nil, nil
+				return m.forgetSecret(t.profile), nil
 			}})
 	}
 	return nil

@@ -47,7 +47,7 @@ func TestDisconnectKeepsTabAndIgnoresPreviousAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	m, err := New(context.Background(), store)
+	m, err := New(context.Background(), store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestReopensTabsInactiveWithTheirOwnAliases(t *testing.T) {
 	defer store.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	first, err := New(ctx, store)
+	first, err := New(ctx, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestReopensTabsInactiveWithTheirOwnAliases(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.Close()
-	model, err := New(ctx, reopened)
+	model, err := New(ctx, reopened, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

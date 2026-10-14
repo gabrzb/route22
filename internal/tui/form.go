@@ -16,8 +16,36 @@ import (
 )
 
 type field struct {
-	label string
-	input textinput.Model
+	label    string
+	input    textinput.Model
+	checkbox bool // toggled with Space; its value is "1" when checked
+	checked  bool
+}
+
+func checkbox(label string, checked bool) field {
+	return field{label: label, input: textinput.New(), checkbox: true, checked: checked}
+}
+
+func (f field) value() string {
+	switch {
+	case !f.checkbox:
+		return f.input.Value()
+	case f.checked:
+		return "1"
+	default:
+		return ""
+	}
+}
+
+func (f field) view() string {
+	switch {
+	case !f.checkbox:
+		return f.input.View()
+	case f.checked:
+		return "[x]"
+	default:
+		return "[ ]"
+	}
 }
 
 // submitFunc receives the field values. An error keeps the form open and shows it.
@@ -47,7 +75,7 @@ func oneValue(handle func(value string) (tea.Cmd, error)) submitFunc {
 func (f *form) isConfirmation() bool { return len(f.fields) == 0 }
 
 func (f *form) focusedInput() *textinput.Model {
-	if f.focus >= len(f.fields) {
+	if f.focus >= len(f.fields) || f.fields[f.focus].checkbox {
 		return nil
 	}
 	return &f.fields[f.focus].input
@@ -96,7 +124,11 @@ const (
 	portField
 	userField
 	keyField
+	secretField
+	saveField
 )
+
+const saveLabel = "Salvar senha"
 
 func profileFields(p settings.Profile) []field {
 	alias := input("Alias", p.Alias, false)
@@ -112,10 +144,14 @@ func (m *Model) connectForm(p settings.Profile) tea.Cmd {
 	m.showProfiles = false
 	secret := input("Senha ou passphrase", "", true)
 	secret.input.Placeholder = "Opcional"
+	fields := append(profileFields(p), secret)
+	if m.secrets != nil {
+		fields = append(fields, checkbox(saveLabel, true))
+	}
 	return m.start(&form{
 		title:       "Nova conexão SSH",
 		submitLabel: "Conectar",
-		fields:      append(profileFields(p), secret),
+		fields:      fields,
 		onSubmit: func(values []string) (tea.Cmd, error) {
 			options, profile, err := connection(values)
 			if err != nil {
@@ -125,23 +161,33 @@ func (m *Model) connectForm(p settings.Profile) tea.Cmd {
 			if err != nil {
 				return nil, err
 			}
-			options.Secret = values[len(values)-1]
-			return m.connect(options, profile, t, nil), nil
+			options.Secret = values[secretField]
+			remember := len(values) > saveField && values[saveField] != ""
+			return m.connect(options, profile, t, nil, remember), nil
 		},
 	})
 }
 
 func (m *Model) credentialForm(t *tab, label string, forward *remote.Forward) tea.Cmd {
+	fields := []field{input(label, "", true)}
+	if m.secrets != nil {
+		fields = append(fields, checkbox(saveLabel, true))
+	}
 	return m.start(&form{
 		session:     t,
 		title:       "Reconectar à sessão",
 		submitLabel: "Conectar",
-		fields:      []field{input(label, "", true)},
-		onSubmit: oneValue(func(secret string) (tea.Cmd, error) {
+		fields:      fields,
+		onSubmit: func(values []string) (tea.Cmd, error) {
+			if values[0] == "" {
+				return nil, errors.New("preencha o campo")
+			}
 			o := connectionOptions(t.profile)
-			o.Secret = secret
-			return m.connect(o, t.profile, t, forward), nil
-		}),
+			o.Secret = values[0]
+			o.PromptForPassword = true // ask again if this one is refused too
+			remember := len(values) > 1 && values[1] != ""
+			return m.connect(o, t.profile, t, forward, remember), nil
+		},
 	})
 }
 
@@ -160,6 +206,10 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 			if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, previous); err != nil {
 				return nil, err
 			}
+			var forget tea.Cmd
+			if profileEndpoint(previous) != profileEndpoint(profile) {
+				forget = m.forgetSecret(previous)
+			}
 			previous.Alias = profile.Alias
 			if previous != profile {
 				t.disconnect()
@@ -167,7 +217,7 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 			}
 			t.profile, t.name = profile, profileName(profile)
 			t.report("Configuração salva", nil)
-			return nil, nil
+			return forget, nil
 		},
 	})
 }
@@ -252,6 +302,15 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 		return f.moveFocus(f.focus + 1)
 	}
 
+	if f.focus < cancel && f.fields[f.focus].checkbox {
+		switch name {
+		case "space":
+			f.fields[f.focus].checked = !f.fields[f.focus].checked
+		case "enter":
+			return m.submit(f)
+		}
+		return nil
+	}
 	if in := f.focusedInput(); in != nil {
 		if name == "enter" {
 			return m.submit(f)
@@ -277,7 +336,7 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 func (m *Model) submit(f *form) tea.Cmd {
 	values := make([]string, len(f.fields))
 	for i := range f.fields {
-		values[i] = f.fields[i].input.Value()
+		values[i] = f.fields[i].value()
 	}
 	cmd, err := f.onSubmit(values)
 	if err != nil {
