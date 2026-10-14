@@ -46,7 +46,7 @@ func (m *Model) toggleForward(t *tab) tea.Cmd {
 			}
 			options := connectionOptions(t.profile)
 			options.PromptForPassword = true
-			return m.connect(options, t.profile, t, &forward), nil
+			return m.connect(options, t.profile, t, &forward, false), nil
 		},
 	})
 }

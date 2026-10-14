@@ -154,7 +154,9 @@ type result struct {
 	refreshLocal bool
 }
 
-func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab, forward *remote.Forward) tea.Cmd {
+// connect dials in the background. remember says whether a typed secret should be
+// kept in the keychain after it works; when false, any saved one is removed.
+func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab, forward *remote.Forward, remember bool) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.lastGeneration++
 	id := m.lastGeneration
@@ -178,7 +180,10 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 		case saved && errors.Is(err, remote.ErrSecretRejected):
 			// Forget it at once, so a stale password is not retried against the server.
 			_ = secrets.Delete(account)
-		case conn != nil && !saved && options.Secret != "":
+		case saved || options.Secret == "":
+		case !remember:
+			_ = secrets.Delete(account)
+		case conn != nil:
 			msg.keychainErr = secrets.Set(account, options.Secret)
 		}
 		return msg

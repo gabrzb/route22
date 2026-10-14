@@ -48,7 +48,7 @@ func (m *Model) resumeSession(t *tab) tea.Cmd {
 	}
 	o := connectionOptions(t.profile)
 	o.PromptForPassword = true
-	return m.connect(o, t.profile, t, nil)
+	return m.connect(o, t.profile, t, nil, false)
 }
 
 func (m *Model) sessionActions() []sessionAction {

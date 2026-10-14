@@ -144,3 +144,44 @@ func runAll(cmd tea.Cmd) []tea.Msg {
 	}
 	return []tea.Msg{msg}
 }
+
+func TestSavePasswordCheckbox(t *testing.T) {
+	profile := settings.Profile{Port: "22", User: "deploy"} // no host, so dialing fails at once
+	account := profileEndpoint(profile)
+	secrets := fakeSecrets{account: "antiga"}
+	session := &tab{profile: profile}
+	m := &Model{ctx: t.Context(), width: 80, height: 24, tabs: []*tab{session}, secrets: secrets}
+	press := func(code rune, text string) tea.Cmd {
+		_, cmd := m.Update(tea.KeyPressMsg(tea.Key{Code: code, Text: text}))
+		return cmd
+	}
+
+	m.credentialForm(session, "Senha SSH", nil)
+	if len(m.form.fields) != 2 || !m.form.fields[1].checked {
+		t.Fatal("the password prompt should offer a checked save option")
+	}
+	press('x', "x")
+	press(tea.KeyDown, "")
+	press(tea.KeySpace, " ")
+	if m.form.fields[1].checked {
+		t.Fatal("Space should toggle the save option")
+	}
+	cmd := press(tea.KeyEnter, "")
+	if m.form != nil {
+		t.Fatal("Enter on the checkbox should submit, not cancel")
+	}
+	for _, msg := range runAll(cmd) {
+		if _, ok := msg.(connected); ok {
+			m.Update(msg)
+		}
+	}
+	if _, kept := secrets[account]; kept {
+		t.Fatal("an unchecked save option should remove the saved password")
+	}
+
+	m.secrets = nil
+	m.credentialForm(session, "Senha SSH", nil)
+	if len(m.form.fields) != 1 {
+		t.Fatal("without a keychain there is nothing to offer")
+	}
+}

@@ -82,9 +82,9 @@ func (m *Model) dialogBody(width, rows int) []string {
 			}
 			if fieldHeight == 1 {
 				pad := strings.Repeat(" ", max(1, formLabelWidth-ansi.StringWidth(label)))
-				lines = append(lines, style.Render(label)+pad+field.input.View())
+				lines = append(lines, style.Render(label)+pad+field.view())
 			} else {
-				lines = append(lines, style.Render(label), "  "+field.input.View())
+				lines = append(lines, style.Render(label), "  "+field.view())
 			}
 		}
 	}
