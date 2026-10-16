@@ -97,6 +97,9 @@ func TestSFTPFileWorkflow(t *testing.T) {
 		!entries[0].HasSize || entries[0].Size != uint64(len(content)) || !entries[0].HasMode || entries[0].Mode&0777 != 0600 {
 		t.Fatalf("unexpected remote listing: %+v", entries)
 	}
+	if modified := entries[0].Modified; time.Since(modified) > time.Minute || time.Until(modified) > time.Minute {
+		t.Fatalf("listing should carry the modification time, got %v", modified)
+	}
 
 	remotePath := filepath.Join(remoteDir, "renomeado.txt")
 	if err := c.Files.Rename(filepath.Join(remoteDir, name), remotePath); err != nil {

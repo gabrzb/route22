@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
@@ -253,15 +254,23 @@ func entryLabel(name string, dir, regular bool) string {
 	}
 }
 
-func fileColumns(name, size, permissions string, width int) string {
-	return align(name, fmt.Sprintf("%7s %4s", size, permissions), width)
+func fileColumns(name string, l fileLabels, date, permissions bool, width int) string {
+	right := fmt.Sprintf("%7s", l.size)
+	if date {
+		right += fmt.Sprintf(" %12s", l.modified)
+	}
+	if permissions {
+		right += fmt.Sprintf(" %4s", l.permissions)
+	}
+	return align(name, right, width)
 }
 
 func (m *Model) fileHeader(title, dir string, count, width int, focused bool, selected fileMetadata) []string {
 	muted := colorStyle(m.colors().muted)
 	columns := "  Nome"
 	if width >= fileColumnsMinWidth {
-		columns = fileColumns(columns, "Tamanho", "Perm", width)
+		date, permissions := metadataColumns(width)
+		columns = fileColumns(columns, fileLabels{"Tamanho", "Modificado", "Perm"}, date, permissions, width)
 	} else if count > 0 {
 		columns = selected.detailLine(width)
 	}
@@ -274,8 +283,8 @@ func (m *Model) fileHeader(title, dir string, count, width int, focused bool, se
 
 func (m *Model) fileRow(label string, metadata fileMetadata, width int, selected, focused bool) string {
 	if width >= fileColumnsMinWidth {
-		size, permissions := metadata.labels()
-		label = fileColumns(label, size, permissions, width-2)
+		date, permissions := metadataColumns(width)
+		label = fileColumns(label, metadata.labels(time.Now()), date, permissions, width-2)
 	}
 	return m.row(label, width, selected, focused)
 }

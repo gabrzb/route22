@@ -218,6 +218,8 @@ type Entry struct {
 	Size    uint64
 	HasMode bool
 	HasSize bool
+	// Modified is zero when the server omits it.
+	Modified time.Time
 }
 
 func (e Entry) IsDir() bool  { return e.Mode&0170000 == 0040000 }
@@ -237,7 +239,8 @@ func (d *decoder) attrs() (e Entry) {
 		e.Mode = d.number()
 	}
 	if flags&8 != 0 {
-		d.take(8)
+		_ = d.number() // access time
+		e.Modified = time.Unix(int64(d.number()), 0)
 	}
 	if flags&0x80000000 != 0 {
 		count := d.number()
