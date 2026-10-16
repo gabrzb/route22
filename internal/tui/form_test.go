@@ -153,3 +153,32 @@ func TestCancelButtonIsRedInEveryTheme(t *testing.T) {
 		}
 	}
 }
+
+func TestClickingFormFields(t *testing.T) {
+	m := &Model{width: 80, height: 24, secrets: fakeSecrets{}}
+	m.connectForm(settings.Profile{Port: "22"})
+	click := func(text string) {
+		t.Helper()
+		for y, line := range strings.Split(ansi.Strip(m.View().Content), "\n") {
+			if before, _, found := strings.Cut(line, text); found {
+				m.Update(tea.MouseClickMsg(tea.Mouse{X: ansi.StringWidth(before), Y: y, Button: tea.MouseLeft}))
+				return
+			}
+		}
+		t.Fatalf("%q is not on screen", text)
+	}
+	save := len(m.form.fields) - 1
+
+	click("Salvar senha")
+	if m.form.fields[save].checked || m.form.focus != save {
+		t.Fatal("clicking the checkbox should focus and uncheck it")
+	}
+	click("[ ]")
+	if !m.form.fields[save].checked {
+		t.Fatal("clicking the box itself should check it again")
+	}
+	click("Host")
+	if m.form.focus != hostField || !m.form.fields[save].checked {
+		t.Fatal("clicking a text field should focus it and leave the checkbox alone")
+	}
+}

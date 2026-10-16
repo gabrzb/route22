@@ -52,7 +52,7 @@ func (f field) view() string {
 type submitFunc func(values []string) (tea.Cmd, error)
 
 type form struct {
-	session     *tab // the tab that opened the form
+	session     *tab
 	title       string
 	submitLabel string
 	fields      []field
@@ -292,7 +292,6 @@ func (m *Model) formKey(key tea.KeyPressMsg) tea.Cmd {
 	case "up":
 		return f.moveFocus((min(f.focus, cancel) + cancel - 1) % cancel)
 	case "down":
-		// Past the last field, focus goes to the submit button; on the buttons it stays.
 		if f.focus >= cancel {
 			return nil
 		}
@@ -354,7 +353,6 @@ func (m *Model) submit(f *form) tea.Cmd {
 	return cmd
 }
 
-// remoteReady reports whether the remote folder a form was opened on can still be used.
 func remoteReady(t *tab) error {
 	if !filesReady(t) {
 		return errors.New("a pasta remota já não está disponível")

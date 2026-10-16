@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"os"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -11,14 +12,15 @@ import (
 )
 
 type fileMetadata struct {
-	size    uint64
-	mode    uint32
-	hasSize bool
-	hasMode bool
+	size     uint64
+	mode     uint32
+	hasSize  bool
+	hasMode  bool
+	modified time.Time
 }
 
 func remoteMetadata(entry sftp.Entry) fileMetadata {
-	return fileMetadata{size: entry.Size, mode: entry.Mode & 07777, hasSize: entry.HasSize, hasMode: entry.HasMode}
+	return fileMetadata{size: entry.Size, mode: entry.Mode & 07777, hasSize: entry.HasSize, hasMode: entry.HasMode, modified: entry.Modified}
 }
 
 func localMetadata(entry os.DirEntry) fileMetadata {
@@ -37,26 +39,58 @@ func localMetadata(entry os.DirEntry) fileMetadata {
 	if mode&os.ModeSticky != 0 {
 		bits |= 01000
 	}
-	m := fileMetadata{mode: bits, hasMode: true}
+	m := fileMetadata{mode: bits, hasMode: true, modified: info.ModTime()}
 	if info.Size() >= 0 {
 		m.size, m.hasSize = uint64(info.Size()), true
 	}
 	return m
 }
 
-func (m fileMetadata) labels() (size, permissions string) {
-	size, permissions = "—", "—"
+type fileLabels struct{ size, modified, permissions string }
+
+func (m fileMetadata) labels(now time.Time) fileLabels {
+	l := fileLabels{"—", dateLabel(m.modified, now), "—"}
 	if m.hasSize {
-		size = fileSize(m.size)
+		l.size = fileSize(m.size)
 	}
 	if m.hasMode {
-		permissions = fmt.Sprintf("%04o", m.mode)
+		l.permissions = fmt.Sprintf("%04o", m.mode)
 	}
-	return size, permissions
+	return l
+}
+
+var months = [...]string{"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"}
+
+// dateLabel follows ls: the time for the last six months, the year otherwise.
+// Both forms are 12 columns wide.
+func dateLabel(t, now time.Time) string {
+	if t.IsZero() {
+		return "—"
+	}
+	t = t.In(now.Location())
+	day := fmt.Sprintf("%2d %s", t.Day(), months[t.Month()-1])
+	if t.After(now.AddDate(0, -6, 0)) && !t.After(now.Add(time.Hour)) {
+		return day + " " + t.Format("15:04")
+	}
+	return fmt.Sprintf("%s  %d", day, t.Year())
+}
+
+const nameMinWidth = 14
+
+// metadataColumns says which optional columns fit beside the size column in a
+// pane of the given width, keeping room for names: the date first, then permissions.
+func metadataColumns(width int) (date, permissions bool) {
+	free := width - 2 - nameMinWidth - 8
+	date = free >= 13
+	if date {
+		free -= 13
+	}
+	return date, free >= 5
 }
 
 func (m fileMetadata) detailLine(width int) string {
-	size, permissions := m.labels()
+	l := m.labels(time.Now())
+	size, permissions := l.size, l.permissions
 	if m.hasSize && ansi.StringWidth(permissions+" "+size) > width {
 		value := float64(m.size)
 		for _, unit := range []byte{'B', 'K', 'M', 'G', 'T', 'P', 'E'} {

@@ -173,7 +173,6 @@ func (c *Client) receive() (id uint32, kind byte, d *decoder, err error) {
 	return id, reply[0], d, nil
 }
 
-// result interprets a reply of type got to a request of type kind.
 func result(kind, want, got byte, d *decoder) (*decoder, error) {
 	if got == fxpStatus {
 		code := d.number()
@@ -218,6 +217,8 @@ type Entry struct {
 	Size    uint64
 	HasMode bool
 	HasSize bool
+	// Modified is zero when the server omits it.
+	Modified time.Time
 }
 
 func (e Entry) IsDir() bool  { return e.Mode&0170000 == 0040000 }
@@ -237,7 +238,8 @@ func (d *decoder) attrs() (e Entry) {
 		e.Mode = d.number()
 	}
 	if flags&8 != 0 {
-		d.take(8)
+		_ = d.number() // access time
+		e.Modified = time.Unix(int64(d.number()), 0)
 	}
 	if flags&0x80000000 != 0 {
 		count := d.number()
@@ -345,7 +347,6 @@ func (c *Client) drain(n int) {
 	}
 }
 
-// closeHandle closes h unless the channel itself already failed.
 func (c *Client) closeHandle(h string, err error) error {
 	if c.err != nil {
 		return err

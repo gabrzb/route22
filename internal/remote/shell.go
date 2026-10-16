@@ -11,7 +11,6 @@ import (
 
 type shellSize struct{ width, height int }
 
-// Shell is an interactive SSH channel with a server-side PTY.
 type Shell struct {
 	output *io.PipeReader
 	input  chan string
