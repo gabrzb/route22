@@ -173,7 +173,6 @@ func (c *Client) receive() (id uint32, kind byte, d *decoder, err error) {
 	return id, reply[0], d, nil
 }
 
-// result interprets a reply of type got to a request of type kind.
 func result(kind, want, got byte, d *decoder) (*decoder, error) {
 	if got == fxpStatus {
 		code := d.number()
@@ -348,7 +347,6 @@ func (c *Client) drain(n int) {
 	}
 }
 
-// closeHandle closes h unless the channel itself already failed.
 func (c *Client) closeHandle(h string, err error) error {
 	if c.err != nil {
 		return err

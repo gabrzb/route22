@@ -69,7 +69,6 @@ func (m *Model) dialogBody(width, rows int) (lines []string, fieldAt []int) {
 	if f.err != nil {
 		errorRows = 1
 	}
-	// Separate the title from the fields when every field still fits.
 	if !f.isConfirmation() && rows-len(lines)-errorRows-1 >= len(f.fields)*fieldHeight {
 		lines = append(lines, "")
 	}
@@ -118,7 +117,6 @@ func (m *Model) modalButton(id, label string, highlighted bool) *lipgloss.Layer 
 		border, buttonColor = lipgloss.ThickBorder(), p.accent
 	}
 	if id == dialogCancel {
-		// Cancel and No are always red; focus shows as a thick, bold border.
 		buttonColor = p.error
 	}
 	style := colorStyle(buttonColor).Bold(highlighted).Border(border).Padding(0, 2)
@@ -139,7 +137,6 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 	case dialogCancel:
 		m.form = nil
 	default:
-		// A click on a field focuses it; on a checkbox it also toggles it.
 		f := m.form
 		rect, _, fieldAt := m.modalLayout(m.layout())
 		line := mouse.Y - rect.Min.Y - 1

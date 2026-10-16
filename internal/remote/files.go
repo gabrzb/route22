@@ -96,11 +96,11 @@ func (c *Connection) Upload(localPath, remoteDir string) error {
 		return err
 	}
 	defer file.Close()
-	// Retain the original length even if another process appends to the source.
 	var suffix [16]byte
 	rand.Read(suffix[:])
 	tmp := path.Join(remoteDir, ".ssh-client-upload-"+hex.EncodeToString(suffix[:]))
 	dest := path.Join(remoteDir, filepath.Base(src))
+	// Copy the size seen at open, even if another process appends to the source.
 	if err := c.Files.WriteNew(tmp, file, info.Size()); err != nil {
 		return err
 	}

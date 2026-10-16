@@ -13,7 +13,6 @@ import (
 
 const service = "Route22"
 
-// System uses the keychain of the running operating system.
 type System struct{}
 
 func (System) Get(account string) (string, error) {

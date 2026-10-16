@@ -123,7 +123,6 @@ type connected struct {
 	keychainErr     error
 }
 
-// secretStore keeps passwords and passphrases outside the settings database.
 type secretStore interface {
 	Get(account string) (string, error)
 	Set(account, secret string) error
@@ -150,7 +149,7 @@ type result struct {
 	entries      []sftp.Entry
 	err          error
 	refreshErr   error
-	preview      *filePreview // set when the operation read a file to show
+	preview      *filePreview
 	refreshLocal bool
 }
 

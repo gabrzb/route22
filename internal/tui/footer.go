@@ -133,6 +133,5 @@ func (m *Model) noticeLayer(l layout) *lipgloss.Layer {
 		box = box.BorderForeground(c)
 	}
 	toast := box.Render(strings.Join(lines, "\n"))
-	// Sit just inside the bottom right corner of the main panel.
 	return lipgloss.NewLayer(toast).X(l.main.Max.X - 1 - lipgloss.Width(toast)).Y(l.main.Max.Y - 1 - lipgloss.Height(toast)).Z(1)
 }
