@@ -18,17 +18,23 @@ const (
 
 func (m *Model) modalWidth() int { return min(58, m.width-4) }
 
-func (m *Model) modal(l layout) *lipgloss.Compositor {
-	f := m.form
+// modalLayout centers the dialog. fieldAt maps each body line to its field, or -1.
+func (m *Model) modalLayout(l layout) (rect image.Rectangle, lines []string, fieldAt []int) {
 	workspace := l.sidebar.Union(l.main)
 	width := m.modalWidth()
-	lines := m.dialogBody(width-4, workspace.Dy()-dialogPadding)
+	lines, fieldAt = m.dialogBody(width-4, workspace.Dy()-dialogPadding)
 	height := len(lines) + dialogPadding
 	x := workspace.Min.X + (workspace.Dx()-width)/2
 	y := workspace.Min.Y + (workspace.Dy()-height)/2
-	rect := image.Rect(x, y, x+width, y+height)
+	return image.Rect(x, y, x+width, y+height), lines, fieldAt
+}
+
+func (m *Model) modal(l layout) *lipgloss.Compositor {
+	f := m.form
+	rect, lines, _ := m.modalLayout(l)
+	width := rect.Dx()
 	lines = append(lines, "", "", "", "")
-	frame := lipgloss.NewLayer(m.box(rect, lines, true)).X(x).Y(y)
+	frame := lipgloss.NewLayer(m.box(rect, lines, true)).X(rect.Min.X).Y(rect.Min.Y)
 
 	cancelLabel, submitLabel := "Cancelar", f.submitLabel
 	cancelFocused, submitFocused := f.focus == len(f.fields), f.focus == len(f.fields)+1
@@ -45,7 +51,7 @@ func (m *Model) modal(l layout) *lipgloss.Compositor {
 	return lipgloss.NewCompositor(frame, cancel, submit)
 }
 
-func (m *Model) dialogBody(width, rows int) []string {
+func (m *Model) dialogBody(width, rows int) (lines []string, fieldAt []int) {
 	f := m.form
 	p := m.colors()
 	muted := colorStyle(p.muted)
@@ -53,7 +59,8 @@ func (m *Model) dialogBody(width, rows int) []string {
 	if f.isConfirmation() {
 		title += "?"
 	}
-	lines := []string{m.heading(title, true)}
+	lines = []string{m.heading(title, true)}
+	owner := map[int]int{}
 	fieldHeight := 1
 	if !formColumns(width) {
 		fieldHeight = 2
@@ -83,15 +90,25 @@ func (m *Model) dialogBody(width, rows int) []string {
 			if fieldHeight == 1 {
 				pad := strings.Repeat(" ", max(1, formLabelWidth-ansi.StringWidth(label)))
 				lines = append(lines, style.Render(label)+pad+field.view())
+				owner[len(lines)-1] = i
 			} else {
 				lines = append(lines, style.Render(label), "  "+field.view())
+				owner[len(lines)-2], owner[len(lines)-1] = i, i
 			}
 		}
 	}
 	if f.err != nil {
 		lines = append(lines, colorStyle(p.error).Bold(true).Render(safeLine(f.err.Error())))
 	}
-	return lines
+	fieldAt = make([]int, len(lines))
+	for line := range fieldAt {
+		if field, ok := owner[line]; ok {
+			fieldAt[line] = field
+		} else {
+			fieldAt[line] = -1
+		}
+	}
+	return lines, fieldAt
 }
 
 func (m *Model) modalButton(id, label string, highlighted bool) *lipgloss.Layer {
@@ -121,6 +138,19 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 		return m.submit(m.form)
 	case dialogCancel:
 		m.form = nil
+	default:
+		// A click on a field focuses it; on a checkbox it also toggles it.
+		f := m.form
+		rect, _, fieldAt := m.modalLayout(m.layout())
+		line := mouse.Y - rect.Min.Y - 1
+		if mouse.X <= rect.Min.X || mouse.X >= rect.Max.X-1 || line < 0 || line >= len(fieldAt) || fieldAt[line] < 0 {
+			return nil
+		}
+		i := fieldAt[line]
+		if f.fields[i].checkbox {
+			f.fields[i].checked = !f.fields[i].checked
+		}
+		return f.moveFocus(i)
 	}
 	return nil
 }

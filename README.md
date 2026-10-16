@@ -49,7 +49,7 @@ O download sugere a pasta aberta no painel Local e permite editar o destino ante
 
 Nos diálogos de confirmação, **Não** começa selecionado. Use `←`, `→` ou `Tab` para escolher um botão e `Enter` para executar a opção. Também é possível clicar nos botões ou pressionar `Esc` para cancelar.
 
-Os formulários também abrem sobre a tela atual. Use `Tab` e `Shift+Tab` para navegar entre campos e botões. As setas `↑` e `↓` mudam de campo, e `↓` no último campo leva ao botão de envio. `←` e `→` alternam entre os botões quando um deles está em foco. **Cancelar** e **Não** aparecem em vermelho em todos os temas. `Enter` aciona o botão em foco ou envia o formulário quando o foco está em um campo. Os botões também aceitam cliques, e `Esc` cancela.
+Os formulários também abrem sobre a tela atual. Use `Tab` e `Shift+Tab` para navegar entre campos e botões. As setas `↑` e `↓` mudam de campo, e `↓` no último campo leva ao botão de envio. `←` e `→` alternam entre os botões quando um deles está em foco. **Cancelar** e **Não** aparecem em vermelho em todos os temas. `Enter` aciona o botão em foco ou envia o formulário quando o foco está em um campo. Botões e campos também aceitam cliques: clicar num campo leva o foco até ele, e clicar em **Salvar senha** marca ou desmarca a opção. `Esc` cancela.
 
 ## Túnel TCP local
 
