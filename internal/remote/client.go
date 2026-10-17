@@ -83,14 +83,28 @@ func parsePort(value string) (string, error) {
 }
 
 func ExpandHome(p string) (string, error) {
-	if p == "~" || strings.HasPrefix(p, "~/") {
+	rest, ok := strings.CutPrefix(p, "~")
+	if ok && (rest == "" || rest[0] == '/' || rest[0] == filepath.Separator) {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", err
 		}
-		return filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(p, "~"), "/")), nil
+		return filepath.Join(home, rest), nil
 	}
 	return p, nil
+}
+
+var errNoAgent = errors.New("ssh-agent indisponível")
+
+func dialAgentSocket(ctx context.Context, p string) (io.ReadWriteCloser, error) {
+	c, err := (&net.Dialer{}).DialContext(ctx, "unix", p)
+	if err != nil {
+		return nil, err
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = c.SetDeadline(deadline)
+	}
+	return c, nil
 }
 
 func hostVerifier() (ssh.HostKeyCallback, error) {
@@ -99,7 +113,7 @@ func hostVerifier() (ssh.HostKeyCallback, error) {
 		return nil, err
 	}
 	var files []string
-	for _, p := range []string{filepath.Join(home, ".ssh", "known_hosts"), "/etc/ssh/ssh_known_hosts"} {
+	for _, p := range []string{filepath.Join(home, ".ssh", "known_hosts"), systemKnownHosts} {
 		if _, err := os.Stat(p); err == nil {
 			files = append(files, p)
 		} else if !errors.Is(err, os.ErrNotExist) {
@@ -198,22 +212,15 @@ func authMethod(ctx context.Context, o Options, offered *bool) (ssh.AuthMethod, 
 			return o.Secret, nil
 		}), nil, nil
 	default:
-		p := os.Getenv("SSH_AUTH_SOCK")
-		if p == "" {
-			if o.PromptForPassword {
-				return nil, nil, nil
-			}
-			return nil, nil, errors.New("informe uma chave ou senha, ou inicie o ssh-agent")
-		}
-		c, err := (&net.Dialer{}).DialContext(ctx, "unix", p)
+		c, err := dialAgent(ctx)
 		if err != nil {
 			if o.PromptForPassword {
 				return nil, nil, nil
 			}
+			if errors.Is(err, errNoAgent) {
+				return nil, nil, errors.New("informe uma chave ou senha, ou inicie o ssh-agent")
+			}
 			return nil, nil, fmt.Errorf("conectar ao ssh-agent: %w", err)
-		}
-		if deadline, ok := ctx.Deadline(); ok {
-			_ = c.SetDeadline(deadline)
 		}
 		return ssh.PublicKeysCallback(agent.NewClient(c).Signers), c, nil
 	}

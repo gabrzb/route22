@@ -1,5 +1,5 @@
-// Package keychain keeps SSH secrets in the system keychain: the macOS Keychain
-// or the Secret Service on Linux. Secrets never reach the settings database.
+//go:build !windows
+
 package keychain
 
 import (

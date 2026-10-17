@@ -85,7 +85,7 @@ func TestLocalForwardCanStopWithoutClosingSSH(t *testing.T) {
 	if _, err := io.WriteString(local, "ping"); err != nil {
 		t.Fatal(err)
 	}
-	if err := local.(*net.UnixConn).CloseWrite(); err != nil {
+	if err := local.(interface{ CloseWrite() error }).CloseWrite(); err != nil {
 		t.Fatal(err)
 	}
 	payload, err := io.ReadAll(target)

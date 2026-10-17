@@ -10,8 +10,6 @@ import (
 	"path"
 	"path/filepath"
 	"unicode/utf8"
-
-	"golang.org/x/sys/unix"
 )
 
 const PreviewLimit = 64 << 10
@@ -111,7 +109,7 @@ func (c *Connection) Upload(localPath, remoteDir string) error {
 }
 
 func openRegular(p string) (*os.File, os.FileInfo, error) {
-	file, err := os.OpenFile(p, os.O_RDONLY|unix.O_NONBLOCK, 0)
+	file, err := os.OpenFile(p, os.O_RDONLY|openFlags, 0)
 	if err != nil {
 		return nil, nil, err
 	}
