@@ -1,0 +1,8 @@
+//go:build !windows
+
+package remote
+
+import "golang.org/x/sys/unix"
+
+// openFlags keeps a FIFO or device from blocking the open before the type check.
+const openFlags = unix.O_NONBLOCK

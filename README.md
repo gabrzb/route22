@@ -4,13 +4,13 @@ Cliente SSH e SFTP para terminal, escrito em Go com Bubble Tea, Bubbles e Lip Gl
 
 ## Executar
 
-Requer Go 1.26 ou superior e um terminal interativo no macOS ou Linux.
+Requer Go 1.26 ou superior e um terminal interativo no macOS, no Linux ou no Windows. No Windows, use o Windows Terminal ou outro terminal com suporte a sequências VT.
 
 ```sh
 go run ./cmd/route22
 ```
 
-Para gerar um binário local, use `go build -o route22 ./cmd/route22`. A nave sobe até sair pelo topo da tela. A abertura dura cerca de 2,4 segundos. Use `Esc` para pular a animação.
+Para gerar um binário local, use `go build -o route22 ./cmd/route22` (ou `go build -o route22.exe ./cmd/route22` no Windows). A nave sobe até sair pelo topo da tela. A abertura dura cerca de 2,4 segundos. Use `Esc` para pular a animação.
 
 ## Conexões e arquivos
 
@@ -61,13 +61,13 @@ O indicador `⇢` na barra lateral mostra que a porta está ativa. A tela da ses
 
 - **Chave privada**. Preencha o caminho e, se a chave for criptografada, informe a passphrase.
 - **Senha**. Deixe o campo de chave vazio e informe a senha SSH.
-- **Agente SSH**. Deixe os dois campos vazios para usar as chaves do agente indicado por `SSH_AUTH_SOCK`.
+- **Agente SSH**. Deixe os dois campos vazios para usar as chaves do agente indicado por `SSH_AUTH_SOCK`. No Windows, sem essa variável, o aplicativo usa o agente do OpenSSH do sistema (serviço `ssh-agent`, pipe `\\.\pipe\openssh-ssh-agent`).
 
-O servidor precisa constar em `~/.ssh/known_hosts` ou em `/etc/ssh/ssh_known_hosts`. Para uma primeira conexão, confirme a impressão digital por um canal confiável, como o console do provedor ou o administrador, antes de registrar a chave no OpenSSH. O cliente recusa chaves desconhecidas, alteradas ou revogadas.
+O servidor precisa constar em `~/.ssh/known_hosts` ou em `/etc/ssh/ssh_known_hosts` (`%ProgramData%\ssh\ssh_known_hosts` no Windows). Para uma primeira conexão, confirme a impressão digital por um canal confiável, como o console do provedor ou o administrador, antes de registrar a chave no OpenSSH. O cliente recusa chaves desconhecidas, alteradas ou revogadas.
 
 A aplicação preserva o fundo do terminal em todos os temas. Os temas aplicam cores ao texto, às bordas e aos indicadores. Uma borda mais destacada identifica o painel com foco, e o indicador de atividade só anima durante operações em andamento. O rodapé centraliza os atalhos da área com foco. Avisos e erros aparecem no canto inferior direito do painel principal e somem após três segundos, exceto enquanto uma operação está em andamento. Use `?` para abrir a ajuda completa ou `F1` enquanto edita um formulário. Ao trocar de tema com `t`, o nome do tema aparece num aviso, e a escolha é lembrada nas próximas execuções.
 
-O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema, as abas de sessão e os perfis salvos com alias, host, porta, usuário e caminho da chave. Na primeira abertura após a atualização, os servidores já salvos aparecem como abas inativas. Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco. Com **Salvar senha** marcado, que é o padrão, a senha ou passphrase digitada vai para o chaveiro do sistema depois que a conexão dá certo. Ao desmarcar, a senha salva desse servidor é apagada. O chaveiro fica sob o serviço `Route22`: o Keychain no macOS ou o Secret Service no Linux, via `secret-tool`. Use `Espaço` para marcar ou desmarcar a opção. O aplicativo só volta a pedi-la quando o servidor ou a chave recusa a senha salva, que então é apagada. Esquecer o servidor, excluir a sessão ou mudar host, porta ou usuário também apaga a senha salva. Sem `secret-tool` no Linux, o aplicativo pede a senha a cada conexão.
+O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema, as abas de sessão e os perfis salvos com alias, host, porta, usuário e caminho da chave. Na primeira abertura após a atualização, os servidores já salvos aparecem como abas inativas. Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco. Com **Salvar senha** marcado, que é o padrão, a senha ou passphrase digitada vai para o chaveiro do sistema depois que a conexão dá certo. Ao desmarcar, a senha salva desse servidor é apagada. O chaveiro fica sob o serviço `Route22`: o Keychain no macOS, o Secret Service no Linux, via `secret-tool`, ou o Gerenciador de Credenciais no Windows, com entradas `Route22:usuário@host:porta`. Use `Espaço` para marcar ou desmarcar a opção. O aplicativo só volta a pedi-la quando o servidor ou a chave recusa a senha salva, que então é apagada. Esquecer o servidor, excluir a sessão ou mudar host, porta ou usuário também apaga a senha salva. Sem `secret-tool` no Linux, o aplicativo pede a senha a cada conexão.
 
 ## Estrutura e validação
 

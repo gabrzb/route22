@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -46,7 +47,12 @@ func TestLocalMetadataLoadsOnlyVisibleEntriesAndReusesThem(t *testing.T) {
 	if want := listRows(m.layout().local, fileListTop); calls != want || next != nil {
 		t.Fatalf("read %d entries, expected only the %d visible rows", calls, want)
 	}
-	if l := m.local.metadata[0].labels(time.Now()); l.size != "3 B" || l.permissions != "0600" || l.modified == "—" {
+	// Windows reports only the read-only attribute, so a writable file is 0666.
+	wantPermissions := "0600"
+	if runtime.GOOS == "windows" {
+		wantPermissions = "0666"
+	}
+	if l := m.local.metadata[0].labels(time.Now()); l.size != "3 B" || l.permissions != wantPermissions || l.modified == "—" {
 		t.Fatalf("metadata = %+v", l)
 	}
 	_, again := m.Update(tea.WindowSizeMsg{Width: 80, Height: 16})

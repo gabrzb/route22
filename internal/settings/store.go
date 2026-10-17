@@ -61,7 +61,12 @@ func open(path string) (*Store, error) {
 		return nil, err
 	}
 
-	dsn := url.URL{Scheme: "file", Path: path, RawQuery: "_pragma=busy_timeout(1500)&_txlock=immediate"}
+	// A Windows path becomes file:///C:/..., the form SQLite expects.
+	uriPath := filepath.ToSlash(path)
+	if filepath.VolumeName(path) != "" {
+		uriPath = "/" + uriPath
+	}
+	dsn := url.URL{Scheme: "file", Path: uriPath, RawQuery: "_pragma=busy_timeout(1500)&_txlock=immediate"}
 	db, err := sql.Open("sqlite", dsn.String())
 	if err != nil {
 		return nil, err

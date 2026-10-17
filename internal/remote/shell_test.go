@@ -8,36 +8,39 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"os"
 	"testing"
 	"time"
 
 	"golang.org/x/crypto/ssh"
-	"golang.org/x/sys/unix"
 )
 
 func socketPair(t *testing.T) (net.Conn, net.Conn) {
 	t.Helper()
-	fds, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM, 0)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := []*os.File{os.NewFile(uintptr(fds[0]), "ssh-server"), os.NewFile(uintptr(fds[1]), "ssh-client")}
-	for _, file := range files {
-		defer file.Close()
+	defer listener.Close()
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		conn, _ := listener.Accept()
+		accepted <- conn
+	}()
+	client, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
 	}
-	toConn := func(file *os.File) net.Conn {
-		conn, err := net.FileConn(file)
-		if err != nil {
-			t.Fatal(err)
-		}
+	server := <-accepted
+	if server == nil {
+		t.Fatal("conexão de teste não aceita")
+	}
+	for _, conn := range []net.Conn{server, client} {
 		t.Cleanup(func() { _ = conn.Close() })
 		if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 			t.Fatal(err)
 		}
-		return conn
 	}
-	return toConn(files[0]), toConn(files[1])
+	return server, client
 }
 
 func TestShellChannelCarriesPTYInputOutputAndSize(t *testing.T) {
