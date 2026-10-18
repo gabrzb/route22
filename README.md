@@ -84,3 +84,5 @@ go vet ./...
 ```
 
 O teste de integração SFTP usa o `sftp-server` do OpenSSH, quando disponível. A listagem tem limite de 20 mil entradas por pasta. Se o servidor SFTP passar 30 segundos sem responder, só o canal SFTP é encerrado. A conexão SSH, o shell e os túneis continuam, e o SFTP pode ser aberto de novo na tela da sessão. Uma interrupção de rede pode deixar um arquivo temporário oculto no servidor.
+
+O workflow `.github/workflows/ci.yml` roda `go vet`, o build e os testes no Linux, no Windows e no macOS a cada push na `main` e em pull requests. No Linux, ele também confere o `gofmt` e se o `go.mod` e o `go.sum` estão organizados.
