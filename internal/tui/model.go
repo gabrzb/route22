@@ -633,7 +633,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	if t == nil {
 		return nil
 	}
-	if cursor, ok := moveCursor(key, m.active, len(m.tabs), listRows(m.layout().sidebar, shortListTop)); ok {
+	if cursor, ok := moveCursor(key, m.active, len(m.tabs), sessionRows(m.layout().sidebar)); ok {
 		m.active = cursor
 		return nil
 	}

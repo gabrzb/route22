@@ -81,6 +81,17 @@ func listRows(rect image.Rectangle, top int) int { return rect.Dy() - top - 1 }
 
 func windowStart(cursor, rows int) int { return max(0, cursor-max(1, rows)+1) }
 
+const newSessionLabel = "+ Nova"
+
+// sessionRows leaves the row after the last session for "+ Nova".
+func sessionRows(sidebar image.Rectangle) int { return max(1, listRows(sidebar, shortListTop)-1) }
+
+// sessionWindow returns the range of sessions the sidebar shows.
+func sessionWindow(active, count, rows int) (start, end int) {
+	start = windowStart(active, rows)
+	return start, min(count, start+rows)
+}
+
 func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	if !m.fitsTerminal() {
 		return nil
@@ -96,9 +107,12 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	count, first := 0, fileListTop
 	switch {
 	case point.In(l.sidebar):
-		// "+ Nova" sits on the second row of the sidebar, after the border and a space.
+		// "+ Nova" follows the last visible session, indented like the session labels.
+		start, end := sessionWindow(m.active, len(m.tabs), sessionRows(l.sidebar))
+		labelX := l.sidebar.Min.X + 4
 		if _, click := msg.(tea.MouseClickMsg); click && len(m.tabs) > 0 &&
-			point.Y == l.sidebar.Min.Y+2 && point.X >= l.sidebar.Min.X+2 && point.X < l.sidebar.Min.X+8 {
+			point.Y == l.sidebar.Min.Y+shortListTop+end-start &&
+			point.X >= labelX && point.X < labelX+len(newSessionLabel) {
 			return m.key("n")
 		}
 		m.focus, panel, cursor, count, first = sessionPane, l.sidebar, &m.active, len(m.tabs), shortListTop
@@ -138,6 +152,9 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		return nil
 	}
 	rows := listRows(panel, first)
+	if panel == l.sidebar {
+		rows = sessionRows(panel)
+	}
 	line := point.Y - panel.Min.Y - first
 	if _, ok := msg.(tea.MouseClickMsg); ok && line >= 0 && line < rows {
 		index := windowStart(*cursor, rows) + line

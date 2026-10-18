@@ -186,15 +186,13 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 	focused := m.focus == sessionPane && !m.overlay()
 	p := m.colors()
 	muted := colorStyle(p.muted)
-	width, rows := rect.Dx()-4, listRows(rect, shortListTop)
+	width, rows := rect.Dx()-4, sessionRows(rect)
 	lines := []string{m.heading("Conexões", focused), ""}
 	if len(m.tabs) == 0 {
 		lines = append(lines, muted.Render("  Nenhuma"))
-	} else {
-		lines[1] = m.actionStyle(false).Render("+ Nova")
 	}
-	start := windowStart(m.active, rows)
-	for i := start; i < min(len(m.tabs), start+rows); i++ {
+	start, end := sessionWindow(m.active, len(m.tabs), rows)
+	for i := start; i < end; i++ {
 		t := m.tabs[i]
 		icon := m.sessionIcon(t)
 		if t.tunnel != nil {
@@ -202,6 +200,9 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 		}
 		label := icon + " " + safeLine(t.name)
 		lines = append(lines, m.row(label, width, i == m.active, focused))
+	}
+	if len(m.tabs) > 0 {
+		lines = append(lines, "  "+m.actionStyle(false).Render(newSessionLabel))
 	}
 	return m.box(rect, lines, focused)
 }
