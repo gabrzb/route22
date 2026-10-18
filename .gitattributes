@@ -1,0 +1,3 @@
+# Keep LF in the repository and in checkouts, so gofmt and raw string fixtures
+# behave the same on Windows runners.
+* text=auto eol=lf
