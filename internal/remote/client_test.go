@@ -57,6 +57,38 @@ func TestRequiresTrustedHostKey(t *testing.T) {
 	}
 }
 
+func TestHostOnOtherPortFallsBackToEntryWithoutPort(t *testing.T) {
+	trusted, other := publicKey(t), publicKey(t)
+	file := filepath.Join(t.TempDir(), "known_hosts")
+	lines := knownhosts.Line([]string{"server.test"}, trusted) + "\n" +
+		knownhosts.Line([]string{knownhosts.Normalize("pinned.test:4060")}, other) + "\n" +
+		knownhosts.Line([]string{"pinned.test"}, trusted) + "\n"
+	if err := os.WriteFile(file, []byte(lines), 0600); err != nil {
+		t.Fatal(err)
+	}
+	verify, err := verifyHostKeys(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := &net.TCPAddr{IP: net.IPv4(192, 0, 2, 10), Port: 4060}
+	if err := verify("server.test:4060", addr, trusted); err != nil {
+		t.Fatalf("key saved without a port refused on another port: %v", err)
+	}
+	if algorithms := preferredHostKeys(verify, "server.test:4060", addr, ssh.SupportedAlgorithms().HostKeys); algorithms[0] != ssh.KeyAlgoED25519 {
+		t.Fatalf("key saved without a port was not preferred: %v", algorithms)
+	}
+	if err := verify("server.test:4060", addr, other); err == nil {
+		t.Fatal("a different key was accepted through the entry without a port")
+	}
+	// An entry for the exact port wins over the one without a port.
+	if err := verify("pinned.test:4060", addr, trusted); err == nil {
+		t.Fatal("the entry for the exact port was ignored")
+	}
+	if err := verify("pinned.test:4060", addr, other); err != nil {
+		t.Fatalf("key saved for the exact port refused: %v", err)
+	}
+}
+
 func TestSavedConnectionPromptsForPasswordWhenOffered(t *testing.T) {
 	t.Setenv("SSH_AUTH_SOCK", "")
 	methods, socket, err := authentication(context.Background(), Options{PromptForPassword: true}, new(bool))
