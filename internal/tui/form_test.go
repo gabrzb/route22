@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"ssh-client/internal/settings"
+	"ssh-client/internal/tui/theme"
 )
 
 func TestConfirmationRespondsToClicksOnItsButtons(t *testing.T) {
@@ -141,14 +142,14 @@ func TestDownArrowReachesTheSubmitButton(t *testing.T) {
 func TestCancelButtonIsRedInEveryTheme(t *testing.T) {
 	m := &Model{width: 80, height: 24}
 	m.connectForm(settings.Profile{})
-	for m.theme = range themes {
+	for m.theme = range theme.All {
 		for _, focused := range []bool{false, true} {
 			cancel := m.modalButton(dialogCancel, "Cancelar", focused).GetContent()
 			submit := m.modalButton(dialogSubmit, "Conectar", focused).GetContent()
-			red := colorStyle(m.colors().error).Render("x")
+			red := theme.Style(m.colors().Error).Render("x")
 			code := red[:strings.Index(red, "x")]
 			if code == "" || !strings.Contains(cancel, code) || strings.Contains(submit, code) {
-				t.Fatalf("theme %q focused=%v: only Cancel should be red", themes[m.theme].name, focused)
+				t.Fatalf("theme %q focused=%v: only Cancel should be red", theme.All[m.theme].Name, focused)
 			}
 		}
 	}

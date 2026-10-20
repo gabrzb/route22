@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"ssh-client/internal/settings"
+	"ssh-client/internal/tui/theme"
 )
 
 func profileEndpoint(p settings.Profile) string {
@@ -83,7 +84,7 @@ func (m *Model) openProfiles() tea.Cmd {
 	m.profileSearch.Prompt = "/ "
 	m.profileSearch.Placeholder = "Buscar por alias, host ou usuário"
 	m.profileSearch.CharLimit = 256
-	m.profileSearch.SetStyles(inputStyles(m.colors()))
+	m.profileSearch.SetStyles(theme.InputStyles(m.colors()))
 	m.resizeProfileSearch()
 	return m.profileSearch.Focus()
 }

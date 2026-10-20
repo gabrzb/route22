@@ -6,6 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"ssh-client/internal/tui/theme"
 )
 
 const AppName = "Route22"
@@ -58,7 +60,7 @@ var exhaust = []string{
 
 func (m *Model) launchView() tea.View {
 	p := m.colors()
-	title := colorStyle(p.accent).Bold(true).Render(AppName)
+	title := theme.Style(p.Accent).Bold(true).Render(AppName)
 	width, height := max(1, m.width), max(1, m.height)
 	const captionRows = 3
 	body := strings.Split(spacecraft, "\n")
@@ -83,7 +85,7 @@ func (m *Model) launchView() tea.View {
 
 	rows := make([]string, height)
 	left := strings.Repeat(" ", (width-shipWidth)/2)
-	rocketStyle, flameStyle := colorStyle(p.accent), colorStyle(p.muted)
+	rocketStyle, flameStyle := theme.Style(p.Accent), theme.Style(p.Muted)
 	for i, line := range ship {
 		y := top + i
 		if y < 0 {

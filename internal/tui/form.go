@@ -13,6 +13,7 @@ import (
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
 	"ssh-client/internal/sftp"
+	"ssh-client/internal/tui/theme"
 )
 
 type field struct {
@@ -237,19 +238,8 @@ func connection(values []string) (remote.Options, settings.Profile, error) {
 	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField])}, err
 }
 
-func inputStyles(p palette) textinput.Styles {
-	text := colorStyle(nil)
-	placeholder := colorStyle(p.muted).Faint(true)
-	prompt := colorStyle(p.accent).Bold(true)
-	return textinput.Styles{
-		Focused: textinput.StyleState{Text: text, Placeholder: placeholder, Prompt: prompt},
-		Blurred: textinput.StyleState{Text: text, Placeholder: placeholder, Prompt: prompt},
-		Cursor:  textinput.CursorStyle{Shape: tea.CursorBlock},
-	}
-}
-
-func (f *form) setStyles(p palette) {
-	styles := inputStyles(p)
+func (f *form) setStyles(p theme.Palette) {
+	styles := theme.InputStyles(p)
 	for i := range f.fields {
 		f.fields[i].input.SetStyles(styles)
 	}

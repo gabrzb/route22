@@ -9,6 +9,7 @@ import (
 
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
+	"ssh-client/internal/tui/theme"
 )
 
 // sessionActionRow is where actions start: border, heading, status, detail and a gap.
@@ -150,10 +151,10 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	}
 	p := m.colors()
 	focused := m.focus == sessionActionsFocus
-	muted := colorStyle(p.muted)
+	muted := theme.Style(p.Muted)
 	lines := []string{m.heading(title, focused), muted.Render(status), muted.Render(safeLine(detail)), ""}
 	if t != nil && t.tunnel != nil {
-		lines[1] += colorStyle(p.accent).Bold(true).Render(" · Túnel ativo")
+		lines[1] += theme.Style(p.Accent).Bold(true).Render(" · Túnel ativo")
 	}
 	actions := m.sessionActions()
 	selected := m.selectedAction(actions)
@@ -161,7 +162,7 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	start := windowStart(selected, rows)
 	if len(actions) > rows {
 		position := strconv.Itoa(selected+1) + "/" + strconv.Itoa(len(actions))
-		lines[0] = align(lines[0], colorStyle(p.muted).Render(position), rect.Dx()-4)
+		lines[0] = align(lines[0], theme.Style(p.Muted).Render(position), rect.Dx()-4)
 	}
 	for i := start; i < min(len(actions), start+rows); i++ {
 		action := actions[i]

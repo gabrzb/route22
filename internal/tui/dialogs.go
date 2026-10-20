@@ -8,6 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"ssh-client/internal/tui/theme"
 )
 
 const (
@@ -54,7 +56,7 @@ func (m *Model) modal(l layout) *lipgloss.Compositor {
 func (m *Model) dialogBody(width, rows int) (lines []string, fieldAt []int) {
 	f := m.form
 	p := m.colors()
-	muted := colorStyle(p.muted)
+	muted := theme.Style(p.Muted)
 	title := safeLine(f.title)
 	if f.isConfirmation() {
 		title += "?"
@@ -84,7 +86,7 @@ func (m *Model) dialogBody(width, rows int) (lines []string, fieldAt []int) {
 			field := f.fields[i]
 			label, style := "  "+field.label, muted
 			if i == f.focus {
-				label, style = "› "+field.label, colorStyle(p.accent).Bold(true)
+				label, style = "› "+field.label, theme.Style(p.Accent).Bold(true)
 			}
 			if fieldHeight == 1 {
 				pad := strings.Repeat(" ", max(1, formLabelWidth-ansi.StringWidth(label)))
@@ -97,7 +99,7 @@ func (m *Model) dialogBody(width, rows int) (lines []string, fieldAt []int) {
 		}
 	}
 	if f.err != nil {
-		lines = append(lines, colorStyle(p.error).Bold(true).Render(safeLine(f.err.Error())))
+		lines = append(lines, theme.Style(p.Error).Bold(true).Render(safeLine(f.err.Error())))
 	}
 	fieldAt = make([]int, len(lines))
 	for line := range fieldAt {
@@ -112,14 +114,14 @@ func (m *Model) dialogBody(width, rows int) (lines []string, fieldAt []int) {
 
 func (m *Model) modalButton(id, label string, highlighted bool) *lipgloss.Layer {
 	p := m.colors()
-	border, buttonColor := lipgloss.RoundedBorder(), p.muted
+	border, buttonColor := lipgloss.RoundedBorder(), p.Muted
 	if highlighted {
-		border, buttonColor = lipgloss.ThickBorder(), p.accent
+		border, buttonColor = lipgloss.ThickBorder(), p.Accent
 	}
 	if id == dialogCancel {
-		buttonColor = p.error
+		buttonColor = p.Error
 	}
-	style := colorStyle(buttonColor).Bold(highlighted).Border(border).Padding(0, 2)
+	style := theme.Style(buttonColor).Bold(highlighted).Border(border).Padding(0, 2)
 	if buttonColor != nil {
 		style = style.BorderForeground(buttonColor)
 	}
@@ -153,7 +155,7 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 }
 
 func (m *Model) profilesView(rect image.Rectangle) string {
-	muted := colorStyle(m.colors().muted)
+	muted := theme.Style(m.colors().Muted)
 	width, rows := rect.Dx()-4, listRows(rect, shortListTop)
 	matches := m.visibleProfiles()
 	heading := m.heading("Servidores salvos", true)

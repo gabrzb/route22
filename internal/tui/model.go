@@ -16,6 +16,7 @@ import (
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
 	"ssh-client/internal/sftp"
+	"ssh-client/internal/tui/theme"
 )
 
 type tab struct {
@@ -80,18 +81,13 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 	for _, session := range sessions {
 		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
 	}
-	for i, theme := range themes {
-		if theme.name == name {
-			m.theme = i
-			break
-		}
-	}
+	m.theme = theme.Index(name)
 	return m, nil
 }
 
 func (m *Model) Init() tea.Cmd {
 	m.launchFrame = 1
-	if m.theme != 0 {
+	if theme.All[m.theme].Colored() {
 		return tea.Batch(nextLaunchFrame(), tea.RequestBackgroundColor)
 	}
 	return nextLaunchFrame()
@@ -263,7 +259,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.help != nil {
 			m.resizeHelp()
 		}
-		m.profileSearch.SetStyles(inputStyles(m.colors()))
+		m.profileSearch.SetStyles(theme.InputStyles(m.colors()))
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		if m.form != nil {
@@ -489,13 +485,13 @@ func (m *Model) key(key string) tea.Cmd {
 	case "q":
 		return tea.Quit
 	case "t":
-		m.theme = (m.theme + 1) % len(themes)
-		err := m.store.SaveTheme(themes[m.theme].name)
+		m.theme = (m.theme + 1) % len(theme.All)
+		err := m.store.SaveTheme(theme.All[m.theme].Name)
 		m.reportSettings(err)
 		if err == nil {
-			m.settingsNotice = newNotice("Tema: "+themes[m.theme].name, nil)
+			m.settingsNotice = newNotice("Tema: "+theme.All[m.theme].Name, nil)
 		}
-		if m.theme != 0 {
+		if theme.All[m.theme].Colored() {
 			return tea.RequestBackgroundColor
 		}
 	case "tab", "shift+tab", "[", "]":

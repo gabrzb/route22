@@ -73,6 +73,7 @@ O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do u
 
 - `cmd/route22` inicia a aplicação.
 - `internal/tui` contém as abas, os formulários e a interface.
+  - `internal/tui/theme` define os temas e os estilos derivados deles.
 - `internal/remote` cuida do transporte SSH, do shell e das transferências.
 - `internal/sftp` implementa as operações SFTP v3 usadas pelo navegador.
 - `internal/settings` persiste perfis e preferências no SQLite.
