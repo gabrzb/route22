@@ -11,10 +11,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"ssh-client/internal/remote"
+	"ssh-client/internal/tui/filelist"
 )
 
 type localBrowser struct {
-	metadata        map[int]fileMetadata
+	metadata        map[int]filelist.Metadata
 	listing         uint64
 	metadataPending bool
 	dir             string
@@ -104,7 +105,7 @@ func (m *Model) finishLocal(msg localResult) tea.Cmd {
 			}
 			l.dir, l.entries = msg.dir, msg.entries
 			l.listing++
-			l.metadata = make(map[int]fileMetadata)
+			l.metadata = make(map[int]filelist.Metadata)
 			l.cursor = min(l.cursor, max(0, len(l.entries)-1))
 		case msg.title != "" && m.browsing() && m.focus == localPane:
 			m.openPreview(msg.title, msg.content, msg.truncated)
@@ -183,4 +184,50 @@ func (m *Model) localGotoForm(value string) tea.Cmd {
 			}
 			return m.loadLocal(target), nil
 		})})
+}
+
+type localMetadataResult struct {
+	listing uint64
+	entries map[int]filelist.Metadata
+}
+
+func (m *Model) loadVisibleLocalMetadata() tea.Cmd {
+	l := &m.local
+	if !m.browsing() || m.overlay() || !m.fitsTerminal() || l.busy || l.metadataPending || len(l.entries) == 0 {
+		return nil
+	}
+
+	rect := m.layout().local
+	rows := listRows(rect, fileListTop)
+	start := windowStart(l.cursor, rows)
+	end := min(len(l.entries), start+rows)
+	if rect.Dx()-4 < filelist.MinWidth {
+		start, end = l.cursor, l.cursor+1
+	}
+
+	const batchSize = 64
+	var pending map[int]os.DirEntry
+	for i := start; i < end && len(pending) < batchSize; i++ {
+		if _, cached := l.metadata[i]; !cached {
+			if pending == nil {
+				pending = make(map[int]os.DirEntry)
+			}
+			pending[i] = l.entries[i]
+		}
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	if l.metadata == nil {
+		l.metadata = make(map[int]filelist.Metadata)
+	}
+	l.metadataPending = true
+	listing := l.listing
+	return func() tea.Msg {
+		result := localMetadataResult{listing: listing, entries: make(map[int]filelist.Metadata, len(pending))}
+		for index, entry := range pending {
+			result.entries[index] = filelist.Local(entry)
+		}
+		return result
+	}
 }

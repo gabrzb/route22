@@ -11,6 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"ssh-client/internal/tui/filelist"
 	"ssh-client/internal/tui/theme"
 )
 
@@ -225,25 +226,14 @@ func entryLabel(name string, dir, regular bool) string {
 	}
 }
 
-func fileColumns(name string, l fileLabels, date, permissions bool, width int) string {
-	right := fmt.Sprintf("%7s", l.size)
-	if date {
-		right += fmt.Sprintf(" %12s", l.modified)
-	}
-	if permissions {
-		right += fmt.Sprintf(" %4s", l.permissions)
-	}
-	return align(name, right, width)
-}
-
-func (m *Model) fileHeader(title, dir string, count, width int, focused bool, selected fileMetadata) []string {
+func (m *Model) fileHeader(title, dir string, count, width int, focused bool, selected filelist.Metadata) []string {
 	muted := theme.Style(m.colors().Muted)
 	columns := "  Nome"
-	if width >= fileColumnsMinWidth {
-		date, permissions := metadataColumns(width)
-		columns = fileColumns(columns, fileLabels{"Tamanho", "Modificado", "Perm"}, date, permissions, width)
+	if width >= filelist.MinWidth {
+		date, permissions := filelist.VisibleColumns(width)
+		columns = align(columns, filelist.Header.Columns(date, permissions), width)
 	} else if count > 0 {
-		columns = selected.detailLine(width)
+		columns = selected.Detail(width)
 	}
 	return []string{
 		m.withCount(m.heading(title, focused), count, width),
@@ -252,26 +242,12 @@ func (m *Model) fileHeader(title, dir string, count, width int, focused bool, se
 	}
 }
 
-func (m *Model) fileRow(label string, metadata fileMetadata, width int, selected, focused bool) string {
-	if width >= fileColumnsMinWidth {
-		date, permissions := metadataColumns(width)
-		label = fileColumns(label, metadata.labels(time.Now()), date, permissions, width-2)
+func (m *Model) fileRow(label string, metadata filelist.Metadata, width int, selected, focused bool) string {
+	if width >= filelist.MinWidth {
+		date, permissions := filelist.VisibleColumns(width)
+		label = align(label, metadata.Labels(time.Now()).Columns(date, permissions), width-2)
 	}
 	return m.row(label, width, selected, focused)
-}
-
-func fileSize(size uint64) string {
-	if size < 1024 {
-		return fmt.Sprintf("%d B", size)
-	}
-	value := float64(size) / 1024
-	for _, unit := range []string{"KiB", "MiB", "GiB", "TiB", "PiB"} {
-		if value < 1024 {
-			return strings.Replace(fmt.Sprintf("%.1f %s", value, unit), ".", ",", 1)
-		}
-		value /= 1024
-	}
-	return strings.Replace(fmt.Sprintf("%.1f EiB", value), ".", ",", 1)
 }
 
 func (m *Model) localView(rect image.Rectangle) string {
@@ -302,9 +278,9 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	t := m.current()
 	focused := m.focus == remotePane
 	width, rows := rect.Dx()-4, listRows(rect, fileListTop)
-	selected := fileMetadata{}
+	selected := filelist.Metadata{}
 	if len(t.entries) > 0 {
-		selected = remoteMetadata(t.entries[t.cursor])
+		selected = filelist.Remote(t.entries[t.cursor])
 	}
 	lines := m.fileHeader("Remoto", t.dir, len(t.entries), width, focused, selected)
 	switch {
@@ -319,7 +295,7 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	for i := start; i < min(len(t.entries), start+rows); i++ {
 		entry := t.entries[i]
 		label := entryLabel(entry.Name, entry.IsDir(), entry.IsFile())
-		lines = append(lines, m.fileRow(label, remoteMetadata(entry), width, i == t.cursor, focused))
+		lines = append(lines, m.fileRow(label, filelist.Remote(entry), width, i == t.cursor, focused))
 	}
 	return m.box(rect, lines, focused)
 }
