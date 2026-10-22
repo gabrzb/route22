@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"ssh-client/internal/settings"
+	"ssh-client/internal/tui/theme"
 )
 
 func TestConfirmationRespondsToClicksOnItsButtons(t *testing.T) {
@@ -47,12 +48,12 @@ func TestDataFormOverlaysWorkspaceAndKeepsButtonsAfterResize(t *testing.T) {
 
 	m.Update(tea.WindowSizeMsg{Width: minWidth, Height: minHeight})
 	clickModalButton(t, m, "Conectar")
-	if m.form == nil || m.form.err == nil {
+	if m.form == nil || m.form.Err == nil {
 		t.Fatal("clicking Connect should validate the incomplete form")
 	}
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
 	if screen := ansi.Strip(m.View().Content); !strings.Contains(screen, "Senha ou passphrase") ||
-		!strings.Contains(screen, m.form.err.Error()) {
+		!strings.Contains(screen, m.form.Err.Error()) {
 		t.Fatal("the focused field and validation error should both remain visible at the minimum size")
 	}
 
@@ -87,10 +88,10 @@ func TestFormArrowKeysMoveBetweenFields(t *testing.T) {
 	send(tea.KeyUp, "")
 	send('!', "!")
 
-	if got := m.form.fields[hostField].input.Value(); got != "proXd" {
+	if got := m.form.Fields[hostField].Value(); got != "proXd" {
 		t.Fatalf("the down arrow or text cursor sent input to the wrong place: %q", got)
 	}
-	if got := m.form.fields[aliasField].input.Value(); got != "Produção!" {
+	if got := m.form.Fields[aliasField].Value(); got != "Produção!" {
 		t.Fatalf("the up arrow did not return to the alias field: %q", got)
 	}
 }
@@ -125,15 +126,15 @@ func TestFormButtonsCanBeChosenWithTheKeyboard(t *testing.T) {
 func TestDownArrowReachesTheSubmitButton(t *testing.T) {
 	m := &Model{width: 80, height: 24}
 	m.connectForm(settings.Profile{Port: "22"})
-	submit := len(m.form.fields) + 1
-	for range len(m.form.fields) + 2 {
+	submit := len(m.form.Fields) + 1
+	for range len(m.form.Fields) + 2 {
 		m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
 	}
-	if m.form.focus != submit {
-		t.Fatalf("focus = %d, want the submit button (%d)", m.form.focus, submit)
+	if m.form.Focus() != submit {
+		t.Fatalf("focus = %d, want the submit button (%d)", m.form.Focus(), submit)
 	}
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
-	if m.form.focus != len(m.form.fields)-1 {
+	if m.form.Focus() != len(m.form.Fields)-1 {
 		t.Fatal("the up arrow should return from the buttons to the last field")
 	}
 }
@@ -141,14 +142,14 @@ func TestDownArrowReachesTheSubmitButton(t *testing.T) {
 func TestCancelButtonIsRedInEveryTheme(t *testing.T) {
 	m := &Model{width: 80, height: 24}
 	m.connectForm(settings.Profile{})
-	for m.theme = range themes {
+	for m.theme = range theme.All {
 		for _, focused := range []bool{false, true} {
 			cancel := m.modalButton(dialogCancel, "Cancelar", focused).GetContent()
 			submit := m.modalButton(dialogSubmit, "Conectar", focused).GetContent()
-			red := colorStyle(m.colors().error).Render("x")
+			red := theme.Style(m.colors().Error).Render("x")
 			code := red[:strings.Index(red, "x")]
 			if code == "" || !strings.Contains(cancel, code) || strings.Contains(submit, code) {
-				t.Fatalf("theme %q focused=%v: only Cancel should be red", themes[m.theme].name, focused)
+				t.Fatalf("theme %q focused=%v: only Cancel should be red", theme.All[m.theme].Name, focused)
 			}
 		}
 	}
@@ -167,18 +168,18 @@ func TestClickingFormFields(t *testing.T) {
 		}
 		t.Fatalf("%q is not on screen", text)
 	}
-	save := len(m.form.fields) - 1
+	save := len(m.form.Fields) - 1
 
 	click("Salvar senha")
-	if m.form.fields[save].checked || m.form.focus != save {
+	if m.form.Fields[save].Checked() || m.form.Focus() != save {
 		t.Fatal("clicking the checkbox should focus and uncheck it")
 	}
 	click("[ ]")
-	if !m.form.fields[save].checked {
+	if !m.form.Fields[save].Checked() {
 		t.Fatal("clicking the box itself should check it again")
 	}
 	click("Host")
-	if m.form.focus != hostField || !m.form.fields[save].checked {
+	if m.form.Focus() != hostField || !m.form.Fields[save].Checked() {
 		t.Fatal("clicking a text field should focus it and leave the checkbox alone")
 	}
 }

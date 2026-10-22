@@ -16,6 +16,8 @@ import (
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
 	"ssh-client/internal/sftp"
+	"ssh-client/internal/tui/form"
+	"ssh-client/internal/tui/theme"
 )
 
 type tab struct {
@@ -61,7 +63,7 @@ type Model struct {
 	width          int
 	height         int
 	theme          int
-	form           *form
+	form           *form.Form
 	preview        *viewport.Model
 	title          string
 	help           *viewport.Model
@@ -80,18 +82,13 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 	for _, session := range sessions {
 		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
 	}
-	for i, theme := range themes {
-		if theme.name == name {
-			m.theme = i
-			break
-		}
-	}
+	m.theme = theme.Index(name)
 	return m, nil
 }
 
 func (m *Model) Init() tea.Cmd {
 	m.launchFrame = 1
-	if m.theme != 0 {
+	if theme.All[m.theme].Colored() {
 		return tea.Batch(nextLaunchFrame(), tea.RequestBackgroundColor)
 	}
 	return nextLaunchFrame()
@@ -258,16 +255,16 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case tea.BackgroundColorMsg:
 		m.lightTerminal = !msg.IsDark()
 		if m.form != nil {
-			m.form.setStyles(m.colors())
+			m.form.SetStyles(m.colors())
 		}
 		if m.help != nil {
 			m.resizeHelp()
 		}
-		m.profileSearch.SetStyles(inputStyles(m.colors()))
+		m.profileSearch.SetStyles(theme.InputStyles(m.colors()))
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		if m.form != nil {
-			m.form.resize(m.modalWidth() - 4)
+			m.form.Resize(m.modalWidth() - 4)
 		}
 		if m.preview != nil {
 			m.resizeViewport(m.preview)
@@ -313,7 +310,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 						label = "Passphrase da chave"
 					}
 					cmd := m.credentialForm(t, label, msg.forward)
-					m.form.err = errors.New("a senha não foi aceita, digite novamente")
+					m.form.Err = errors.New("a senha não foi aceita, digite novamente")
 					return cmd
 				}
 			}
@@ -466,9 +463,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		if m.form != nil {
-			if in := m.form.focusedInput(); in != nil {
-				var cmd tea.Cmd
-				*in, cmd = in.Update(msg)
+			if cmd, handled := m.form.Paste(msg); handled {
 				return cmd
 			}
 		}
@@ -489,13 +484,13 @@ func (m *Model) key(key string) tea.Cmd {
 	case "q":
 		return tea.Quit
 	case "t":
-		m.theme = (m.theme + 1) % len(themes)
-		err := m.store.SaveTheme(themes[m.theme].name)
+		m.theme = (m.theme + 1) % len(theme.All)
+		err := m.store.SaveTheme(theme.All[m.theme].Name)
 		m.reportSettings(err)
 		if err == nil {
-			m.settingsNotice = newNotice("Tema: "+themes[m.theme].name, nil)
+			m.settingsNotice = newNotice("Tema: "+theme.All[m.theme].Name, nil)
 		}
-		if m.theme != 0 {
+		if theme.All[m.theme].Colored() {
 			return tea.RequestBackgroundColor
 		}
 	case "tab", "shift+tab", "[", "]":
@@ -545,8 +540,8 @@ func (m *Model) key(key string) tea.Cmd {
 		}
 	case "x":
 		if t != nil && (t.conn != nil || t.busy) {
-			return m.start(&form{title: "Desconectar sessão",
-				onSubmit: func([]string) (tea.Cmd, error) {
+			return m.start(&form.Form{Title: "Desconectar sessão",
+				OnSubmit: func([]string) (tea.Cmd, error) {
 					t.disconnect()
 					t.report("Sessão desconectada", nil)
 					return nil, nil
@@ -641,8 +636,8 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	case "enter":
 		return m.resumeSession(t)
 	case "delete":
-		return m.start(&form{title: "Excluir sessão e perfil salvo",
-			onSubmit: func([]string) (tea.Cmd, error) {
+		return m.start(&form.Form{Title: "Excluir sessão e perfil salvo",
+			OnSubmit: func([]string) (tea.Cmd, error) {
 				if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
 					return nil, err
 				}

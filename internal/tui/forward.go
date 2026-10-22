@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"ssh-client/internal/remote"
+	"ssh-client/internal/tui/form"
 )
 
 type forwardStopped struct {
@@ -27,16 +28,15 @@ func (m *Model) toggleForward(t *tab) tea.Cmd {
 	if t.busy {
 		return nil
 	}
-	return m.start(&form{
-		session:     t,
-		title:       "Abrir túnel TCP",
-		submitLabel: "Abrir túnel",
-		fields: []field{
-			input("Porta local", "", false),
-			input("Host de destino", "127.0.0.1", false),
-			input("Porta de destino", "", false),
+	return m.start(&form.Form{
+		Title:       "Abrir túnel TCP",
+		SubmitLabel: "Abrir túnel",
+		Fields: []form.Field{
+			form.Input("Porta local", "", false),
+			form.Input("Host de destino", "127.0.0.1", false),
+			form.Input("Porta de destino", "", false),
 		},
-		onSubmit: func(values []string) (tea.Cmd, error) {
+		OnSubmit: func(values []string) (tea.Cmd, error) {
 			forward, err := remote.NewForward(values[0], values[1], values[2])
 			if err != nil {
 				return nil, err

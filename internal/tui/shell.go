@@ -10,6 +10,7 @@ import (
 
 	"ssh-client/internal/remote"
 	"ssh-client/internal/terminal"
+	"ssh-client/internal/tui/shellkeys"
 )
 
 type shellPane struct {
@@ -139,7 +140,7 @@ func (m *Model) shellKey(key tea.KeyPressMsg) {
 		return
 	}
 	if t.shell.screen != nil && m.fitsTerminal() {
-		m.sendShell(terminalKey(key.Key(), t.shell.screen.ApplicationCursor))
+		m.sendShell(shellkeys.Encode(key.Key(), t.shell.screen.ApplicationCursor))
 	}
 }
 

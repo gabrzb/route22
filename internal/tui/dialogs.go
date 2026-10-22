@@ -8,6 +8,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"ssh-client/internal/tui/form"
+	"ssh-client/internal/tui/theme"
 )
 
 const (
@@ -36,14 +39,12 @@ func (m *Model) modal(l layout) *lipgloss.Compositor {
 	lines = append(lines, "", "", "", "")
 	frame := lipgloss.NewLayer(m.box(rect, lines, true)).X(rect.Min.X).Y(rect.Min.Y)
 
-	cancelLabel, submitLabel := "Cancelar", f.submitLabel
-	cancelFocused, submitFocused := f.focus == len(f.fields), f.focus == len(f.fields)+1
-	if f.isConfirmation() {
+	cancelLabel, submitLabel := "Cancelar", f.SubmitLabel
+	if f.IsConfirmation() {
 		cancelLabel, submitLabel = "Não", "Sim"
-		cancelFocused, submitFocused = !f.confirmYes, f.confirmYes
 	}
-	cancel := m.modalButton(dialogCancel, cancelLabel, cancelFocused)
-	submit := m.modalButton(dialogSubmit, submitLabel, submitFocused)
+	cancel := m.modalButton(dialogCancel, cancelLabel, f.CancelFocused())
+	submit := m.modalButton(dialogSubmit, submitLabel, f.SubmitFocused())
 	const gap = 2
 	buttonX := rect.Min.X + (width-cancel.Width()-submit.Width()-gap)/2
 	cancel.X(buttonX).Y(rect.Max.Y - cancel.Height() - 1)
@@ -54,50 +55,50 @@ func (m *Model) modal(l layout) *lipgloss.Compositor {
 func (m *Model) dialogBody(width, rows int) (lines []string, fieldAt []int) {
 	f := m.form
 	p := m.colors()
-	muted := colorStyle(p.muted)
-	title := safeLine(f.title)
-	if f.isConfirmation() {
+	muted := theme.Style(p.Muted)
+	title := safeLine(f.Title)
+	if f.IsConfirmation() {
 		title += "?"
 	}
 	lines = []string{m.heading(title, true)}
 	owner := map[int]int{}
 	fieldHeight := 1
-	if !formColumns(width) {
+	if !form.Inline(width) {
 		fieldHeight = 2
 	}
 	errorRows := 0
-	if f.err != nil {
+	if f.Err != nil {
 		errorRows = 1
 	}
-	if !f.isConfirmation() && rows-len(lines)-errorRows-1 >= len(f.fields)*fieldHeight {
+	if !f.IsConfirmation() && rows-len(lines)-errorRows-1 >= len(f.Fields)*fieldHeight {
 		lines = append(lines, "")
 	}
-	if !f.isConfirmation() {
+	if !f.IsConfirmation() {
 		visible := (rows - len(lines) - errorRows) / fieldHeight
-		fieldIndex := min(f.focus, len(f.fields)-1)
-		if len(f.fields) > visible {
-			position := muted.Render(fmt.Sprintf("%d/%d", fieldIndex+1, len(f.fields)))
+		fieldIndex := min(f.Focus(), len(f.Fields)-1)
+		if len(f.Fields) > visible {
+			position := muted.Render(fmt.Sprintf("%d/%d", fieldIndex+1, len(f.Fields)))
 			lines[0] = align(lines[0], position, width)
 		}
 		start := windowStart(fieldIndex, visible)
-		for i := start; i < min(len(f.fields), start+visible); i++ {
-			field := f.fields[i]
-			label, style := "  "+field.label, muted
-			if i == f.focus {
-				label, style = "› "+field.label, colorStyle(p.accent).Bold(true)
+		for i := start; i < min(len(f.Fields), start+visible); i++ {
+			field := f.Fields[i]
+			label, style := "  "+field.Label, muted
+			if i == f.Focus() {
+				label, style = "› "+field.Label, theme.Style(p.Accent).Bold(true)
 			}
 			if fieldHeight == 1 {
-				pad := strings.Repeat(" ", max(1, formLabelWidth-ansi.StringWidth(label)))
-				lines = append(lines, style.Render(label)+pad+field.view())
+				pad := strings.Repeat(" ", max(1, form.LabelWidth-ansi.StringWidth(label)))
+				lines = append(lines, style.Render(label)+pad+field.View())
 				owner[len(lines)-1] = i
 			} else {
-				lines = append(lines, style.Render(label), "  "+field.view())
+				lines = append(lines, style.Render(label), "  "+field.View())
 				owner[len(lines)-2], owner[len(lines)-1] = i, i
 			}
 		}
 	}
-	if f.err != nil {
-		lines = append(lines, colorStyle(p.error).Bold(true).Render(safeLine(f.err.Error())))
+	if f.Err != nil {
+		lines = append(lines, theme.Style(p.Error).Bold(true).Render(safeLine(f.Err.Error())))
 	}
 	fieldAt = make([]int, len(lines))
 	for line := range fieldAt {
@@ -112,14 +113,14 @@ func (m *Model) dialogBody(width, rows int) (lines []string, fieldAt []int) {
 
 func (m *Model) modalButton(id, label string, highlighted bool) *lipgloss.Layer {
 	p := m.colors()
-	border, buttonColor := lipgloss.RoundedBorder(), p.muted
+	border, buttonColor := lipgloss.RoundedBorder(), p.Muted
 	if highlighted {
-		border, buttonColor = lipgloss.ThickBorder(), p.accent
+		border, buttonColor = lipgloss.ThickBorder(), p.Accent
 	}
 	if id == dialogCancel {
-		buttonColor = p.error
+		buttonColor = p.Error
 	}
-	style := colorStyle(buttonColor).Bold(highlighted).Border(border).Padding(0, 2)
+	style := theme.Style(buttonColor).Bold(highlighted).Border(border).Padding(0, 2)
 	if buttonColor != nil {
 		style = style.BorderForeground(buttonColor)
 	}
@@ -132,7 +133,6 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 	}
 	switch m.modal(m.layout()).Hit(mouse.X, mouse.Y).ID() {
 	case dialogSubmit:
-		m.form.confirmYes = m.form.isConfirmation()
 		return m.submit(m.form)
 	case dialogCancel:
 		m.form = nil
@@ -143,17 +143,13 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 		if mouse.X <= rect.Min.X || mouse.X >= rect.Max.X-1 || line < 0 || line >= len(fieldAt) || fieldAt[line] < 0 {
 			return nil
 		}
-		i := fieldAt[line]
-		if f.fields[i].checkbox {
-			f.fields[i].checked = !f.fields[i].checked
-		}
-		return f.moveFocus(i)
+		return f.Click(fieldAt[line])
 	}
 	return nil
 }
 
 func (m *Model) profilesView(rect image.Rectangle) string {
-	muted := colorStyle(m.colors().muted)
+	muted := theme.Style(m.colors().Muted)
 	width, rows := rect.Dx()-4, listRows(rect, shortListTop)
 	matches := m.visibleProfiles()
 	heading := m.heading("Servidores salvos", true)
@@ -178,24 +174,4 @@ func (m *Model) profilesView(rect image.Rectangle) string {
 		lines = append(lines, m.row(label, width, i == m.profileIndex, true))
 	}
 	return m.box(rect, lines, true)
-}
-
-func (m *Model) confirmationKey(key string) tea.Cmd {
-	f := m.form
-	switch key {
-	case "left":
-		f.confirmYes = false
-	case "right":
-		f.confirmYes = true
-	case "tab", "shift+tab":
-		f.confirmYes = !f.confirmYes
-	case "enter", "space":
-		if f.confirmYes {
-			return m.submit(f)
-		}
-		m.form = nil
-	case "esc":
-		m.form = nil
-	}
-	return nil
 }

@@ -1,4 +1,5 @@
-package tui
+// Package shellkeys encodes key presses as the bytes a remote terminal expects.
+package shellkeys
 
 import (
 	"fmt"
@@ -18,7 +19,9 @@ var numberedKeys = map[rune]int{
 	tea.KeyF9: 20, tea.KeyF10: 21, tea.KeyF11: 23, tea.KeyF12: 24,
 }
 
-func terminalKey(key tea.Key, applicationCursor bool) string {
+// Encode returns the sequence for the key, using SS3 cursor keys when the remote
+// application enabled application cursor mode. Keys without a sequence return "".
+func Encode(key tea.Key, applicationCursor bool) string {
 	modifier := 1
 	if key.Mod&tea.ModShift != 0 {
 		modifier++

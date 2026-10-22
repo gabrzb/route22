@@ -9,6 +9,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"ssh-client/internal/tui/theme"
 )
 
 var (
@@ -23,9 +25,9 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 	switch {
 	case m.help != nil:
 		return []key.Binding{scrollContent, back}, ""
-	case m.form != nil && m.form.isConfirmation():
+	case m.form != nil && m.form.IsConfirmation():
 		return []key.Binding{shortcut("← →", "Escolher"), shortcut("Enter", "OK"), shortcut("Esc", "Cancelar")}, "F1"
-	case m.form != nil && m.form.focus < len(m.form.fields) && m.form.fields[m.form.focus].checkbox:
+	case m.form != nil && m.form.CheckboxFocused():
 		return []key.Binding{shortcut("Espaço", "Marcar"), shortcut("Tab", "Mover foco"), shortcut("Enter", "OK"), shortcut("Esc", "Cancelar")}, "F1"
 	case m.form != nil:
 		return []key.Binding{shortcut("Tab", "Mover foco"), shortcut("Enter", "OK"), shortcut("Esc", "Cancelar")}, "F1"
@@ -74,14 +76,14 @@ func (m *Model) footerShortcuts() (text string, helpStart, helpEnd int) {
 	h := help.New()
 	h.ShortSeparator = " · "
 	h.Styles = help.Styles{
-		ShortKey: colorStyle(p.accent).Bold(true), ShortDesc: colorStyle(p.muted), ShortSeparator: colorStyle(p.muted),
+		ShortKey: theme.Style(p.Accent).Bold(true), ShortDesc: theme.Style(p.Muted), ShortSeparator: theme.Style(p.Muted),
 	}
 	button := ""
 	if helpKey != "" {
 		button = h.ShortHelpView([]key.Binding{shortcut(helpKey, "Ajuda")})
 	} else if m.shellFocused() {
 		// The remote shell owns '?' and function keys while it has focus.
-		button = colorStyle(p.accent).Bold(true).Render("Ajuda")
+		button = theme.Style(p.Accent).Bold(true).Render("Ajuda")
 	}
 	width := m.width
 	if button != "" {
@@ -124,11 +126,11 @@ func (m *Model) noticeLayer(l layout) *lipgloss.Layer {
 		lines[maxLines-1] = clip(lines[maxLines-1]+" …", textWidth)
 	}
 	p := m.colors()
-	c := p.accent
+	c := p.Accent
 	if n.failed {
-		c = p.error
+		c = p.Error
 	}
-	box := colorStyle(c).Border(lipgloss.RoundedBorder()).Padding(0, 1)
+	box := theme.Style(c).Border(lipgloss.RoundedBorder()).Padding(0, 1)
 	if c != nil {
 		box = box.BorderForeground(c)
 	}

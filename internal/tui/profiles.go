@@ -10,6 +10,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"ssh-client/internal/settings"
+	"ssh-client/internal/tui/form"
+	"ssh-client/internal/tui/theme"
 )
 
 func profileEndpoint(p settings.Profile) string {
@@ -83,7 +85,7 @@ func (m *Model) openProfiles() tea.Cmd {
 	m.profileSearch.Prompt = "/ "
 	m.profileSearch.Placeholder = "Buscar por alias, host ou usuário"
 	m.profileSearch.CharLimit = 256
-	m.profileSearch.SetStyles(inputStyles(m.colors()))
+	m.profileSearch.SetStyles(theme.InputStyles(m.colors()))
 	m.resizeProfileSearch()
 	return m.profileSearch.Focus()
 }
@@ -125,8 +127,8 @@ func (m *Model) profileKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.showProfiles = false
 			return m.resumeSession(t)
 		}
-		return m.start(&form{title: "Esquecer servidor salvo",
-			onSubmit: func([]string) (tea.Cmd, error) {
+		return m.start(&form.Form{Title: "Esquecer servidor salvo",
+			OnSubmit: func([]string) (tea.Cmd, error) {
 				err := m.store.DeleteProfile(p)
 				m.reportSettings(err)
 				if err != nil {

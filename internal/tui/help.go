@@ -7,6 +7,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/viewport"
 	"github.com/charmbracelet/x/ansi"
+
+	"ssh-client/internal/tui/theme"
 )
 
 var shortcutGroups = []struct {
@@ -55,10 +57,10 @@ func shortcut(label, description string) key.Binding {
 	return key.NewBinding(key.WithKeys(keys...), key.WithHelp(label, description))
 }
 
-func helpText(p palette, width int) string {
+func helpText(p theme.Palette, width int) string {
 	h := help.New()
-	keyStyle := colorStyle(p.accent).Bold(true)
-	descStyle := colorStyle(p.muted)
+	keyStyle := theme.Style(p.Accent).Bold(true)
+	descStyle := theme.Style(p.Muted)
 	h.Styles = help.Styles{FullKey: keyStyle, FullDesc: descStyle, ShortKey: keyStyle, ShortDesc: descStyle}
 
 	var sections []string

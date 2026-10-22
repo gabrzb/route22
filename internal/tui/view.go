@@ -3,7 +3,6 @@ package tui
 import (
 	"fmt"
 	"image"
-	"image/color"
 	"strings"
 	"time"
 
@@ -11,40 +10,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"ssh-client/internal/tui/filelist"
+	"ssh-client/internal/tui/theme"
 )
 
-type palette struct {
-	accent, muted, error color.Color
-}
-
-var themes = []struct {
-	name, onDark, onLight string
-}{
-	{name: "Sem tema"},
-	{"Oceano", "#70DFDC", "#09615D"},
-	{"Âmbar", "#FFD184", "#805000"},
-	{"Claro", "#8BCCFF", "#074775"},
-}
-
-func (m *Model) colors() palette {
-	theme := themes[m.theme]
-	if theme.onDark == "" {
-		// Without a theme the terminal palette decides; only errors and Cancel use ANSI red.
-		return palette{error: lipgloss.Red}
-	}
-	if m.lightTerminal {
-		return palette{lipgloss.Color(theme.onLight), lipgloss.Color("#525D66"), lipgloss.Color("#991F30")}
-	}
-	return palette{lipgloss.Color(theme.onDark), lipgloss.Color("#ABBFC7"), lipgloss.Color("#FFA6A6")}
-}
-
-func colorStyle(c color.Color) lipgloss.Style {
-	style := lipgloss.NewStyle()
-	if c != nil {
-		style = style.Foreground(c)
-	}
-	return style
-}
+func (m *Model) colors() theme.Palette { return theme.All[m.theme].Palette(m.lightTerminal) }
 
 func clip(s string, width int) string { return ansi.Truncate(s, max(1, width), "…") }
 
@@ -70,7 +41,7 @@ func (m *Model) View() tea.View {
 		title += "  /  " + safeLine(t.name)
 	}
 	header := clip(title, m.width)
-	rule := colorStyle(p.muted).Faint(true).Render(strings.Repeat("─", m.width))
+	rule := theme.Style(p.Muted).Faint(true).Render(strings.Repeat("─", m.width))
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
 	shortcuts, _, _ := m.footerShortcuts()
 	screen := header + "\n" + rule + "\n" + content + "\n" + shortcuts
@@ -112,10 +83,10 @@ func align(left, right string, width int) string {
 func (m *Model) box(rect image.Rectangle, lines []string, focused bool) string {
 	p := m.colors()
 	width, height := rect.Dx()-4, rect.Dy()-2
-	border, borderColor := lipgloss.RoundedBorder(), p.muted
+	border, borderColor := lipgloss.RoundedBorder(), p.Muted
 	if focused {
-		borderColor = p.accent
-		if p.accent == nil {
+		borderColor = p.Accent
+		if p.Accent == nil {
 			border = lipgloss.ThickBorder()
 		}
 	}
@@ -132,7 +103,7 @@ func (m *Model) box(rect image.Rectangle, lines []string, focused bool) string {
 func (m *Model) heading(title string, focused bool) string {
 	p := m.colors()
 	if focused {
-		return colorStyle(p.accent).Bold(true).Render("▸ " + title)
+		return theme.Style(p.Accent).Bold(true).Render("▸ " + title)
 	}
 	return lipgloss.NewStyle().Bold(true).Render(title)
 }
@@ -140,9 +111,9 @@ func (m *Model) heading(title string, focused bool) string {
 func (m *Model) actionStyle(danger bool) lipgloss.Style {
 	p := m.colors()
 	if danger {
-		return colorStyle(p.error).Bold(true)
+		return theme.Style(p.Error).Bold(true)
 	}
-	return colorStyle(p.accent).Bold(true)
+	return theme.Style(p.Accent).Bold(true)
 }
 
 func (m *Model) withCount(title string, count, width int) string {
@@ -150,7 +121,7 @@ func (m *Model) withCount(title string, count, width int) string {
 	if ansi.StringWidth(title)+len(total)+2 > width {
 		return title
 	}
-	return align(title, colorStyle(m.colors().muted).Render(total), width)
+	return align(title, theme.Style(m.colors().Muted).Render(total), width)
 }
 
 func (m *Model) row(label string, width int, selected, focused bool) string {
@@ -159,7 +130,7 @@ func (m *Model) row(label string, width int, selected, focused bool) string {
 	}
 	label = clip("› "+label, width)
 	if focused {
-		return colorStyle(m.colors().accent).Render(label)
+		return theme.Style(m.colors().Accent).Render(label)
 	}
 	return label
 }
@@ -185,7 +156,7 @@ func (m *Model) sessionIcon(t *tab) string {
 func (m *Model) sidebarView(rect image.Rectangle) string {
 	focused := m.focus == sessionPane && !m.overlay()
 	p := m.colors()
-	muted := colorStyle(p.muted)
+	muted := theme.Style(p.Muted)
 	width, rows := rect.Dx()-4, sessionRows(rect)
 	lines := []string{m.heading("Conexões", focused), ""}
 	if len(m.tabs) == 0 {
@@ -238,7 +209,7 @@ func (m *Model) viewportView(rect image.Rectangle, title string, v *viewport.Mod
 	title = m.heading(title, true)
 	if v.TotalLineCount() > v.VisibleLineCount() {
 		position := fmt.Sprintf("%.0f%%", 100*v.ScrollPercent())
-		title = align(title, colorStyle(m.colors().muted).Render(position), m.dialogWidth())
+		title = align(title, theme.Style(m.colors().Muted).Render(position), m.dialogWidth())
 	}
 	lines := append([]string{title, ""}, strings.Split(v.View(), "\n")...)
 	return m.box(rect, lines, true)
@@ -255,25 +226,14 @@ func entryLabel(name string, dir, regular bool) string {
 	}
 }
 
-func fileColumns(name string, l fileLabels, date, permissions bool, width int) string {
-	right := fmt.Sprintf("%7s", l.size)
-	if date {
-		right += fmt.Sprintf(" %12s", l.modified)
-	}
-	if permissions {
-		right += fmt.Sprintf(" %4s", l.permissions)
-	}
-	return align(name, right, width)
-}
-
-func (m *Model) fileHeader(title, dir string, count, width int, focused bool, selected fileMetadata) []string {
-	muted := colorStyle(m.colors().muted)
+func (m *Model) fileHeader(title, dir string, count, width int, focused bool, selected filelist.Metadata) []string {
+	muted := theme.Style(m.colors().Muted)
 	columns := "  Nome"
-	if width >= fileColumnsMinWidth {
-		date, permissions := metadataColumns(width)
-		columns = fileColumns(columns, fileLabels{"Tamanho", "Modificado", "Perm"}, date, permissions, width)
+	if width >= filelist.MinWidth {
+		date, permissions := filelist.VisibleColumns(width)
+		columns = align(columns, filelist.Header.Columns(date, permissions), width)
 	} else if count > 0 {
-		columns = selected.detailLine(width)
+		columns = selected.Detail(width)
 	}
 	return []string{
 		m.withCount(m.heading(title, focused), count, width),
@@ -282,26 +242,12 @@ func (m *Model) fileHeader(title, dir string, count, width int, focused bool, se
 	}
 }
 
-func (m *Model) fileRow(label string, metadata fileMetadata, width int, selected, focused bool) string {
-	if width >= fileColumnsMinWidth {
-		date, permissions := metadataColumns(width)
-		label = fileColumns(label, metadata.labels(time.Now()), date, permissions, width-2)
+func (m *Model) fileRow(label string, metadata filelist.Metadata, width int, selected, focused bool) string {
+	if width >= filelist.MinWidth {
+		date, permissions := filelist.VisibleColumns(width)
+		label = align(label, metadata.Labels(time.Now()).Columns(date, permissions), width-2)
 	}
 	return m.row(label, width, selected, focused)
-}
-
-func fileSize(size uint64) string {
-	if size < 1024 {
-		return fmt.Sprintf("%d B", size)
-	}
-	value := float64(size) / 1024
-	for _, unit := range []string{"KiB", "MiB", "GiB", "TiB", "PiB"} {
-		if value < 1024 {
-			return strings.Replace(fmt.Sprintf("%.1f %s", value, unit), ".", ",", 1)
-		}
-		value /= 1024
-	}
-	return strings.Replace(fmt.Sprintf("%.1f EiB", value), ".", ",", 1)
 }
 
 func (m *Model) localView(rect image.Rectangle) string {
@@ -314,9 +260,9 @@ func (m *Model) localView(rect image.Rectangle) string {
 		case l.busy:
 			lines = append(lines, "  "+m.activityIcon()+" Carregando…")
 		case l.dir != "":
-			lines = append(lines, colorStyle(m.colors().muted).Render("  Pasta vazia"))
+			lines = append(lines, theme.Style(m.colors().Muted).Render("  Pasta vazia"))
 		case l.notice.failed:
-			lines = append(lines, colorStyle(m.colors().muted).Render("  Pasta indisponível"))
+			lines = append(lines, theme.Style(m.colors().Muted).Render("  Pasta indisponível"))
 		}
 	}
 	start := windowStart(l.cursor, rows)
@@ -332,24 +278,24 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	t := m.current()
 	focused := m.focus == remotePane
 	width, rows := rect.Dx()-4, listRows(rect, fileListTop)
-	selected := fileMetadata{}
+	selected := filelist.Metadata{}
 	if len(t.entries) > 0 {
-		selected = remoteMetadata(t.entries[t.cursor])
+		selected = filelist.Remote(t.entries[t.cursor])
 	}
 	lines := m.fileHeader("Remoto", t.dir, len(t.entries), width, focused, selected)
 	switch {
 	case t.busy && t.dir == "":
 		lines = append(lines, "  "+m.activityIcon()+" Carregando…")
 	case t.dir == "":
-		lines = append(lines, colorStyle(m.colors().muted).Render("  Pasta indisponível"))
+		lines = append(lines, theme.Style(m.colors().Muted).Render("  Pasta indisponível"))
 	case len(t.entries) == 0:
-		lines = append(lines, colorStyle(m.colors().muted).Render("  Pasta vazia"))
+		lines = append(lines, theme.Style(m.colors().Muted).Render("  Pasta vazia"))
 	}
 	start := windowStart(t.cursor, rows)
 	for i := start; i < min(len(t.entries), start+rows); i++ {
 		entry := t.entries[i]
 		label := entryLabel(entry.Name, entry.IsDir(), entry.IsFile())
-		lines = append(lines, m.fileRow(label, remoteMetadata(entry), width, i == t.cursor, focused))
+		lines = append(lines, m.fileRow(label, filelist.Remote(entry), width, i == t.cursor, focused))
 	}
 	return m.box(rect, lines, focused)
 }
