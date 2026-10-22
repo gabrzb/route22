@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"ssh-client/internal/settings"
+	"ssh-client/internal/tui/form"
 	"ssh-client/internal/tui/theme"
 )
 
@@ -126,8 +127,8 @@ func (m *Model) profileKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.showProfiles = false
 			return m.resumeSession(t)
 		}
-		return m.start(&form{title: "Esquecer servidor salvo",
-			onSubmit: func([]string) (tea.Cmd, error) {
+		return m.start(&form.Form{Title: "Esquecer servidor salvo",
+			OnSubmit: func([]string) (tea.Cmd, error) {
 				err := m.store.DeleteProfile(p)
 				m.reportSettings(err)
 				if err != nil {

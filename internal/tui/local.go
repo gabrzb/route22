@@ -12,6 +12,7 @@ import (
 
 	"ssh-client/internal/remote"
 	"ssh-client/internal/tui/filelist"
+	"ssh-client/internal/tui/form"
 )
 
 type localBrowser struct {
@@ -166,15 +167,15 @@ func (m *Model) localKey(key string) tea.Cmd {
 			return nil
 		}
 		l.notice = notice{}
-		return m.start(&form{title: "Enviar " + entry.Name(),
-			onSubmit: func([]string) (tea.Cmd, error) { return m.upload(t, target) }})
+		return m.start(&form.Form{Title: "Enviar " + entry.Name(),
+			OnSubmit: func([]string) (tea.Cmd, error) { return m.upload(t, target) }})
 	}
 	return nil
 }
 
 func (m *Model) localGotoForm(value string) tea.Cmd {
-	return m.start(&form{title: "Ir para pasta local", fields: []field{input("Caminho local", value, false)},
-		onSubmit: oneValue(func(target string) (tea.Cmd, error) {
+	return m.start(&form.Form{Title: "Ir para pasta local", Fields: []form.Field{form.Input("Caminho local", value, false)},
+		OnSubmit: form.OneValue(func(target string) (tea.Cmd, error) {
 			target, err := remote.ExpandHome(target)
 			if err != nil {
 				return nil, err

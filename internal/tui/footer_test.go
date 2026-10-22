@@ -48,7 +48,7 @@ func TestFormHelpPreservesInput(t *testing.T) {
 	}
 
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
-	if m.help != nil || m.form != form || m.form.fields[aliasField].input.Value() != "Servidor local" {
+	if m.help != nil || m.form != form || m.form.Fields[aliasField].Value() != "Servidor local" {
 		t.Fatal("closing help should return to the unmodified form")
 	}
 }

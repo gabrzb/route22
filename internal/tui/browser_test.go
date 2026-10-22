@@ -29,14 +29,14 @@ func TestTransferUsesFocusedPane(t *testing.T) {
 	m.Update(m.loadLocal(local)())
 
 	m.key("f5")
-	if f := m.form; f == nil || f.title != "Enviar "+filepath.Base(source) {
+	if f := m.form; f == nil || f.Title != "Enviar "+filepath.Base(source) {
 		t.Fatalf("local copy did not choose the selected local file: %+v", f)
 	}
 	m.form = nil
 	m.key("f6")
 	m.key("f5")
-	if f := m.form; f == nil || f.title != "Baixar arquivo" ||
-		f.fields[0].input.Value() != filepath.Join(local, "baixar.txt") {
+	if f := m.form; f == nil || f.Title != "Baixar arquivo" ||
+		f.Fields[0].Value() != filepath.Join(local, "baixar.txt") {
 		t.Fatalf("remote copy did not propose the visible local folder: %+v", f)
 	}
 }
@@ -122,14 +122,14 @@ func TestEditAndDeleteSessionPersistChanges(t *testing.T) {
 	m := &Model{width: 80, height: 24, store: store, tabs: []*tab{session}}
 
 	m.key("e")
-	m.form.fields[aliasField].input.SetValue("Produção")
+	m.form.Fields[aliasField].SetValue("Produção")
 	m.submit(m.form)
 	if session.conn != conn || session.name != "Produção" {
 		t.Fatal("changing the alias should rename the active session without disconnecting")
 	}
 
 	m.key("e")
-	m.form.fields[hostField].input.SetValue("novo.test")
+	m.form.Fields[hostField].SetValue("novo.test")
 	m.submit(m.form)
 	expected := previous
 	expected.Host, expected.Alias = "novo.test", "Produção"
@@ -209,8 +209,16 @@ func TestReopensTabsInactiveWithTheirOwnAliases(t *testing.T) {
 
 	active := model.current()
 	model.Update(connected{id: active.generation, err: remote.ErrPasswordRequired, promptOnFailure: true})
-	if model.form == nil || model.form.title != "Reconectar à sessão" || model.form.session != active ||
-		len(model.form.fields) != 1 || model.form.fields[0].label != "Senha SSH" {
+	if model.form == nil || model.form.Title != "Reconectar à sessão" ||
+		len(model.form.Fields) != 1 || model.form.Fields[0].Label != "Senha SSH" {
 		t.Fatal("a server requesting a password should open only the password field")
+	}
+
+	// The form keeps acting on its own tab even if the selection moves before submit.
+	other := model.tabs[0]
+	model.active = 0
+	model.form.Fields[0].SetValue("segredo")
+	if model.submit(model.form) == nil || !active.busy || other.busy || model.form != nil {
+		t.Fatal("submitting the password should reconnect the tab that asked for it")
 	}
 }
