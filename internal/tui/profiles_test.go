@@ -100,7 +100,7 @@ func TestRefusedSavedPasswordAsksAgain(t *testing.T) {
 	session := &tab{profile: savedServers[1], generation: 1}
 	m := &Model{ctx: t.Context(), width: 80, height: 24, tabs: []*tab{session}}
 	m.Update(connected{id: 1, err: remote.ErrSecretRejected, promptOnFailure: true})
-	if m.form == nil || m.form.Fields[0].Label != "Senha SSH" || m.form.Err == nil {
+	if m.form == nil || m.form.Fields[0].Label != "SSH password" || m.form.Err == nil {
 		t.Fatal("a refused password should open the password prompt with an explanation")
 	}
 }
@@ -156,7 +156,7 @@ func TestSavePasswordCheckbox(t *testing.T) {
 		return cmd
 	}
 
-	m.credentialForm(session, "Senha SSH", nil)
+	m.credentialForm(session, "SSH password", nil)
 	if len(m.form.Fields) != 2 || !m.form.Fields[1].Checked() {
 		t.Fatal("the password prompt should offer a checked save option")
 	}
@@ -180,7 +180,7 @@ func TestSavePasswordCheckbox(t *testing.T) {
 	}
 
 	m.secrets = nil
-	m.credentialForm(session, "Senha SSH", nil)
+	m.credentialForm(session, "SSH password", nil)
 	if len(m.form.Fields) != 1 {
 		t.Fatal("without a keychain there is nothing to offer")
 	}

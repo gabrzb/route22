@@ -20,7 +20,7 @@ func TestKeyboardCanReachSessionActionsAndReturnToTabs(t *testing.T) {
 	press(tea.KeyRight)
 	press(tea.KeyDown)
 	press(tea.KeyEnter)
-	if m.form == nil || m.form.Title != "Editar configuração da sessão" ||
+	if m.form == nil || m.form.Title != "Edit session settings" ||
 		m.form.Fields[hostField].Value() != first.profile.Host {
 		t.Fatal("the keyboard should open the selected action on the current session")
 	}

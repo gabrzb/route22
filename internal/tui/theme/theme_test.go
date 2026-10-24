@@ -2,11 +2,13 @@ package theme
 
 import "testing"
 
-func TestIndexFindsSavedThemeAndFallsBackToNone(t *testing.T) {
-	if got := Index("Âmbar"); All[got].Name != "Âmbar" {
-		t.Fatalf("Index(Âmbar) = %d", got)
+func TestIndexFindsSavedThemeAndLegacyNames(t *testing.T) {
+	for _, name := range []string{"Amber", "Âmbar"} {
+		if got := Index(name); All[got].Name != "Amber" {
+			t.Fatalf("Index(%s) = %d, want Amber", name, got)
+		}
 	}
-	if got := Index("removido"); got != 0 {
+	if got := Index("removed"); got != 0 {
 		t.Fatalf("an unknown theme should fall back to %q, got %d", All[0].Name, got)
 	}
 }

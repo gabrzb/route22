@@ -22,14 +22,20 @@ type Theme struct {
 
 // All lists the themes in the order the theme key cycles through them.
 var All = []Theme{
-	{Name: "Sem tema"},
-	{"Oceano", "#70DFDC", "#09615D"},
-	{"Âmbar", "#FFD184", "#805000"},
-	{"Claro", "#8BCCFF", "#074775"},
+	{Name: "No theme"},
+	{"Ocean", "#70DFDC", "#09615D"},
+	{"Amber", "#FFD184", "#805000"},
+	{"Light", "#8BCCFF", "#074775"},
 }
+
+// legacyNames maps the Portuguese names that earlier versions saved.
+var legacyNames = map[string]string{"Sem tema": "No theme", "Oceano": "Ocean", "Âmbar": "Amber", "Claro": "Light"}
 
 // Index returns the position of the named theme, or 0 when none matches.
 func Index(name string) int {
+	if current, ok := legacyNames[name]; ok {
+		name = current
+	}
 	for i, t := range All {
 		if t.Name == name {
 			return i

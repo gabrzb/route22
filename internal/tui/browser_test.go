@@ -29,13 +29,13 @@ func TestTransferUsesFocusedPane(t *testing.T) {
 	m.Update(m.loadLocal(local)())
 
 	m.key("f5")
-	if f := m.form; f == nil || f.Title != "Enviar "+filepath.Base(source) {
+	if f := m.form; f == nil || f.Title != "Upload "+filepath.Base(source) {
 		t.Fatalf("local copy did not choose the selected local file: %+v", f)
 	}
 	m.form = nil
 	m.key("f6")
 	m.key("f5")
-	if f := m.form; f == nil || f.Title != "Baixar arquivo" ||
+	if f := m.form; f == nil || f.Title != "Download file" ||
 		f.Fields[0].Value() != filepath.Join(local, "baixar.txt") {
 		t.Fatalf("remote copy did not propose the visible local folder: %+v", f)
 	}
@@ -209,8 +209,8 @@ func TestReopensTabsInactiveWithTheirOwnAliases(t *testing.T) {
 
 	active := model.current()
 	model.Update(connected{id: active.generation, err: remote.ErrPasswordRequired, promptOnFailure: true})
-	if model.form == nil || model.form.Title != "Reconectar à sessão" ||
-		len(model.form.Fields) != 1 || model.form.Fields[0].Label != "Senha SSH" {
+	if model.form == nil || model.form.Title != "Reconnect to session" ||
+		len(model.form.Fields) != 1 || model.form.Fields[0].Label != "SSH password" {
 		t.Fatal("a server requesting a password should open only the password field")
 	}
 

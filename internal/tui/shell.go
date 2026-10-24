@@ -50,7 +50,7 @@ func (m *Model) openShell(t *tab) tea.Cmd {
 	}
 	t.shell = &shellPane{}
 	t.showShell, t.busy = true, true
-	t.report("Abrindo terminal SSH…", nil)
+	t.report("Opening SSH terminal…", nil)
 	m.focus = shellFocus
 	id, conn, ctx := t.generation, t.conn, t.ctx
 	width, height := m.shellSize()
@@ -110,7 +110,7 @@ func (m *Model) finishShell(t *tab, err error) {
 	}
 	t.shell, t.showShell = nil, false
 	if !t.busy {
-		t.report("Sessão de terminal encerrada", err)
+		t.report("Terminal session ended", err)
 	}
 }
 
@@ -150,7 +150,7 @@ func (m *Model) pasteShell(text string) {
 		return
 	}
 	if len(text) > 64<<10 {
-		t.report("", errors.New("o texto para colar no terminal excede 64 KiB"))
+		t.report("", errors.New("the text to paste into the terminal exceeds 64 KiB"))
 		return
 	}
 	if t.shell.screen.BracketedPaste {
@@ -167,11 +167,11 @@ func (m *Model) sendShell(text string) {
 }
 
 func (m *Model) shellView(t *tab, rect image.Rectangle) string {
-	lines := []string{m.heading("Terminal SSH", m.shellFocused())}
+	lines := []string{m.heading("SSH terminal", m.shellFocused())}
 	if t.shell.screen != nil {
 		lines = append(lines, strings.Split(t.shell.screen.Render(), "\n")...)
 	} else {
-		lines = append(lines, m.activityIcon()+" Abrindo terminal…")
+		lines = append(lines, m.activityIcon()+" Opening terminal…")
 	}
 	return m.box(rect, lines, m.shellFocused())
 }

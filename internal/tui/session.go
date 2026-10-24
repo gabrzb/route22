@@ -55,35 +55,35 @@ func (m *Model) resumeSession(t *tab) tea.Cmd {
 func (m *Model) sessionActions() []sessionAction {
 	t := m.current()
 	if t == nil {
-		return []sessionAction{{"Nova conexão", "n", "+"}, {"Servidores salvos", "p", "≡"}}
+		return []sessionAction{{"New connection", "n", "+"}, {"Saved servers", "p", "≡"}}
 	}
 
 	var actions []sessionAction
 	switch {
 	case t.conn != nil:
 		if t.shell != nil {
-			actions = append(actions, sessionAction{"Retomar terminal SSH", "s", ">_"})
+			actions = append(actions, sessionAction{"Resume SSH terminal", "s", ">_"})
 		} else if !t.busy {
-			actions = append(actions, sessionAction{"Abrir terminal SSH", "s", ">_"})
+			actions = append(actions, sessionAction{"Open SSH terminal", "s", ">_"})
 		}
 		if t.conn.Files != nil || !t.busy {
-			actions = append(actions, sessionAction{"Abrir SFTP", "f", "⇄"})
+			actions = append(actions, sessionAction{"Open SFTP", "f", "⇄"})
 		}
 	case !t.busy:
-		actions = append(actions, sessionAction{"Reconectar", "enter", "↻"})
+		actions = append(actions, sessionAction{"Reconnect", "enter", "↻"})
 	}
 	if !t.busy {
-		actions = append(actions, sessionAction{"Editar configuração", "e", "✎"})
+		actions = append(actions, sessionAction{"Edit settings", "e", "✎"})
 	}
 	if t.tunnel != nil {
-		actions = append(actions, sessionAction{"Encerrar túnel TCP", "l", "⊘"})
+		actions = append(actions, sessionAction{"Close TCP tunnel", "l", "⊘"})
 	} else if !t.busy {
-		actions = append(actions, sessionAction{"Abrir túnel TCP", "l", "⇢"})
+		actions = append(actions, sessionAction{"Open TCP tunnel", "l", "⇢"})
 	}
 	if t.conn != nil || t.busy {
-		actions = append(actions, sessionAction{"Desconectar", "x", "−"})
+		actions = append(actions, sessionAction{"Disconnect", "x", "−"})
 	}
-	return append(actions, sessionAction{"Excluir sessão", "delete", "×"})
+	return append(actions, sessionAction{"Delete session", "delete", "×"})
 }
 
 func (m *Model) selectedAction(actions []sessionAction) int {
@@ -132,16 +132,16 @@ func (m *Model) activateSessionAction(action sessionAction) tea.Cmd {
 
 func (m *Model) sessionView(rect image.Rectangle) string {
 	t := m.current()
-	title, status, detail := "Sessões SSH", "Nenhuma sessão aberta", ""
+	title, status, detail := "SSH sessions", "No open sessions", ""
 	if t != nil {
-		title = "Sessão SSH"
+		title = "SSH session"
 		switch {
 		case t.conn != nil:
-			status = "Conectada"
+			status = "Connected"
 		case t.busy:
-			status = "Conectando"
+			status = "Connecting"
 		default:
-			status = "Desconectada"
+			status = "Disconnected"
 		}
 		status = m.sessionIcon(t) + " " + status
 		detail = profileEndpoint(t.profile)
@@ -154,7 +154,7 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	muted := theme.Style(p.Muted)
 	lines := []string{m.heading(title, focused), muted.Render(status), muted.Render(safeLine(detail)), ""}
 	if t != nil && t.tunnel != nil {
-		lines[1] += theme.Style(p.Accent).Bold(true).Render(" · Túnel ativo")
+		lines[1] += theme.Style(p.Accent).Bold(true).Render(" · Tunnel active")
 	}
 	actions := m.sessionActions()
 	selected := m.selectedAction(actions)

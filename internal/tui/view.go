@@ -32,7 +32,7 @@ func (m *Model) View() tea.View {
 	}
 	p := m.colors()
 	if !m.fitsTerminal() {
-		message := clip(fmt.Sprintf("Amplie o terminal para %d × %d.", minWidth, minHeight), m.width)
+		message := clip(fmt.Sprintf("Enlarge the terminal to %d × %d.", minWidth, minHeight), m.width)
 		return terminalView(message, false)
 	}
 	l := m.layout()
@@ -158,9 +158,9 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 	p := m.colors()
 	muted := theme.Style(p.Muted)
 	width, rows := rect.Dx()-4, sessionRows(rect)
-	lines := []string{m.heading("Conexões", focused), ""}
+	lines := []string{m.heading("Connections", focused), ""}
 	if len(m.tabs) == 0 {
-		lines = append(lines, muted.Render("  Nenhuma"))
+		lines = append(lines, muted.Render("  None"))
 	}
 	start, end := sessionWindow(m.active, len(m.tabs), rows)
 	for i := start; i < end; i++ {
@@ -185,7 +185,7 @@ func (m *Model) overlay() bool {
 func (m *Model) mainView(l layout) string {
 	switch {
 	case m.help != nil:
-		return m.viewportView(l.main, "Atalhos", m.help)
+		return m.viewportView(l.main, "Shortcuts", m.help)
 	case m.preview != nil:
 		return m.viewportView(l.main, safeLine(m.title), m.preview)
 	case m.showProfiles:
@@ -228,7 +228,7 @@ func entryLabel(name string, dir, regular bool) string {
 
 func (m *Model) fileHeader(title, dir string, count, width int, focused bool, selected filelist.Metadata) []string {
 	muted := theme.Style(m.colors().Muted)
-	columns := "  Nome"
+	columns := "  Name"
 	if width >= filelist.MinWidth {
 		date, permissions := filelist.VisibleColumns(width)
 		columns = align(columns, filelist.Header.Columns(date, permissions), width)
@@ -258,11 +258,11 @@ func (m *Model) localView(rect image.Rectangle) string {
 	if len(l.entries) == 0 {
 		switch {
 		case l.busy:
-			lines = append(lines, "  "+m.activityIcon()+" Carregando…")
+			lines = append(lines, "  "+m.activityIcon()+" Loading…")
 		case l.dir != "":
-			lines = append(lines, theme.Style(m.colors().Muted).Render("  Pasta vazia"))
+			lines = append(lines, theme.Style(m.colors().Muted).Render("  Empty folder"))
 		case l.notice.failed:
-			lines = append(lines, theme.Style(m.colors().Muted).Render("  Pasta indisponível"))
+			lines = append(lines, theme.Style(m.colors().Muted).Render("  Folder unavailable"))
 		}
 	}
 	start := windowStart(l.cursor, rows)
@@ -282,14 +282,14 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	if len(t.entries) > 0 {
 		selected = filelist.Remote(t.entries[t.cursor])
 	}
-	lines := m.fileHeader("Remoto", t.dir, len(t.entries), width, focused, selected)
+	lines := m.fileHeader("Remote", t.dir, len(t.entries), width, focused, selected)
 	switch {
 	case t.busy && t.dir == "":
-		lines = append(lines, "  "+m.activityIcon()+" Carregando…")
+		lines = append(lines, "  "+m.activityIcon()+" Loading…")
 	case t.dir == "":
-		lines = append(lines, theme.Style(m.colors().Muted).Render("  Pasta indisponível"))
+		lines = append(lines, theme.Style(m.colors().Muted).Render("  Folder unavailable"))
 	case len(t.entries) == 0:
-		lines = append(lines, theme.Style(m.colors().Muted).Render("  Pasta vazia"))
+		lines = append(lines, theme.Style(m.colors().Muted).Render("  Empty folder"))
 	}
 	start := windowStart(t.cursor, rows)
 	for i := start; i < min(len(t.entries), start+rows); i++ {

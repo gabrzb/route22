@@ -158,7 +158,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	id := m.lastGeneration
 	t.generation, t.profile, t.name = id, profile, profileName(profile)
 	t.ctx, t.cancel, t.busy = ctx, cancel, true
-	t.report("Conectando…", nil)
+	t.report("Connecting…", nil)
 	m.focus = sessionPane
 	options.SkipSFTP = forward != nil
 	secrets, account := m.secrets, profileEndpoint(profile)
@@ -292,25 +292,25 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		t.busy = false
 		t.conn = msg.conn
-		t.report("Conectado", msg.err)
+		t.report("Connected", msg.err)
 		if msg.keychainErr != nil && msg.err == nil {
-			t.report("", fmt.Errorf("conectado, mas a senha não foi salva: %w", msg.keychainErr))
+			t.report("", fmt.Errorf("connected, but the password was not saved: %w", msg.keychainErr))
 		}
 		if t.conn == nil {
 			t.disconnect()
 			if msg.promptOnFailure && t == m.current() && !m.overlay() {
 				switch {
 				case errors.Is(msg.err, remote.ErrPasswordRequired):
-					return m.credentialForm(t, "Senha SSH", msg.forward)
+					return m.credentialForm(t, "SSH password", msg.forward)
 				case errors.Is(msg.err, remote.ErrPassphraseRequired):
-					return m.credentialForm(t, "Passphrase da chave", msg.forward)
+					return m.credentialForm(t, "Key passphrase", msg.forward)
 				case errors.Is(msg.err, remote.ErrSecretRejected):
-					label := "Senha SSH"
+					label := "SSH password"
 					if t.profile.KeyPath != "" {
-						label = "Passphrase da chave"
+						label = "Key passphrase"
 					}
 					cmd := m.credentialForm(t, label, msg.forward)
-					m.form.Err = errors.New("a senha não foi aceita, digite novamente")
+					m.form.Err = errors.New("the password was not accepted, enter it again")
 					return cmd
 				}
 			}
@@ -338,7 +338,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if t != nil {
 			t.busy = false
 			if msg.err != nil {
-				t.report("", fmt.Errorf("SFTP indisponível: %w", msg.err))
+				t.report("", fmt.Errorf("SFTP unavailable: %w", msg.err))
 				return nil
 			}
 			t.conn.Files, t.conn.Home = msg.files, msg.home
@@ -350,9 +350,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if t := m.find(msg.id); t != nil {
 			t.disconnect()
 			if msg.err != nil {
-				t.report("", fmt.Errorf("conexão encerrada: %w", msg.err))
+				t.report("", fmt.Errorf("connection closed: %w", msg.err))
 			} else {
-				t.report("Conexão encerrada", nil)
+				t.report("Connection closed", nil)
 			}
 		}
 	case result:
@@ -367,7 +367,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		t.busy = false
 		t.report(msg.label, msg.err)
 		if msg.refreshErr != nil {
-			t.report("", fmt.Errorf("%s. Falha ao atualizar a lista: %w", msg.label, msg.refreshErr))
+			t.report("", fmt.Errorf("%s. Could not refresh the list: %w", msg.label, msg.refreshErr))
 		}
 		if t.conn.Files != nil && t.conn.Files.Err() != nil {
 			m.closeSFTP(t)
@@ -488,7 +488,7 @@ func (m *Model) key(key string) tea.Cmd {
 		err := m.store.SaveTheme(theme.All[m.theme].Name)
 		m.reportSettings(err)
 		if err == nil {
-			m.settingsNotice = newNotice("Tema: "+theme.All[m.theme].Name, nil)
+			m.settingsNotice = newNotice("Theme: "+theme.All[m.theme].Name, nil)
 		}
 		if theme.All[m.theme].Colored() {
 			return tea.RequestBackgroundColor
@@ -540,10 +540,10 @@ func (m *Model) key(key string) tea.Cmd {
 		}
 	case "x":
 		if t != nil && (t.conn != nil || t.busy) {
-			return m.start(&form.Form{Title: "Desconectar sessão",
+			return m.start(&form.Form{Title: "Disconnect session",
 				OnSubmit: func([]string) (tea.Cmd, error) {
 					t.disconnect()
-					t.report("Sessão desconectada", nil)
+					t.report("Session disconnected", nil)
 					return nil, nil
 				}})
 		}
@@ -583,7 +583,7 @@ func (m *Model) openSFTP(t *tab) tea.Cmd {
 			return nil
 		}
 		t.busy = true
-		t.report("Abrindo SFTP…", nil)
+		t.report("Opening SFTP…", nil)
 		id, conn := t.generation, t.conn
 		return func() tea.Msg {
 			conn.Deadline(time.Now().Add(15 * time.Second))
@@ -615,7 +615,7 @@ func (m *Model) openPreview(title, content string, truncated bool) {
 	m.resizeViewport(m.preview)
 	m.title = title
 	if truncated {
-		m.title += " · primeiros 64 KiB"
+		m.title += " · first 64 KiB"
 	}
 }
 
@@ -636,7 +636,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	case "enter":
 		return m.resumeSession(t)
 	case "delete":
-		return m.start(&form.Form{Title: "Excluir sessão e perfil salvo",
+		return m.start(&form.Form{Title: "Delete session and saved profile",
 			OnSubmit: func([]string) (tea.Cmd, error) {
 				if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
 					return nil, err
@@ -650,7 +650,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 
 func (t *tab) operation(work func(*remote.Connection) result) tea.Cmd {
 	t.busy = true
-	t.report("Operação em andamento…", nil)
+	t.report("Operation in progress…", nil)
 	id, c := t.generation, t.conn
 	return func() tea.Msg {
 		r := work(c)
@@ -666,7 +666,7 @@ func (t *tab) list(dir string) tea.Cmd {
 			return result{err: err}
 		}
 		files, err := c.Files.ReadDir(canonical)
-		return result{dir: canonical, entries: files, label: fmt.Sprintf("%d itens", len(files)), err: err}
+		return result{dir: canonical, entries: files, label: fmt.Sprintf("%d items", len(files)), err: err}
 	})
 }
 

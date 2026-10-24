@@ -83,7 +83,7 @@ type SubmitFunc func(values []string) (tea.Cmd, error)
 func OneValue(handle func(value string) (tea.Cmd, error)) SubmitFunc {
 	return func(values []string) (tea.Cmd, error) {
 		if values[0] == "" {
-			return nil, errors.New("preencha o campo")
+			return nil, errors.New("fill in the field")
 		}
 		return handle(values[0])
 	}
@@ -106,7 +106,7 @@ type Form struct {
 // Start prepares the form to open and focuses its first field.
 func (f *Form) Start(width int, p theme.Palette) tea.Cmd {
 	if f.SubmitLabel == "" {
-		f.SubmitLabel = "Confirmar"
+		f.SubmitLabel = "Confirm"
 	}
 	f.Resize(width)
 	f.SetStyles(p)

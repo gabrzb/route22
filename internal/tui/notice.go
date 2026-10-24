@@ -49,7 +49,7 @@ func (m *Model) footerNotice(now time.Time) notice {
 	}
 	if m.browsing() && m.focus == localPane {
 		if m.local.busy {
-			return notice{text: m.activityIcon() + " Lendo arquivos locais"}
+			return notice{text: m.activityIcon() + " Reading local files"}
 		}
 		if m.local.notice.visible(now) {
 			return m.local.notice

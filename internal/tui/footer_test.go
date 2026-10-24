@@ -14,14 +14,14 @@ func TestFooterFollowsFocusAndKeepsHelpClickable(t *testing.T) {
 	m := &Model{width: 60, height: 24, tabs: []*tab{{}}}
 	shortcuts, _, _ := m.footerShortcuts()
 	plain := ansi.Strip(shortcuts)
-	if !strings.Contains(plain, "Tab Próxima") || strings.Contains(plain, "Executar") {
+	if !strings.Contains(plain, "Tab Next") || strings.Contains(plain, "Run") {
 		t.Fatalf("sidebar shortcuts = %q", plain)
 	}
 
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyRight}))
 	shortcuts, start, end := m.footerShortcuts()
 	plain = ansi.Strip(shortcuts)
-	if !strings.Contains(plain, "Enter Executar") || strings.Contains(plain, "Tab Próxima") {
+	if !strings.Contains(plain, "Enter Run") || strings.Contains(plain, "Tab Next") {
 		t.Fatalf("actions shortcuts = %q", plain)
 	}
 	first := len(plain) - len(strings.TrimLeft(plain, " "))

@@ -21,7 +21,7 @@ func TestSSHOutputRendersInsideTheWorkspace(t *testing.T) {
 	screen.Write([]byte("MALICIOUS\a"))
 	view := m.View()
 	plain := ansi.Strip(view.Content)
-	if !strings.Contains(plain, "Conexões") || !strings.Contains(plain, "Terminal SSH") ||
+	if !strings.Contains(plain, "Connections") || !strings.Contains(plain, "SSH terminal") ||
 		!strings.Contains(plain, "deploy$") || view.Cursor == nil {
 		t.Fatalf("the shell output or cursor is missing from the workspace:\n%s", plain)
 	}
