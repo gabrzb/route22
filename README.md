@@ -1,92 +1,92 @@
 # Route22
 
-Cliente SSH e SFTP para terminal, escrito em Go com Bubble Tea, Bubbles e Lip Gloss. A barra lateral lista as sessões SSH pelo alias, quando definido. Cada sessão abre na própria tela de conexão. Ao abrir o SFTP, os painéis Local e Remoto mostram as pastas disponíveis para navegação e transferência.
+A terminal SSH and SFTP client written in Go with Bubble Tea, Bubbles and Lip Gloss. The sidebar lists SSH sessions by alias, when one is set. Each session opens on its own connection screen. When SFTP is open, the Local and Remote panes show folders to browse and transfer between.
 
-## Executar
+## Running
 
-Requer Go 1.26 ou superior e um terminal interativo no macOS, no Linux ou no Windows. No Windows, use o Windows Terminal ou outro terminal com suporte a sequências VT.
+Requires Go 1.26 or later and an interactive terminal on macOS, Linux or Windows. On Windows, use Windows Terminal or another terminal that supports VT sequences.
 
 ```sh
 go run ./cmd/route22
 ```
 
-Para gerar um binário local, use `go build -o route22 ./cmd/route22` (ou `go build -o route22.exe ./cmd/route22` no Windows). A nave sobe até sair pelo topo da tela. A abertura dura cerca de 2,4 segundos. Use `Esc` para pular a animação.
+To build a local binary, use `go build -o route22 ./cmd/route22` (or `go build -o route22.exe ./cmd/route22` on Windows). On launch, a rocket climbs until it leaves the top of the screen. The animation takes about 2.4 seconds. Press `Esc` to skip it.
 
-## Conexões e arquivos
+## Connections and files
 
-| Atalho | Ação |
+| Shortcut | Action |
 | --- | --- |
-| `n` | Criar conexão |
-| `p` | Abrir servidores salvos. Digite para buscar por alias, host, usuário ou porta, sem diferenciar maiúsculas nem acentos. Use `Enter` para carregar o perfil selecionado, `Delete` para esquecê-lo e `Esc` para limpar a busca ou fechar a lista |
-| `Tab` / `Shift+Tab` | Selecionar a próxima sessão ou a anterior |
-| `←` / `→` | Mover o foco entre a barra lateral e as ações da sessão |
-| `F6` | Alternar o foco na tela de sessão ou entre os painéis do SFTP |
-| `1` / `2` / `3` | Focar Conexões, Local ou Remoto |
-| `[` / `]` | Selecionar a sessão anterior ou a próxima |
-| `F5` | Enviar o arquivo selecionado no painel Local ou baixar o selecionado no Remoto |
-| `s` | Abrir ou retomar o shell SSH no painel principal |
-| `Ctrl+]` | Voltar à sessão sem encerrar o shell SSH. Use `s` para retomá-lo ou `exit` no shell para encerrá-lo |
-| `f` / `Esc` | Abrir o SFTP da sessão ou voltar à tela de sessão |
-| `l` | Abrir ou encerrar o túnel TCP na tela da sessão |
-| `e` | Editar a configuração da sessão selecionada |
-| `Delete` na barra lateral | Excluir a sessão selecionada e seu perfil salvo |
-| `x` | Desconectar a sessão selecionada e manter a aba |
-| `↑` / `↓` | Selecionar um item |
-| `Enter` | Abrir pasta ou pré-visualizar texto UTF-8 |
-| `←` / `Backspace` | Subir para a pasta pai |
-| `g` / `r` | Ir para outra pasta / atualizar a lista |
-| `m` | Criar pasta |
-| `d` / `u` | Baixar / enviar arquivo |
-| `F2` / `Delete` | Renomear / excluir item |
-| `t` | Alternar entre Sem tema, Oceano, Âmbar e Claro |
-| `?` / `q` | Ver atalhos / sair |
+| `n` | Create a connection |
+| `p` | Open saved servers. Type to search by alias, host, user or port, ignoring case and accents. Press `Enter` to load the selected profile, `Delete` to forget it and `Esc` to clear the search or close the list |
+| `Tab` / `Shift+Tab` | Select the next or previous session |
+| `←` / `→` | Move focus between the sidebar and the session actions |
+| `F6` | Switch focus on the session screen or between the SFTP panes |
+| `1` / `2` / `3` | Focus Connections, Local or Remote |
+| `[` / `]` | Select the previous or next session |
+| `F5` | Upload the file selected in the Local pane or download the one selected in Remote |
+| `s` | Open or resume the SSH shell in the main pane |
+| `Ctrl+]` | Return to the session without closing the SSH shell. Press `s` to resume it or run `exit` in the shell to close it |
+| `f` / `Esc` | Open the session's SFTP or return to the session screen |
+| `l` | Open or close the TCP tunnel on the session screen |
+| `e` | Edit the selected session's settings |
+| `Delete` in the sidebar | Delete the selected session and its saved profile |
+| `x` | Disconnect the selected session and keep its tab |
+| `↑` / `↓` | Select an item |
+| `Enter` | Open a folder or preview UTF-8 text |
+| `←` / `Backspace` | Go up to the parent folder |
+| `g` / `r` | Go to another folder / refresh the list |
+| `m` | Create a folder |
+| `d` / `u` | Download / upload a file |
+| `F2` / `Delete` | Rename / delete an item |
+| `t` | Cycle through No theme, Ocean, Amber and Light |
+| `?` / `q` | Show shortcuts / quit |
 
-Na barra lateral, `●` indica uma sessão conectada, `◌` indica conexão em andamento e `○` indica sessão desconectada. Use `↑` e `↓` ou clique para selecionar uma sessão. As abas são restauradas desconectadas ao reabrir o aplicativo. Pressione `Enter` ou selecione **Reconectar** para usar os dados salvos de uma aba inativa. Se necessário, o aplicativo pede apenas a senha ou a passphrase. Em uma aba conectada, `Enter` abre ou retoma o terminal SSH pelo canal já autenticado. Na tela da sessão, pressione `→` para focar as ações, use `↑` e `↓` e pressione `Enter` para executar a ação selecionada. O campo **Alias** é o primeiro na criação e na edição. Alterar apenas o alias mantém a conexão aberta. Alterar host, porta, usuário ou chave encerra a conexão atual ao salvar. Nos painéis de arquivos, o mouse seleciona itens e a roda percorre a lista. Tamanho, data de modificação e permissões octais aparecem em colunas conforme a largura do painel, nessa ordem de prioridade. A data segue o `ls`: hora para os últimos seis meses e ano para datas anteriores. Em painéis estreitos, o tamanho e as permissões do item selecionado aparecem na linha de detalhes. O tamanho de uma pasta corresponde à entrada do diretório informada pelo sistema de arquivos.
+In the sidebar, `●` marks a connected session, `◌` a connection in progress and `○` a disconnected session. Use `↑` and `↓` or click to select a session. Tabs are restored disconnected when the app reopens. Press `Enter` or select **Reconnect** to use an inactive tab's saved details. If needed, the app asks only for the password or passphrase. On a connected tab, `Enter` opens or resumes the SSH terminal over the already authenticated channel. On the session screen, press `→` to focus the actions, use `↑` and `↓`, and press `Enter` to run the selected action. The **Alias** field comes first when creating or editing. Changing only the alias keeps the connection open. Changing the host, port, user or key closes the current connection on save. In the file panes, the mouse selects items and the wheel scrolls the list. Size, modification date and octal permissions appear in columns as the pane width allows, in that order of priority. Dates follow `ls`: the time for the last six months and the year for older dates. In narrow panes, the selected item's size and permissions appear on the details line. A folder's size is the directory entry size reported by the file system.
 
-O shell usa um PTY remoto dentro da interface e acompanha o redimensionamento do painel. A barra lateral continua disponível enquanto o shell está aberto. O painel interpreta sequências comuns de terminal. Aplicativos remotos de tela cheia podem precisar de recursos adicionais.
+The shell runs a remote PTY inside the interface and follows the pane as it resizes. The sidebar stays available while the shell is open. The pane interprets common terminal sequences. Full-screen remote applications may need features it does not support.
 
-O download sugere a pasta aberta no painel Local e permite editar o destino antes de confirmar. O envio usa o nome do arquivo local na pasta aberta no painel Remoto. As transferências são de arquivos individuais e preservam destinos existentes. A prévia exibe até 64 KiB de texto. A exclusão exige confirmação e só remove pastas vazias.
+Downloads suggest the folder open in the Local pane and let you edit the destination before confirming. Uploads keep the local file name, in the folder open in the Remote pane. Transfers copy single files and never overwrite an existing destination. Previews show up to 64 KiB of text. Deleting asks for confirmation and removes only empty folders.
 
-Nos diálogos de confirmação, **Não** começa selecionado. Use `←`, `→` ou `Tab` para escolher um botão e `Enter` para executar a opção. Também é possível clicar nos botões ou pressionar `Esc` para cancelar.
+In confirmation dialogs, **No** starts selected. Use `←`, `→` or `Tab` to choose a button and `Enter` to run it. You can also click the buttons, or press `Esc` to cancel.
 
-Os formulários também abrem sobre a tela atual. Use `Tab` e `Shift+Tab` para navegar entre campos e botões. As setas `↑` e `↓` mudam de campo, e `↓` no último campo leva ao botão de envio. `←` e `→` alternam entre os botões quando um deles está em foco. **Cancelar** e **Não** aparecem em vermelho em todos os temas. `Enter` aciona o botão em foco ou envia o formulário quando o foco está em um campo. Botões e campos também aceitam cliques: clicar num campo leva o foco até ele, e clicar em **Salvar senha** marca ou desmarca a opção. `Esc` cancela.
+Forms also open over the current screen. Use `Tab` and `Shift+Tab` to move between fields and buttons. The `↑` and `↓` arrows change fields, and `↓` on the last field moves to the submit button. `←` and `→` switch between the buttons when one is focused. **Cancel** and **No** are red in every theme. `Enter` presses the focused button, or submits the form when a field has focus. Buttons and fields also accept clicks: clicking a field focuses it, and clicking **Save password** checks or unchecks it. `Esc` cancels.
 
-## Túnel TCP local
+## Local TCP tunnel
 
-Selecione uma sessão já salva e escolha **Abrir túnel TCP** ou pressione `l`. Para reproduzir o encaminhamento `ssh -N -L 3030:127.0.0.1:3030`, preencha **Porta local** com `3030`, **Host de destino** com `127.0.0.1` e **Porta de destino** com `3030`. O Route22 usa o host, a porta SSH e a autenticação da sessão selecionada. Se a sessão estiver conectada, o túnel usa a conexão existente. O encaminhamento usa uma porta TCP local acessível em `127.0.0.1`, e o host de destino é interpretado pelo servidor SSH.
+Select a saved session and choose **Open TCP tunnel** or press `l`. To reproduce `ssh -N -L 3030:127.0.0.1:3030`, fill in **Local port** with `3030`, **Destination host** with `127.0.0.1` and **Destination port** with `3030`. Route22 uses the selected session's host, SSH port and authentication. If the session is connected, the tunnel uses the existing connection. Forwarding listens on a local TCP port at `127.0.0.1`, and the SSH server resolves the destination host.
 
-O indicador `⇢` na barra lateral mostra que a porta está ativa. A tela da sessão mostra o endereço local e o destino. Use **Encerrar túnel TCP** ou pressione `l` novamente para parar o encaminhamento e liberar a porta enquanto mantém a sessão SSH. Cada sessão pode ter um túnel ativo. Os túneis são encerrados quando a conexão cai, a sessão é desconectada ou o aplicativo é fechado.
+The `⇢` indicator in the sidebar shows that the port is active. The session screen shows the local address and the destination. Choose **Close TCP tunnel** or press `l` again to stop forwarding and free the port while keeping the SSH session. Each session can have one active tunnel. Tunnels close when the connection drops, the session is disconnected or the app quits.
 
-## Autenticação e preferências
+## Authentication and preferences
 
-- **Chave privada**. Preencha o caminho e, se a chave for criptografada, informe a passphrase.
-- **Senha**. Deixe o campo de chave vazio e informe a senha SSH.
-- **Agente SSH**. Deixe os dois campos vazios para usar as chaves do agente indicado por `SSH_AUTH_SOCK`. No Windows, sem essa variável, o aplicativo usa o agente do OpenSSH do sistema (serviço `ssh-agent`, pipe `\\.\pipe\openssh-ssh-agent`).
+- **Private key**. Fill in the path and, if the key is encrypted, enter its passphrase.
+- **Password**. Leave the key field empty and enter the SSH password.
+- **SSH agent**. Leave both fields empty to use the keys of the agent named by `SSH_AUTH_SOCK`. On Windows, without that variable, the app uses the system's OpenSSH agent (the `ssh-agent` service, on the pipe `\\.\pipe\openssh-ssh-agent`).
 
-O servidor precisa constar em `~/.ssh/known_hosts` ou em `/etc/ssh/ssh_known_hosts` (`%ProgramData%\ssh\ssh_known_hosts` no Windows). Para uma primeira conexão, confirme a impressão digital por um canal confiável, como o console do provedor ou o administrador, antes de registrar a chave no OpenSSH. O cliente recusa chaves desconhecidas, alteradas ou revogadas.
+The server must be listed in `~/.ssh/known_hosts` or `/etc/ssh/ssh_known_hosts` (`%ProgramData%\ssh\ssh_known_hosts` on Windows). For a first connection, confirm the fingerprint through a trusted channel, such as the provider's console or the administrator, before adding the key with OpenSSH. Like OpenSSH, a server on a port other than 22 is also checked against its host's entry without a port when it has no entry for that port. The client refuses unknown, changed or revoked keys.
 
-A aplicação preserva o fundo do terminal em todos os temas. Os temas aplicam cores ao texto, às bordas e aos indicadores. Uma borda mais destacada identifica o painel com foco, e o indicador de atividade só anima durante operações em andamento. O rodapé centraliza os atalhos da área com foco. Avisos e erros aparecem no canto inferior direito do painel principal e somem após três segundos, exceto enquanto uma operação está em andamento. Use `?` para abrir a ajuda completa ou `F1` enquanto edita um formulário. Ao trocar de tema com `t`, o nome do tema aparece num aviso, e a escolha é lembrada nas próximas execuções.
+The app keeps the terminal background in every theme. Themes color the text, borders and indicators. A stronger border marks the focused pane, and the activity indicator animates only while an operation is running. The footer centers the shortcuts for the focused area. Notices and errors appear in the bottom-right corner of the main pane and disappear after three seconds, except while an operation is running. Press `?` for the full help, or `F1` while editing a form. When you change the theme with `t`, a notice shows its name, and the choice is remembered on later runs.
 
-O arquivo `ssh-client/settings.sqlite` fica no diretório de configuração do usuário (`os.UserConfigDir`). Ele armazena o tema, as abas de sessão e os perfis salvos com alias, host, porta, usuário e caminho da chave. Na primeira abertura após a atualização, os servidores já salvos aparecem como abas inativas. Senhas, passphrases e conteúdo das chaves privadas ficam fora do banco. Com **Salvar senha** marcado, que é o padrão, a senha ou passphrase digitada vai para o chaveiro do sistema depois que a conexão dá certo. Ao desmarcar, a senha salva desse servidor é apagada. O chaveiro fica sob o serviço `Route22`: o Keychain no macOS, o Secret Service no Linux, via `secret-tool`, ou o Gerenciador de Credenciais no Windows, com entradas `Route22:usuário@host:porta`. Use `Espaço` para marcar ou desmarcar a opção. O aplicativo só volta a pedi-la quando o servidor ou a chave recusa a senha salva, que então é apagada. Esquecer o servidor, excluir a sessão ou mudar host, porta ou usuário também apaga a senha salva. Sem `secret-tool` no Linux, o aplicativo pede a senha a cada conexão.
+The `ssh-client/settings.sqlite` file lives in the user's configuration directory (`os.UserConfigDir`). It stores the theme, the session tabs and the saved profiles with alias, host, port, user and key path. The first time you open the app after updating, previously saved servers appear as inactive tabs. Passwords, passphrases and private key contents stay out of the database. With **Save password** checked, which is the default, the password or passphrase you type goes to the system keychain once the connection succeeds. Unchecking it deletes that server's saved password. The keychain entries live under the `Route22` service: the Keychain on macOS, the Secret Service on Linux through `secret-tool`, or the Credential Manager on Windows, with entries named `Route22:user@host:port`. Press `Space` to check or uncheck the option. The app asks again only when the server or the key rejects the saved password, which is then deleted. Forgetting the server, deleting the session or changing its host, port or user also deletes the saved password. Without `secret-tool` on Linux, the app asks for the password on every connection.
 
-## Estrutura e validação
+## Structure and checks
 
-- `cmd/route22` inicia a aplicação.
-- `internal/tui` contém as abas, os formulários e a interface.
-  - `internal/tui/theme` define os temas e os estilos derivados deles.
-  - `internal/tui/shellkeys` converte as teclas nas sequências enviadas ao terminal remoto.
-  - `internal/tui/filelist` formata tamanho, data e permissões nas colunas dos painéis de arquivos.
-  - `internal/tui/form` guarda o estado e o teclado dos formulários e das confirmações. O desenho deles fica em `internal/tui`.
-- `internal/remote` cuida do transporte SSH, do shell e das transferências.
-- `internal/sftp` implementa as operações SFTP v3 usadas pelo navegador.
-- `internal/settings` persiste perfis e preferências no SQLite.
-- `internal/keychain` guarda senhas e passphrases no chaveiro do sistema.
+- `cmd/route22` starts the app.
+- `internal/tui` holds the tabs, the forms and the interface.
+  - `internal/tui/theme` defines the themes and the styles derived from them.
+  - `internal/tui/shellkeys` turns key presses into the sequences sent to the remote terminal.
+  - `internal/tui/filelist` formats size, date and permissions in the file pane columns.
+  - `internal/tui/form` holds the state and keyboard handling of forms and confirmations. Drawing them stays in `internal/tui`.
+- `internal/remote` handles the SSH transport, the shell and transfers.
+- `internal/sftp` implements the SFTP v3 operations the browser uses.
+- `internal/settings` stores profiles and preferences in SQLite.
+- `internal/keychain` keeps passwords and passphrases in the system keychain.
 
 ```sh
 go test ./...
 go vet ./...
 ```
 
-O teste de integração SFTP usa o `sftp-server` do OpenSSH, quando disponível. A listagem tem limite de 20 mil entradas por pasta. Se o servidor SFTP passar 30 segundos sem responder, só o canal SFTP é encerrado. A conexão SSH, o shell e os túneis continuam, e o SFTP pode ser aberto de novo na tela da sessão. Uma interrupção de rede pode deixar um arquivo temporário oculto no servidor.
+The SFTP integration test uses OpenSSH's `sftp-server` when it is available. Listings are limited to 20,000 entries per folder. If the SFTP server stops responding for 30 seconds, only the SFTP channel closes. The SSH connection, the shell and the tunnels keep running, and SFTP can be opened again from the session screen. A network interruption may leave a hidden temporary file on the server.
 
-O workflow `.github/workflows/ci.yml` roda `go vet`, o build e os testes no Linux, no Windows e no macOS a cada push na `main` e em pull requests. No Linux, ele também confere o `gofmt` e se o `go.mod` e o `go.sum` estão organizados.
+The `.github/workflows/ci.yml` workflow runs `go vet`, the build and the tests on Linux, Windows and macOS on every push to `main` and on pull requests. On Linux, it also checks `gofmt` and that `go.mod` and `go.sum` are tidy.
