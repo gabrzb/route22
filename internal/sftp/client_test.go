@@ -12,7 +12,7 @@ import (
 func TestStalledServerClosesOnlyTheChannel(t *testing.T) {
 	replies, _ := io.Pipe()
 	c := &Client{out: io.Discard, in: replies, closer: replies, timeout: 20 * time.Millisecond}
-	if _, err := c.RealPath("."); err == nil || !strings.Contains(err.Error(), "não respondeu") {
+	if _, err := c.RealPath("."); err == nil || !strings.Contains(err.Error(), "did not respond") {
 		t.Fatalf("a missing reply should time out, got %v", err)
 	}
 	if c.Err() == nil {

@@ -60,7 +60,7 @@ func New(out io.Writer, in io.Reader, closer io.Closer) (*Client, error) {
 		return nil, err
 	}
 	if len(reply) < 5 || reply[0] != fxpVersion || binary.BigEndian.Uint32(reply[1:]) != 3 {
-		return nil, c.fail(errors.New("o servidor não negociou SFTP v3"))
+		return nil, c.fail(errors.New("the server did not negotiate SFTP v3"))
 	}
 	return c, nil
 }
@@ -88,7 +88,7 @@ type decoder struct {
 
 func (d *decoder) take(n uint32) []byte {
 	if n > uint32(len(d.data)) {
-		d.err = errors.New("resposta SFTP incompleta")
+		d.err = errors.New("incomplete SFTP response")
 		return nil
 	}
 	p := d.data[:n]
@@ -112,7 +112,7 @@ func (c *Client) write(kind byte, body packet) error {
 	}
 	size := 1 + len(body)
 	if size > maxPacket {
-		return errors.New("requisição SFTP excede o limite")
+		return errors.New("SFTP request exceeds the limit")
 	}
 	msg := append(packet{}.number(uint32(size)), kind)
 	msg = append(msg, body...)
@@ -133,7 +133,7 @@ func (c *Client) read() ([]byte, error) {
 	timer := time.AfterFunc(c.timeout, func() { _ = c.closer.Close() })
 	reply, err := c.readPacket()
 	if !timer.Stop() {
-		err = fmt.Errorf("o servidor SFTP não respondeu em %s", c.timeout)
+		err = fmt.Errorf("the SFTP server did not respond within %s", c.timeout)
 	}
 	if err != nil {
 		return nil, c.fail(err)
@@ -148,7 +148,7 @@ func (c *Client) readPacket() ([]byte, error) {
 	}
 	length := binary.BigEndian.Uint32(header[:])
 	if length == 0 || length > maxPacket {
-		return nil, errors.New("tamanho inválido de pacote SFTP")
+		return nil, errors.New("invalid SFTP packet size")
 	}
 	reply := make([]byte, length)
 	_, err := io.ReadFull(c.in, reply)
@@ -168,7 +168,7 @@ func (c *Client) receive() (id uint32, kind byte, d *decoder, err error) {
 	}
 	d = &decoder{data: reply[1:]}
 	if id = d.number(); d.err != nil {
-		return 0, 0, nil, c.fail(errors.New("resposta SFTP sem identificador"))
+		return 0, 0, nil, c.fail(errors.New("SFTP response without an ID"))
 	}
 	return id, reply[0], d, nil
 }
@@ -191,7 +191,7 @@ func result(kind, want, got byte, d *decoder) (*decoder, error) {
 		}
 	}
 	if got != want || want == fxpStatus {
-		return nil, fmt.Errorf("tipo inesperado de resposta SFTP: %d", got)
+		return nil, fmt.Errorf("unexpected SFTP response type: %d", got)
 	}
 	return d, nil
 }
@@ -206,7 +206,7 @@ func (c *Client) request(kind, want byte, body packet) (*decoder, error) {
 		return nil, err
 	}
 	if got != id {
-		return nil, c.fail(errors.New("identificador de resposta SFTP inválido"))
+		return nil, c.fail(errors.New("invalid SFTP response ID"))
 	}
 	return result(kind, want, reply, d)
 }
@@ -257,7 +257,7 @@ func (c *Client) RealPath(p string) (string, error) {
 		return "", err
 	}
 	if d.number() != 1 {
-		return "", errors.New("resposta inválida para o caminho remoto")
+		return "", errors.New("invalid response for the remote path")
 	}
 	result := d.field()
 	_ = d.field()
@@ -266,7 +266,7 @@ func (c *Client) RealPath(p string) (string, error) {
 		return "", d.err
 	}
 	if !path.IsAbs(result) || strings.ContainsRune(result, 0) {
-		return "", errors.New("caminho remoto inválido")
+		return "", errors.New("invalid remote path")
 	}
 	return path.Clean(result), nil
 }
@@ -310,7 +310,7 @@ func (c *Client) ReadDir(p string) (entries []Entry, err error) {
 		}
 		count := d.number()
 		if count == 0 || count > maxEntries-total {
-			return nil, errors.New("listagem SFTP vazia ou acima de 20.000 entradas")
+			return nil, errors.New("SFTP listing is empty or has more than 20,000 entries")
 		}
 		total += count
 		for i := uint32(0); i < count; i++ {
@@ -402,7 +402,7 @@ func (c *Client) Read(p string, out io.Writer, limit int64) (err error) {
 		}
 		s, ok := pending[id]
 		if !ok {
-			return c.fail(errors.New("identificador de resposta SFTP inválido"))
+			return c.fail(errors.New("invalid SFTP response ID"))
 		}
 		delete(pending, id)
 		d, err = result(fxpRead, fxpData, kind, d)
@@ -416,7 +416,7 @@ func (c *Client) Read(p string, out io.Writer, limit int64) (err error) {
 		n := d.number()
 		data := d.take(n)
 		if d.err != nil || n == 0 || n > s.size {
-			return errors.New("bloco SFTP inválido")
+			return errors.New("invalid SFTP block")
 		}
 		if n < s.size {
 			// A short read is not EOF; ask again for the rest of the block.
@@ -434,7 +434,7 @@ func (c *Client) Read(p string, out io.Writer, limit int64) (err error) {
 		}
 	}
 	if len(arrived) > 0 {
-		return errors.New("leitura SFTP incompleta")
+		return errors.New("incomplete SFTP read")
 	}
 	return nil
 }
@@ -479,7 +479,7 @@ func (c *Client) WriteNew(p string, in io.Reader, size int64) (err error) {
 			return err
 		}
 		if !pending[id] {
-			return c.fail(errors.New("identificador de resposta SFTP inválido"))
+			return c.fail(errors.New("invalid SFTP response ID"))
 		}
 		delete(pending, id)
 		if _, err := result(fxpWrite, fxpStatus, kind, d); err != nil {

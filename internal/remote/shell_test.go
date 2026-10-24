@@ -32,7 +32,7 @@ func socketPair(t *testing.T) (net.Conn, net.Conn) {
 	}
 	server := <-accepted
 	if server == nil {
-		t.Fatal("conexão de teste não aceita")
+		t.Fatal("test connection not accepted")
 	}
 	for _, conn := range []net.Conn{server, client} {
 		t.Cleanup(func() { _ = conn.Close() })
