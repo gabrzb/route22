@@ -15,38 +15,38 @@ var shortcutGroups = []struct {
 	title    string
 	bindings []key.Binding
 }{
-	{"Sessões SSH", []key.Binding{
-		shortcut("Tab / Shift+Tab", "Próxima sessão / sessão anterior"),
-		shortcut("[ / ]", "Sessão anterior / próxima sessão"),
-		shortcut("← / → / F6", "Mover foco entre conexões e ações"),
-		shortcut("↑ ↓ / Enter", "Selecionar / executar ação"),
-		shortcut("n / p", "Nova conexão / servidores salvos"),
-		shortcut("s / f", "Abrir terminal SSH / abrir SFTP"),
-		shortcut("l", "Abrir ou encerrar túnel TCP"),
-		shortcut("Ctrl+]", "Voltar à sessão com o shell aberto"),
-		shortcut("e / x", "Editar configuração / desconectar"),
-		shortcut("Enter / Delete", "Abrir sessão / excluir na barra lateral"),
+	{"SSH sessions", []key.Binding{
+		shortcut("Tab / Shift+Tab", "Next / previous session"),
+		shortcut("[ / ]", "Previous / next session"),
+		shortcut("← / → / F6", "Move focus between connections and actions"),
+		shortcut("↑ ↓ / Enter", "Select / run action"),
+		shortcut("n / p", "New connection / saved servers"),
+		shortcut("s / f", "Open SSH terminal / open SFTP"),
+		shortcut("l", "Open or close TCP tunnel"),
+		shortcut("Ctrl+]", "Back to the session, keeping the shell open"),
+		shortcut("e / x", "Edit settings / disconnect"),
+		shortcut("Enter / Delete", "Open session / delete in the sidebar"),
 	}},
 	{"SFTP", []key.Binding{
-		shortcut("F6", "Alternar o foco"),
-		shortcut("1 / 2 / 3", "Conexões / Local / Remoto"),
-		shortcut("↑ ↓ / Enter", "Selecionar / abrir"),
-		shortcut("← / g / r", "Pasta pai / ir para pasta / atualizar"),
-		shortcut("F5 / u / d", "Transferir / enviar / baixar"),
-		shortcut("m / F2 / Delete", "Criar pasta / renomear / excluir"),
-		shortcut("Esc", "Voltar à sessão SSH"),
+		shortcut("F6", "Switch focus"),
+		shortcut("1 / 2 / 3", "Connections / Local / Remote"),
+		shortcut("↑ ↓ / Enter", "Select / open"),
+		shortcut("← / g / r", "Parent folder / go to folder / refresh"),
+		shortcut("F5 / u / d", "Transfer / upload / download"),
+		shortcut("m / F2 / Delete", "Create folder / rename / delete"),
+		shortcut("Esc", "Back to the SSH session"),
 	}},
-	{"Formulários e listas", []key.Binding{
-		shortcut("↑ ↓", "Mudar de campo; ↓ no último vai aos botões"),
-		shortcut("Tab / Shift+Tab", "Mover foco entre campos e botões"),
-		shortcut("← →", "Alternar entre botões quando em foco"),
-		shortcut("Enter / Esc", "Confirmar / cancelar formulário"),
-		shortcut("Enter / Delete", "Conectar / esquecer servidor salvo"),
-		shortcut("Digite / Esc", "Buscar servidor salvo / limpar a busca"),
-		shortcut("↑ ↓ / Esc", "Rolar a prévia ou a ajuda / fechar"),
-		shortcut("Espaço", "Marcar ou desmarcar Salvar senha"),
-		shortcut("F1", "Abrir ajuda durante a edição"),
-		shortcut("t / q", "Trocar tema / sair"),
+	{"Forms and lists", []key.Binding{
+		shortcut("↑ ↓", "Change field; ↓ on the last one goes to the buttons"),
+		shortcut("Tab / Shift+Tab", "Move focus between fields and buttons"),
+		shortcut("← →", "Switch between buttons when one is focused"),
+		shortcut("Enter / Esc", "Submit / cancel the form"),
+		shortcut("Enter / Delete", "Connect / forget saved server"),
+		shortcut("Type / Esc", "Search saved servers / clear the search"),
+		shortcut("↑ ↓ / Esc", "Scroll the preview or help / close"),
+		shortcut("Space", "Check or uncheck Save password"),
+		shortcut("F1", "Open help while editing"),
+		shortcut("t / q", "Change theme / quit"),
 	}},
 }
 
@@ -76,7 +76,7 @@ func helpText(p theme.Palette, width int) string {
 		sections = append(sections, keyStyle.Render(group.title)+"\n"+content)
 	}
 	return strings.Join(sections, "\n\n") + "\n\n" +
-		descStyle.Render("● Conectada   ⠋ Conectando   ○ Desconectada   ⇢ Túnel ativo")
+		descStyle.Render("● Connected   ⠋ Connecting   ○ Disconnected   ⇢ Tunnel active")
 }
 
 func (m *Model) openHelp() {

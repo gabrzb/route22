@@ -37,7 +37,7 @@ func (s System) Set(account, secret string) error {
 	var cmd *exec.Cmd
 	if runtime.GOOS == "darwin" {
 		if strings.ContainsAny(account, "\"\\\n") {
-			return errors.New("conta inválida para o chaveiro")
+			return errors.New("invalid keychain account")
 		}
 		cmd = exec.Command("security", "-i")
 		cmd.Stdin = strings.NewReader(fmt.Sprintf("add-generic-password -U -s %q -a %q -w %s\n", service, account, encoded))
@@ -50,7 +50,7 @@ func (s System) Set(account, secret string) error {
 	}
 	// security -i exits successfully even when a command fails.
 	if saved, err := s.Get(account); err != nil || saved != secret {
-		return errors.New("o chaveiro não confirmou a gravação")
+		return errors.New("the keychain did not confirm the write")
 	}
 	return nil
 }
@@ -64,7 +64,7 @@ func (System) Delete(account string) error {
 
 func run(cmd *exec.Cmd) error {
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("chaveiro: %w: %s", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("keychain: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

@@ -74,7 +74,7 @@ func (s *Shell) Send(text string) error {
 	case s.input <- text:
 		return nil
 	default:
-		return errors.New("terminal ocupado: fila de entrada cheia")
+		return errors.New("terminal busy: input queue is full")
 	}
 }
 

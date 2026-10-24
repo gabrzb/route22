@@ -50,7 +50,7 @@ func dialAgentPipe(ctx context.Context, p string) (io.ReadWriteCloser, error) {
 	if deadline, ok := ctx.Deadline(); ok {
 		if err := pipe.SetDeadline(deadline); err != nil {
 			_ = pipe.Close()
-			return nil, fmt.Errorf("prazo do pipe do ssh-agent: %w", err)
+			return nil, fmt.Errorf("ssh-agent pipe deadline: %w", err)
 		}
 	}
 	return pipe, nil

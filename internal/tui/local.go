@@ -49,7 +49,7 @@ func readLocal(dir string) ([]os.DirEntry, error) {
 		return nil, err
 	}
 	if len(entries) > maxEntries {
-		return nil, errors.New("listagem acima de 20.000 entradas")
+		return nil, errors.New("listing has more than 20,000 entries")
 	}
 	slices.SortFunc(entries, func(a, b os.DirEntry) int {
 		if a.IsDir() != b.IsDir() {
@@ -150,7 +150,7 @@ func (m *Model) localKey(key string) tea.Cmd {
 			return m.loadLocal(target)
 		}
 		if !entry.Type().IsRegular() {
-			l.notice = newNotice("", errors.New("selecione um arquivo local regular"))
+			l.notice = newNotice("", errors.New("select a regular local file"))
 			return nil
 		}
 		if key == "enter" {
@@ -163,18 +163,18 @@ func (m *Model) localKey(key string) tea.Cmd {
 		}
 		t := m.current()
 		if !filesReady(t) {
-			l.notice = newNotice("", errors.New("abra uma pasta remota disponível para enviar o arquivo"))
+			l.notice = newNotice("", errors.New("open an available remote folder to upload the file"))
 			return nil
 		}
 		l.notice = notice{}
-		return m.start(&form.Form{Title: "Enviar " + entry.Name(),
+		return m.start(&form.Form{Title: "Upload " + entry.Name(),
 			OnSubmit: func([]string) (tea.Cmd, error) { return m.upload(t, target) }})
 	}
 	return nil
 }
 
 func (m *Model) localGotoForm(value string) tea.Cmd {
-	return m.start(&form.Form{Title: "Ir para pasta local", Fields: []form.Field{form.Input("Caminho local", value, false)},
+	return m.start(&form.Form{Title: "Go to local folder", Fields: []form.Field{form.Input("Local path", value, false)},
 		OnSubmit: form.OneValue(func(target string) (tea.Cmd, error) {
 			target, err := remote.ExpandHome(target)
 			if err != nil {

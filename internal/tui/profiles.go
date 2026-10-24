@@ -83,7 +83,7 @@ func (m *Model) openProfiles() tea.Cmd {
 	m.loadProfiles()
 	m.profileSearch = textinput.New()
 	m.profileSearch.Prompt = "/ "
-	m.profileSearch.Placeholder = "Buscar por alias, host ou usuário"
+	m.profileSearch.Placeholder = "Search by alias, host or user"
 	m.profileSearch.CharLimit = 256
 	m.profileSearch.SetStyles(theme.InputStyles(m.colors()))
 	m.resizeProfileSearch()
@@ -127,7 +127,7 @@ func (m *Model) profileKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.showProfiles = false
 			return m.resumeSession(t)
 		}
-		return m.start(&form.Form{Title: "Esquecer servidor salvo",
+		return m.start(&form.Form{Title: "Forget saved server",
 			OnSubmit: func([]string) (tea.Cmd, error) {
 				err := m.store.DeleteProfile(p)
 				m.reportSettings(err)

@@ -4,7 +4,6 @@ package filelist
 import (
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
@@ -57,7 +56,7 @@ func Local(entry os.DirEntry) Metadata {
 type Labels struct{ Size, Modified, Permissions string }
 
 // Header labels the columns.
-var Header = Labels{"Tamanho", "Modificado", "Perm"}
+var Header = Labels{"Size", "Modified", "Perm"}
 
 func (m Metadata) Labels(now time.Time) Labels {
 	l := Labels{"—", DateLabel(m.modified, now), "—"}
@@ -100,8 +99,6 @@ func (m Metadata) Detail(width int) string {
 	return permissions + " " + size
 }
 
-var months = [...]string{"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"}
-
 // DateLabel follows ls: the time for the last six months, the year otherwise.
 // Both forms are 12 columns wide.
 func DateLabel(t, now time.Time) string {
@@ -109,7 +106,7 @@ func DateLabel(t, now time.Time) string {
 		return "—"
 	}
 	t = t.In(now.Location())
-	day := fmt.Sprintf("%2d %s", t.Day(), months[t.Month()-1])
+	day := t.Format("Jan _2")
 	if t.After(now.AddDate(0, -6, 0)) && !t.After(now.Add(time.Hour)) {
 		return day + " " + t.Format("15:04")
 	}
@@ -134,9 +131,9 @@ func Size(size uint64) string {
 	value := float64(size) / 1024
 	for _, unit := range []string{"KiB", "MiB", "GiB", "TiB", "PiB"} {
 		if value < 1024 {
-			return strings.Replace(fmt.Sprintf("%.1f %s", value, unit), ".", ",", 1)
+			return fmt.Sprintf("%.1f %s", value, unit)
 		}
 		value /= 1024
 	}
-	return strings.Replace(fmt.Sprintf("%.1f EiB", value), ".", ",", 1)
+	return fmt.Sprintf("%.1f EiB", value)
 }

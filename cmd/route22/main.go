@@ -18,7 +18,7 @@ import (
 
 func run() error {
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
-		return fmt.Errorf("execute em um terminal interativo")
+		return fmt.Errorf("run it in an interactive terminal")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
@@ -29,12 +29,12 @@ func run() error {
 	// Keep the existing configuration path so saved sessions remain available.
 	store, err := settings.Open(filepath.Join(config, "ssh-client"))
 	if err != nil {
-		return fmt.Errorf("abrir configurações: %w", err)
+		return fmt.Errorf("open settings: %w", err)
 	}
 	defer store.Close()
 	model, err := tui.New(ctx, store, keychain.System{})
 	if err != nil {
-		return fmt.Errorf("carregar configurações: %w", err)
+		return fmt.Errorf("load settings: %w", err)
 	}
 	_, err = tea.NewProgram(model, tea.WithContext(ctx)).Run()
 	return err

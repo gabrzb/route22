@@ -81,7 +81,7 @@ func (System) Set(account, secret string) error {
 		cred.CredentialBlob = &blob[0]
 	}
 	if r, _, err := procCredWriteW.Call(uintptr(unsafe.Pointer(&cred)), 0); r == 0 {
-		return errors.Join(errors.New("chaveiro: gravação recusada"), err)
+		return errors.Join(errors.New("keychain: write refused"), err)
 	}
 	return nil
 }

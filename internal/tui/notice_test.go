@@ -14,14 +14,14 @@ func TestFooterNoticeExpiresWithoutHidingANewerNotice(t *testing.T) {
 		session := &tab{}
 		m := &Model{width: 80, height: 24, tabs: []*tab{session}}
 
-		session.report("Primeira ação", nil)
+		session.report("First action", nil)
 		_, firstTimer := m.Update(nil)
-		if firstTimer == nil || !strings.Contains(ansi.Strip(m.View().Content), "Primeira ação") {
+		if firstTimer == nil || !strings.Contains(ansi.Strip(m.View().Content), "First action") {
 			t.Fatal("the first completed action should appear in the footer")
 		}
 
 		time.Sleep(2 * time.Second)
-		session.report("Nova ação", nil)
+		session.report("New action", nil)
 		start := time.Now()
 		_, secondTimer := m.Update(nil)
 		if secondTimer == nil {
@@ -29,12 +29,12 @@ func TestFooterNoticeExpiresWithoutHidingANewerNotice(t *testing.T) {
 		}
 
 		m.Update(firstTimer())
-		if !strings.Contains(ansi.Strip(m.View().Content), "Nova ação") {
+		if !strings.Contains(ansi.Strip(m.View().Content), "New action") {
 			t.Fatal("an earlier timer hid the new alert")
 		}
 
 		m.Update(secondTimer())
-		if time.Since(start) != 3*time.Second || strings.Contains(ansi.Strip(m.View().Content), "Nova ação") {
+		if time.Since(start) != 3*time.Second || strings.Contains(ansi.Strip(m.View().Content), "New action") {
 			t.Fatal("the new alert should disappear after three seconds")
 		}
 	})

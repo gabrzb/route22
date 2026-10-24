@@ -11,10 +11,10 @@ func TestDateLabelAndColumns(t *testing.T) {
 		t    time.Time
 		want string
 	}{
-		{time.Date(2026, 11, 27, 9, 5, 0, 0, time.UTC), "27 nov 09:05"},
-		{time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), " 1 jun 00:00"},
-		{time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC), " 1 mai  2026"},
-		{time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC), " 3 jan  2027"},
+		{time.Date(2026, 11, 27, 9, 5, 0, 0, time.UTC), "Nov 27 09:05"},
+		{time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), "Jun  1 00:00"},
+		{time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC), "May  1  2026"},
+		{time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC), "Jan  3  2027"},
 		{time.Time{}, "—"},
 	} {
 		if got := DateLabel(tt.t, now); got != tt.want {
@@ -32,16 +32,16 @@ func TestDateLabelAndColumns(t *testing.T) {
 }
 
 func TestSizeAndColumnsKeepFixedWidths(t *testing.T) {
-	for size, want := range map[uint64]string{0: "0 B", 1023: "1023 B", 1536: "1,5 KiB", 5 << 30: "5,0 GiB"} {
+	for size, want := range map[uint64]string{0: "0 B", 1023: "1023 B", 1536: "1.5 KiB", 5 << 30: "5.0 GiB"} {
 		if got := Size(size); got != want {
 			t.Errorf("Size(%d) = %q, want %q", size, got, want)
 		}
 	}
-	l := Labels{"1,5 KiB", "27 nov 09:05", "0644"}
-	if got := l.Columns(false, false); got != "1,5 KiB" {
+	l := Labels{"1.5 KiB", "Nov 27 09:05", "0644"}
+	if got := l.Columns(false, false); got != "1.5 KiB" {
 		t.Errorf("size column = %q", got)
 	}
-	if got := l.Columns(true, true); got != "1,5 KiB 27 nov 09:05 0644" {
+	if got := l.Columns(true, true); got != "1.5 KiB Nov 27 09:05 0644" {
 		t.Errorf("all columns = %q", got)
 	}
 	if got := Header.Columns(true, true); len(got) != len(l.Columns(true, true)) {

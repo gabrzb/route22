@@ -31,7 +31,7 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	if !info.IsDir() {
-		return nil, errors.New("diretório de configuração inválido")
+		return nil, errors.New("invalid settings directory")
 	}
 	if err := os.Chmod(dir, 0700); err != nil {
 		return nil, err
@@ -52,7 +52,7 @@ func open(path string) (*Store, error) {
 			return nil, err
 		}
 		if !info.Mode().IsRegular() {
-			return nil, errors.New("arquivo de configuração inválido")
+			return nil, errors.New("invalid settings file")
 		}
 		if err := os.Chmod(path, 0600); err != nil {
 			return nil, err
@@ -184,7 +184,7 @@ func updateProfile(tx *sql.Tx, previous, next Profile) error {
 			return err
 		}
 		if changed == 0 {
-			return errors.New("já existe um perfil salvo para esse host, porta e usuário")
+			return errors.New("a profile for this host, port and user is already saved")
 		}
 	}
 	return nil

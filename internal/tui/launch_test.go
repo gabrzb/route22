@@ -15,7 +15,7 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 		start := time.Now()
 		cmd := m.Init()
 		opening := m.View().Content
-		if !strings.Contains(opening, AppName) || !strings.Contains(opening, "/__|____|__\\") || strings.Contains(opening, "Conexões") {
+		if !strings.Contains(opening, AppName) || !strings.Contains(opening, "/__|____|__\\") || strings.Contains(opening, "Connections") {
 			t.Fatal("the opening should show Route22 before the session workspace")
 		}
 
@@ -29,12 +29,12 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 		}
 		for _, row := range strings.Split(ansi.Strip(lastFrame), "\n") {
 			switch strings.TrimSpace(row) {
-			case "", AppName, "Seu terminal vai mais longe":
+			case "", AppName, "Your terminal goes further":
 			default:
 				t.Fatalf("the rocket should leave the screen before the workspace opens: %q", row)
 			}
 		}
-		if !strings.Contains(m.View().Content, "Conexões") {
+		if !strings.Contains(m.View().Content, "Connections") {
 			t.Fatal("the workspace should become visible when the animation finishes")
 		}
 	})

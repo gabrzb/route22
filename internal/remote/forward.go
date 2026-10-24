@@ -17,15 +17,15 @@ type Forward struct {
 func NewForward(localPort, host, remotePort string) (Forward, error) {
 	local, err := parsePort(localPort)
 	if err != nil {
-		return Forward{}, fmt.Errorf("porta local: %w", err)
+		return Forward{}, fmt.Errorf("local port: %w", err)
 	}
 	target, err := parsePort(remotePort)
 	if err != nil {
-		return Forward{}, fmt.Errorf("porta remota: %w", err)
+		return Forward{}, fmt.Errorf("remote port: %w", err)
 	}
 	host, ok := parseHost(host)
 	if !ok {
-		return Forward{}, errors.New("informe um host de destino válido, sem a porta")
+		return Forward{}, errors.New("enter a valid destination host, without the port")
 	}
 	return Forward{
 		local:  net.JoinHostPort("127.0.0.1", local),
@@ -44,7 +44,7 @@ type Tunnel struct {
 func (c *Connection) ListenForward(ctx context.Context, forward Forward) (*Tunnel, error) {
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp4", forward.local)
 	if err != nil {
-		return nil, fmt.Errorf("abrir porta local: %w", err)
+		return nil, fmt.Errorf("open local port: %w", err)
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	t := &Tunnel{forward: forward, listener: listener.(*net.TCPListener), ctx: ctx, cancel: cancel, conn: c}

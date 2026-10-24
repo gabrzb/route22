@@ -15,9 +15,9 @@ func press(f *Form, code rune) (tea.Cmd, bool) {
 
 func TestSubmitErrorKeepsFormOpenAndSuccessClearsPasswords(t *testing.T) {
 	var got []string
-	fail := errors.New("host inválido")
+	fail := errors.New("invalid host")
 	f := &Form{
-		Fields: []Field{Input("Host", "", false), Input("Senha", "", true), Checkbox("Salvar", true)},
+		Fields: []Field{Input("Host", "", false), Input("Password", "", true), Checkbox("Save", true)},
 		OnSubmit: func(values []string) (tea.Cmd, error) {
 			got = values
 			if values[0] == "" {
@@ -27,7 +27,7 @@ func TestSubmitErrorKeepsFormOpenAndSuccessClearsPasswords(t *testing.T) {
 		},
 	}
 	f.Start(60, theme.All[0].Palette(false))
-	if f.SubmitLabel != "Confirmar" || f.Focus() != 0 {
+	if f.SubmitLabel != "Confirm" || f.Focus() != 0 {
 		t.Fatalf("Start should default the label and focus the first field: %q %d", f.SubmitLabel, f.Focus())
 	}
 	f.Fields[1].SetValue("segredo")
@@ -72,7 +72,7 @@ func TestFocusCyclesThroughFieldsAndButtons(t *testing.T) {
 
 func TestConfirmationStartsOnNoAndSubmitsOnYes(t *testing.T) {
 	confirmed := false
-	f := &Form{Title: "Excluir", OnSubmit: func([]string) (tea.Cmd, error) { confirmed = true; return nil, nil }}
+	f := &Form{Title: "Delete", OnSubmit: func([]string) (tea.Cmd, error) { confirmed = true; return nil, nil }}
 	f.Start(60, theme.Palette{})
 	if !f.IsConfirmation() || !f.CancelFocused() {
 		t.Fatal("a confirmation should start on No")

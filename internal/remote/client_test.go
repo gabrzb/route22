@@ -186,7 +186,7 @@ func TestRejectedSecretsAreRecognized(t *testing.T) {
 
 	serverSocket, clientSocket := socketPair(t)
 	config := &ssh.ServerConfig{PasswordCallback: func(ssh.ConnMetadata, []byte) (*ssh.Permissions, error) {
-		return nil, errors.New("senha incorreta")
+		return nil, errors.New("wrong password")
 	}}
 	hostKey, err := ssh.NewSignerFromKey(private)
 	if err != nil {

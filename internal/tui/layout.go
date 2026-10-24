@@ -81,9 +81,9 @@ func listRows(rect image.Rectangle, top int) int { return rect.Dy() - top - 1 }
 
 func windowStart(cursor, rows int) int { return max(0, cursor-max(1, rows)+1) }
 
-const newSessionLabel = "+ Nova"
+const newSessionLabel = "+ New"
 
-// sessionRows leaves the row after the last session for "+ Nova".
+// sessionRows leaves the row after the last session for "+ New".
 func sessionRows(sidebar image.Rectangle) int { return max(1, listRows(sidebar, shortListTop)-1) }
 
 // sessionWindow returns the range of sessions the sidebar shows.
@@ -107,7 +107,7 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	count, first := 0, fileListTop
 	switch {
 	case point.In(l.sidebar):
-		// "+ Nova" follows the last visible session, indented like the session labels.
+		// "+ New" follows the last visible session, indented like the session labels.
 		start, end := sessionWindow(m.active, len(m.tabs), sessionRows(l.sidebar))
 		labelX := l.sidebar.Min.X + 4
 		if _, click := msg.(tea.MouseClickMsg); click && len(m.tabs) > 0 &&

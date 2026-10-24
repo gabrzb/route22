@@ -50,7 +50,7 @@ func decodePreview(data []byte) (string, bool, error) {
 		}
 	}
 	if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
-		return "", false, errors.New("prévia disponível apenas para texto UTF-8")
+		return "", false, errors.New("preview is only available for UTF-8 text")
 	}
 	return string(data), truncated, nil
 }
@@ -120,7 +120,7 @@ func openRegular(p string) (*os.File, os.FileInfo, error) {
 	}
 	if !info.Mode().IsRegular() {
 		_ = file.Close()
-		return nil, nil, errors.New("selecione um arquivo local regular")
+		return nil, nil, errors.New("select a regular local file")
 	}
 	return file, info, nil
 }

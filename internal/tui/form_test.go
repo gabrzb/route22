@@ -26,13 +26,13 @@ func TestConfirmationRespondsToClicksOnItsButtons(t *testing.T) {
 	if m.form == nil || !session.busy {
 		t.Fatal("clicking outside the modal should leave it open without disconnecting")
 	}
-	clickModalButton(t, m, "Não")
+	clickModalButton(t, m, "No")
 	if m.form != nil || !session.busy {
 		t.Fatal("clicking No should close the modal without disconnecting")
 	}
 
 	open()
-	clickModalButton(t, m, "Sim")
+	clickModalButton(t, m, "Yes")
 	if m.form != nil || session.busy {
 		t.Fatal("clicking Yes should close the modal and disconnect")
 	}
@@ -42,22 +42,22 @@ func TestDataFormOverlaysWorkspaceAndKeepsButtonsAfterResize(t *testing.T) {
 	m := &Model{width: 80, height: 28}
 	m.connectForm(settings.Profile{Port: "22"})
 	screen := ansi.Strip(m.View().Content)
-	if !strings.Contains(screen, "Sessões SSH") || !strings.Contains(screen, "Nova conexão SSH") {
+	if !strings.Contains(screen, "SSH sessions") || !strings.Contains(screen, "New SSH connection") {
 		t.Fatal("the connection form should open over the sessions screen")
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: minWidth, Height: minHeight})
-	clickModalButton(t, m, "Conectar")
+	clickModalButton(t, m, "Connect")
 	if m.form == nil || m.form.Err == nil {
 		t.Fatal("clicking Connect should validate the incomplete form")
 	}
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
-	if screen := ansi.Strip(m.View().Content); !strings.Contains(screen, "Senha ou passphrase") ||
+	if screen := ansi.Strip(m.View().Content); !strings.Contains(screen, "Password/passphrase") ||
 		!strings.Contains(screen, m.form.Err.Error()) {
 		t.Fatal("the focused field and validation error should both remain visible at the minimum size")
 	}
 
-	clickModalButton(t, m, "Cancelar")
+	clickModalButton(t, m, "Cancel")
 	if m.form != nil {
 		t.Fatal("clicking Cancel should dismiss the modal")
 	}
@@ -144,8 +144,8 @@ func TestCancelButtonIsRedInEveryTheme(t *testing.T) {
 	m.connectForm(settings.Profile{})
 	for m.theme = range theme.All {
 		for _, focused := range []bool{false, true} {
-			cancel := m.modalButton(dialogCancel, "Cancelar", focused).GetContent()
-			submit := m.modalButton(dialogSubmit, "Conectar", focused).GetContent()
+			cancel := m.modalButton(dialogCancel, "Cancel", focused).GetContent()
+			submit := m.modalButton(dialogSubmit, "Connect", focused).GetContent()
 			red := theme.Style(m.colors().Error).Render("x")
 			code := red[:strings.Index(red, "x")]
 			if code == "" || !strings.Contains(cancel, code) || strings.Contains(submit, code) {
@@ -170,7 +170,7 @@ func TestClickingFormFields(t *testing.T) {
 	}
 	save := len(m.form.Fields) - 1
 
-	click("Salvar senha")
+	click("Save password")
 	if m.form.Fields[save].Checked() || m.form.Focus() != save {
 		t.Fatal("clicking the checkbox should focus and uncheck it")
 	}

@@ -39,9 +39,9 @@ func (m *Model) modal(l layout) *lipgloss.Compositor {
 	lines = append(lines, "", "", "", "")
 	frame := lipgloss.NewLayer(m.box(rect, lines, true)).X(rect.Min.X).Y(rect.Min.Y)
 
-	cancelLabel, submitLabel := "Cancelar", f.SubmitLabel
+	cancelLabel, submitLabel := "Cancel", f.SubmitLabel
 	if f.IsConfirmation() {
-		cancelLabel, submitLabel = "Não", "Sim"
+		cancelLabel, submitLabel = "No", "Yes"
 	}
 	cancel := m.modalButton(dialogCancel, cancelLabel, f.CancelFocused())
 	submit := m.modalButton(dialogSubmit, submitLabel, f.SubmitFocused())
@@ -152,16 +152,16 @@ func (m *Model) profilesView(rect image.Rectangle) string {
 	muted := theme.Style(m.colors().Muted)
 	width, rows := rect.Dx()-4, listRows(rect, shortListTop)
 	matches := m.visibleProfiles()
-	heading := m.heading("Servidores salvos", true)
+	heading := m.heading("Saved servers", true)
 	if m.profileSearch.Value() != "" {
-		heading = align(heading, muted.Render(fmt.Sprintf("%d de %d", len(matches), len(m.profiles))), width)
+		heading = align(heading, muted.Render(fmt.Sprintf("%d of %d", len(matches), len(m.profiles))), width)
 	}
 	lines := []string{heading, m.profileSearch.View()}
 	switch {
 	case len(m.profiles) == 0:
-		lines = append(lines, muted.Render("  Nenhum servidor salvo"))
+		lines = append(lines, muted.Render("  No saved servers"))
 	case len(matches) == 0:
-		lines = append(lines, muted.Render("  Nenhum servidor encontrado"))
+		lines = append(lines, muted.Render("  No servers found"))
 	}
 	start := windowStart(m.profileIndex, rows)
 	for i := start; i < min(len(matches), start+rows); i++ {

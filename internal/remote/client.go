@@ -32,9 +32,9 @@ type Options struct {
 }
 
 var (
-	ErrPasswordRequired   = errors.New("senha SSH necessária")
-	ErrPassphraseRequired = errors.New("passphrase da chave privada necessária")
-	ErrSecretRejected     = errors.New("senha ou passphrase recusada")
+	ErrPasswordRequired   = errors.New("SSH password required")
+	ErrPassphraseRequired = errors.New("private key passphrase required")
+	ErrSecretRejected     = errors.New("password or passphrase rejected")
 )
 
 type Connection struct {
@@ -47,7 +47,7 @@ type Connection struct {
 func (o Options) Address() (string, error) {
 	host, ok := parseHost(o.Host)
 	if !ok || o.User == "" {
-		return "", errors.New("informe um host e um usuário válidos")
+		return "", errors.New("enter a valid host and user")
 	}
 	port, err := parsePort(o.Port)
 	if err != nil {
@@ -77,7 +77,7 @@ func parseHost(host string) (string, bool) {
 func parsePort(value string) (string, error) {
 	port, err := strconv.ParseUint(strings.TrimSpace(value), 10, 16)
 	if err != nil || port == 0 {
-		return "", errors.New("informe uma porta entre 1 e 65535")
+		return "", errors.New("enter a port between 1 and 65535")
 	}
 	return strconv.FormatUint(port, 10), nil
 }
@@ -94,7 +94,7 @@ func ExpandHome(p string) (string, error) {
 	return p, nil
 }
 
-var errNoAgent = errors.New("ssh-agent indisponível")
+var errNoAgent = errors.New("ssh-agent unavailable")
 
 func dialAgentSocket(ctx context.Context, p string) (io.ReadWriteCloser, error) {
 	c, err := (&net.Dialer{}).DialContext(ctx, "unix", p)
@@ -121,7 +121,7 @@ func hostVerifier() (ssh.HostKeyCallback, error) {
 		}
 	}
 	if len(files) == 0 {
-		return nil, errors.New("nenhum arquivo known_hosts encontrado")
+		return nil, errors.New("no known_hosts file found")
 	}
 	return verifyHostKeys(files...)
 }
@@ -141,10 +141,10 @@ func verifyHostKeys(files ...string) (ssh.HostKeyCallback, error) {
 			err = verify(net.JoinHostPort(name, "22"), addr, key)
 		}
 		if errors.As(err, &unknown) && len(unknown.Want) == 0 {
-			return fmt.Errorf("host %s ausente no known_hosts (chave apresentada %s)", host, ssh.FingerprintSHA256(key))
+			return fmt.Errorf("host %s is not in known_hosts (presented key %s)", host, ssh.FingerprintSHA256(key))
 		}
 		if err != nil {
-			return fmt.Errorf("chave do host %s recusada (%s): %w", host, ssh.FingerprintSHA256(key), err)
+			return fmt.Errorf("host key for %s rejected (%s): %w", host, ssh.FingerprintSHA256(key), err)
 		}
 		return nil
 	}, nil
@@ -193,7 +193,7 @@ func authMethod(ctx context.Context, o Options, offered *bool) (ssh.AuthMethod, 
 			return nil, nil, err
 		}
 		if len(key) > limit {
-			return nil, nil, errors.New("arquivo de chave privada acima de 1 MiB")
+			return nil, nil, errors.New("private key file is larger than 1 MiB")
 		}
 		signer, err := ssh.ParsePrivateKey(key)
 		var locked *ssh.PassphraseMissingError
@@ -209,7 +209,7 @@ func authMethod(ctx context.Context, o Options, offered *bool) (ssh.AuthMethod, 
 			}
 		}
 		if err != nil {
-			return nil, nil, fmt.Errorf("ler chave privada: %w", err)
+			return nil, nil, fmt.Errorf("read private key: %w", err)
 		}
 		return ssh.PublicKeys(signer), nil, nil
 	case o.Secret != "":
@@ -224,9 +224,9 @@ func authMethod(ctx context.Context, o Options, offered *bool) (ssh.AuthMethod, 
 				return nil, nil, nil
 			}
 			if errors.Is(err, errNoAgent) {
-				return nil, nil, errors.New("informe uma chave ou senha, ou inicie o ssh-agent")
+				return nil, nil, errors.New("enter a key or password, or start ssh-agent")
 			}
-			return nil, nil, fmt.Errorf("conectar ao ssh-agent: %w", err)
+			return nil, nil, fmt.Errorf("connect to ssh-agent: %w", err)
 		}
 		return ssh.PublicKeysCallback(agent.NewClient(c).Signers), c, nil
 	}
@@ -311,7 +311,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 				return nil, ctx.Err()
 			}
 			// Keep SSH usable when the server does not offer SFTP.
-			err = fmt.Errorf("SFTP indisponível: %w", err)
+			err = fmt.Errorf("SFTP unavailable: %w", err)
 		}
 	}
 	_ = socket.SetDeadline(time.Time{})

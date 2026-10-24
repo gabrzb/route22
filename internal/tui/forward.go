@@ -22,19 +22,19 @@ func (m *Model) toggleForward(t *tab) tea.Cmd {
 	if t.tunnel != nil {
 		t.tunnel.Close()
 		t.tunnel = nil
-		t.report("Túnel TCP encerrado", nil)
+		t.report("TCP tunnel closed", nil)
 		return nil
 	}
 	if t.busy {
 		return nil
 	}
 	return m.start(&form.Form{
-		Title:       "Abrir túnel TCP",
-		SubmitLabel: "Abrir túnel",
+		Title:       "Open TCP tunnel",
+		SubmitLabel: "Open tunnel",
 		Fields: []form.Field{
-			form.Input("Porta local", "", false),
-			form.Input("Host de destino", "127.0.0.1", false),
-			form.Input("Porta de destino", "", false),
+			form.Input("Local port", "", false),
+			form.Input("Destination host", "127.0.0.1", false),
+			form.Input("Destination port", "", false),
 		},
 		OnSubmit: func(values []string) (tea.Cmd, error) {
 			forward, err := remote.NewForward(values[0], values[1], values[2])
@@ -57,7 +57,7 @@ func (t *tab) startForward(forward remote.Forward) (tea.Cmd, error) {
 		return nil, err
 	}
 	t.tunnel = tunnel
-	t.report("Túnel TCP ativo", nil)
+	t.report("TCP tunnel active", nil)
 	id := t.generation
 	return func() tea.Msg { return forwardStopped{id, tunnel, tunnel.Serve()} }, nil
 }
@@ -66,7 +66,7 @@ func (m *Model) finishForward(msg forwardStopped) {
 	if t := m.find(msg.id); t != nil && t.tunnel == msg.tunnel {
 		t.tunnel = nil
 		if msg.err != nil {
-			t.report("", fmt.Errorf("túnel TCP encerrado: %w", msg.err))
+			t.report("", fmt.Errorf("TCP tunnel closed: %w", msg.err))
 		}
 	}
 }

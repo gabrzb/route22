@@ -99,6 +99,6 @@ func (m *Model) launchView() tea.View {
 	}
 	caption := start + len(ship) + 1
 	rows[caption] = lipgloss.PlaceHorizontal(width, lipgloss.Center, title)
-	rows[caption+1] = lipgloss.PlaceHorizontal(width, lipgloss.Center, flameStyle.Render("Seu terminal vai mais longe"))
+	rows[caption+1] = lipgloss.PlaceHorizontal(width, lipgloss.Center, flameStyle.Render("Your terminal goes further"))
 	return terminalView(strings.Join(rows, "\n"), false)
 }

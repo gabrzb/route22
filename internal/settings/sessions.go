@@ -75,7 +75,7 @@ func requireSession(result sql.Result, err error) error {
 	}
 	n, err := result.RowsAffected()
 	if err == nil && n == 0 {
-		return errors.New("sessão não encontrada no banco")
+		return errors.New("session not found in the database")
 	}
 	return err
 }
