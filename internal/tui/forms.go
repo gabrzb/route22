@@ -12,6 +12,7 @@ import (
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
 	"ssh-client/internal/sftp"
+	"ssh-client/internal/tui/components"
 	"ssh-client/internal/tui/form"
 )
 
@@ -178,7 +179,7 @@ func (m *Model) fileKey(t *tab, key string) tea.Cmd {
 		}
 		return nil
 	}
-	if cursor, ok := moveCursor(key, t.cursor, len(t.entries), listRows(m.layout().remote, fileListTop)); ok {
+	if cursor, ok := moveCursor(key, t.cursor, len(t.entries), components.ListRows(m.layout().remote, components.FileListTop)); ok {
 		t.cursor = cursor
 		return nil
 	}
@@ -252,7 +253,7 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 		if m.local.dir != "" {
 			candidate := filepath.Join(m.local.dir, e.Name)
 			// Prefill only when the terminal can present the full path faithfully.
-			if len(candidate) <= 4096 && candidate == safeLine(candidate) && sftp.ValidName(e.Name) {
+			if len(candidate) <= 4096 && candidate == components.SafeLine(candidate) && sftp.ValidName(e.Name) {
 				dest = candidate
 			}
 		}
@@ -268,7 +269,7 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 			})})
 	case "f2":
 		name := e.Name
-		if safeLine(name) != name {
+		if components.SafeLine(name) != name {
 			name = ""
 		}
 		return m.start(&form.Form{Title: "Rename item", Fields: []form.Field{form.Input("New name", name, false)},

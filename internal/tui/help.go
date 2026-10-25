@@ -1,83 +1,50 @@
 package tui
 
 import (
-	"strings"
-
-	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/viewport"
-	"github.com/charmbracelet/x/ansi"
 
-	"ssh-client/internal/tui/theme"
+	"ssh-client/internal/tui/components"
 )
 
-var shortcutGroups = []struct {
-	title    string
-	bindings []key.Binding
-}{
-	{"SSH sessions", []key.Binding{
-		shortcut("Tab / Shift+Tab", "Next / previous session"),
-		shortcut("[ / ]", "Previous / next session"),
-		shortcut("← / → / F6", "Move focus between connections and actions"),
-		shortcut("↑ ↓ / Enter", "Select / run action"),
-		shortcut("n / p", "New connection / saved servers"),
-		shortcut("s / f", "Open SSH terminal / open SFTP"),
-		shortcut("l", "Open or close TCP tunnel"),
-		shortcut("Ctrl+]", "Back to the session, keeping the shell open"),
-		shortcut("e / x", "Edit settings / disconnect"),
-		shortcut("Enter / Delete", "Open session / delete in the sidebar"),
+var shortcutGroups = []components.ShortcutGroup{
+	{Title: "SSH sessions", Bindings: []key.Binding{
+		components.Shortcut("Tab / Shift+Tab", "Next / previous session"),
+		components.Shortcut("[ / ]", "Previous / next session"),
+		components.Shortcut("← / → / F6", "Move focus between connections and actions"),
+		components.Shortcut("↑ ↓ / Enter", "Select / run action"),
+		components.Shortcut("n / p", "New connection / saved servers"),
+		components.Shortcut("s / f", "Open SSH terminal / open SFTP"),
+		components.Shortcut("l", "Open or close TCP tunnel"),
+		components.Shortcut("Ctrl+]", "Back to the session, keeping the shell open"),
+		components.Shortcut("e / x", "Edit settings / disconnect"),
+		components.Shortcut("Enter / Delete", "Open session / delete in the sidebar"),
 	}},
-	{"SFTP", []key.Binding{
-		shortcut("F6", "Switch focus"),
-		shortcut("1 / 2 / 3", "Connections / Local / Remote"),
-		shortcut("↑ ↓ / Enter", "Select / open"),
-		shortcut("← / g / r", "Parent folder / go to folder / refresh"),
-		shortcut("F5 / u / d", "Transfer / upload / download"),
-		shortcut("m / F2 / Delete", "Create folder / rename / delete"),
-		shortcut("Esc", "Back to the SSH session"),
+	{Title: "SFTP", Bindings: []key.Binding{
+		components.Shortcut("F6", "Switch focus"),
+		components.Shortcut("1 / 2 / 3", "Connections / Local / Remote"),
+		components.Shortcut("↑ ↓ / Enter", "Select / open"),
+		components.Shortcut("← / g / r", "Parent folder / go to folder / refresh"),
+		components.Shortcut("F5 / u / d", "Transfer / upload / download"),
+		components.Shortcut("m / F2 / Delete", "Create folder / rename / delete"),
+		components.Shortcut("Esc", "Back to the SSH session"),
 	}},
-	{"Forms and lists", []key.Binding{
-		shortcut("↑ ↓", "Change field; ↓ on the last one goes to the buttons"),
-		shortcut("Tab / Shift+Tab", "Move focus between fields and buttons"),
-		shortcut("← →", "Switch between buttons when one is focused"),
-		shortcut("Enter / Esc", "Submit / cancel the form"),
-		shortcut("Enter / Delete", "Connect / forget saved server"),
-		shortcut("Type / Esc", "Search saved servers / clear the search"),
-		shortcut("↑ ↓ / Esc", "Scroll the preview or help / close"),
-		shortcut("Space", "Check or uncheck Save password"),
-		shortcut("F1", "Open help while editing"),
-		shortcut("t / q", "Change theme / quit"),
+	{Title: "Forms and lists", Bindings: []key.Binding{
+		components.Shortcut("↑ ↓", "Change field; ↓ on the last one goes to the buttons"),
+		components.Shortcut("Tab / Shift+Tab", "Move focus between fields and buttons"),
+		components.Shortcut("← →", "Switch between buttons when one is focused"),
+		components.Shortcut("Enter / Esc", "Submit / cancel the form"),
+		components.Shortcut("Enter / Delete", "Connect / forget saved server"),
+		components.Shortcut("Type / Esc", "Search saved servers / clear the search"),
+		components.Shortcut("↑ ↓ / Esc", "Scroll the preview or help / close"),
+		components.Shortcut("Space", "Check or uncheck Save password"),
+		components.Shortcut("F1", "Open help while editing"),
+		components.Shortcut("t / q", "Change theme / quit"),
 	}},
 }
 
-var shortcutKeys = strings.NewReplacer(" / ", " ", "←", "left", "→", "right", "↑", "up", "↓", "down")
-
-func shortcut(label, description string) key.Binding {
-	keys := strings.Fields(shortcutKeys.Replace(strings.ToLower(label)))
-	return key.NewBinding(key.WithKeys(keys...), key.WithHelp(label, description))
-}
-
-func helpText(p theme.Palette, width int) string {
-	h := help.New()
-	keyStyle := theme.Style(p.Accent).Bold(true)
-	descStyle := theme.Style(p.Muted)
-	h.Styles = help.Styles{FullKey: keyStyle, FullDesc: descStyle, ShortKey: keyStyle, ShortDesc: descStyle}
-
-	var sections []string
-	for _, group := range shortcutGroups {
-		content := h.FullHelpView([][]key.Binding{group.bindings})
-		if ansi.StringWidth(strings.SplitN(content, "\n", 2)[0]) > width {
-			rows := make([]string, 0, len(group.bindings))
-			for _, binding := range group.bindings {
-				rows = append(rows, ansi.Wrap(h.ShortHelpView([]key.Binding{binding}), width, ""))
-			}
-			content = strings.Join(rows, "\n")
-		}
-		sections = append(sections, keyStyle.Render(group.title)+"\n"+content)
-	}
-	return strings.Join(sections, "\n\n") + "\n\n" +
-		descStyle.Render("● Connected   ⠋ Connecting   ○ Disconnected   ⇢ Tunnel active")
-}
+// helpLegend explains the session icons of the sidebar.
+const helpLegend = "● Connected   ⠋ Connecting   ○ Disconnected   ⇢ Tunnel active"
 
 func (m *Model) openHelp() {
 	v := viewport.New()
@@ -88,5 +55,5 @@ func (m *Model) openHelp() {
 
 func (m *Model) resizeHelp() {
 	m.resizeViewport(m.help)
-	m.help.SetContent(helpText(m.colors(), m.dialogWidth()))
+	m.help.SetContent(components.HelpText(m.colors(), shortcutGroups, helpLegend, m.dialogWidth()))
 }

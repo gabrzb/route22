@@ -10,6 +10,7 @@ import (
 
 	"ssh-client/internal/remote"
 	"ssh-client/internal/terminal"
+	"ssh-client/internal/tui/components"
 	"ssh-client/internal/tui/shellkeys"
 )
 
@@ -167,11 +168,9 @@ func (m *Model) sendShell(text string) {
 }
 
 func (m *Model) shellView(t *tab, rect image.Rectangle) string {
-	lines := []string{m.heading("SSH terminal", m.shellFocused())}
-	if t.shell.screen != nil {
-		lines = append(lines, strings.Split(t.shell.screen.Render(), "\n")...)
-	} else {
-		lines = append(lines, m.activityIcon()+" Opening terminal…")
+	screen, ready := "", t.shell.screen != nil
+	if ready {
+		screen = t.shell.screen.Render()
 	}
-	return m.box(rect, lines, m.shellFocused())
+	return components.TerminalPane(m.colors(), rect, screen, ready, m.activityIcon(), m.shellFocused())
 }

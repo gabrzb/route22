@@ -16,6 +16,7 @@ import (
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
 	"ssh-client/internal/sftp"
+	"ssh-client/internal/tui/components"
 	"ssh-client/internal/tui/form"
 	"ssh-client/internal/tui/theme"
 )
@@ -610,7 +611,7 @@ func (m *Model) openPreview(title, content string, truncated bool) {
 	}
 	v := viewport.New()
 	v.SoftWrap = true
-	v.SetContent(safePreview(content))
+	v.SetContent(components.SafePreview(content))
 	m.preview = &v
 	m.resizeViewport(m.preview)
 	m.title = title
@@ -628,7 +629,7 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 	if t == nil {
 		return nil
 	}
-	if cursor, ok := moveCursor(key, m.active, len(m.tabs), sessionRows(m.layout().sidebar)); ok {
+	if cursor, ok := moveCursor(key, m.active, len(m.tabs), components.SidebarRows(m.layout().sidebar)); ok {
 		m.active = cursor
 		return nil
 	}
