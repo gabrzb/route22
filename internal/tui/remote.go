@@ -205,3 +205,58 @@ func (m *Model) closeSFTP(t *tab) {
 func filesReady(t *tab) bool {
 	return t != nil && t.conn != nil && t.conn.Files != nil && !t.busy && t.browser.dir != ""
 }
+
+func (m *Model) finishOperation(msg result) tea.Cmd {
+	var refresh tea.Cmd
+	if msg.refreshLocal {
+		refresh = m.refreshLocal()
+	}
+	t := m.find(msg.id)
+	if t == nil || t.conn == nil {
+		return refresh
+	}
+	t.busy = false
+	t.report(msg.label, msg.err)
+	if msg.refreshErr != nil {
+		t.report("", fmt.Errorf("%s. Could not refresh the list: %w", msg.label, msg.refreshErr))
+	}
+	if t.conn.Files != nil && t.conn.Files.Err() != nil {
+		m.closeSFTP(t)
+		return refresh
+	}
+	if msg.dir != "" && msg.err == nil && msg.refreshErr == nil {
+		t.browser.show(msg.dir, msg.entries)
+	}
+	if msg.preview != nil && msg.err == nil && m.current() == t && t.showSFTP && m.focus == remotePane {
+		m.openPreview(msg.label, msg.preview.content, msg.preview.truncated)
+	}
+	return refresh
+}
+
+// result reports a finished remote operation. A listing sets dir and entries.
+type result struct {
+	id           int
+	label        string
+	dir          string
+	entries      []sftp.Entry
+	err          error
+	refreshErr   error
+	preview      *filePreview
+	refreshLocal bool
+}
+
+type filePreview struct {
+	content   string
+	truncated bool
+}
+
+func (t *tab) operation(work func(*remote.Connection) result) tea.Cmd {
+	t.busy = true
+	t.report("Operation in progress…", nil)
+	id, c := t.generation, t.conn
+	return func() tea.Msg {
+		r := work(c)
+		r.id = id
+		return r
+	}
+}

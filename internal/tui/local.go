@@ -233,3 +233,12 @@ func (m *Model) loadVisibleLocalMetadata() tea.Cmd {
 		return result
 	}
 }
+
+func (m *Model) finishLocalMetadata(msg localMetadataResult) {
+	m.local.metadataPending = false
+	if m.local.listing == msg.listing {
+		for index, metadata := range msg.entries {
+			m.local.metadata[index] = metadata
+		}
+	}
+}

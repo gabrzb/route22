@@ -1,0 +1,224 @@
+package tui
+
+import (
+	"slices"
+
+	tea "charm.land/bubbletea/v2"
+
+	"ssh-client/internal/settings"
+	"ssh-client/internal/tui/components"
+	"ssh-client/internal/tui/form"
+	"ssh-client/internal/tui/theme"
+)
+
+func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
+	if m.launchFrame != 0 {
+		m.launchFrame = 0
+		if msg.String() == "esc" {
+			return nil
+		}
+	}
+	if m.shellFocused() {
+		m.shellKey(msg)
+		return nil
+	}
+	if msg.String() == "ctrl+c" {
+		return tea.Quit
+	}
+	if !m.fitsTerminal() && msg.String() != "esc" {
+		if msg.String() == "q" && !m.overlay() {
+			return tea.Quit
+		}
+		return nil
+	}
+	if m.help != nil {
+		if msg.String() == "esc" || msg.String() == "?" || msg.String() == "f1" || msg.String() == "q" {
+			m.help = nil
+			return nil
+		}
+		var cmd tea.Cmd
+		*m.help, cmd = m.help.Update(msg)
+		return cmd
+	}
+	if (m.form != nil && msg.String() == "f1") || (m.form == nil && msg.String() == "?") {
+		m.openHelp()
+		return nil
+	}
+	if m.form != nil {
+		return m.formKey(msg)
+	}
+	if m.preview != nil {
+		if msg.String() == "esc" || msg.String() == "q" {
+			m.preview = nil
+			return nil
+		}
+		var cmd tea.Cmd
+		*m.preview, cmd = m.preview.Update(msg)
+		return cmd
+	}
+
+	if m.showProfiles {
+		return m.profileKey(msg)
+	}
+	return m.key(msg.String())
+}
+
+// mouseEvent receives clicks and wheel moves.
+func (m *Model) mouseEvent(msg tea.MouseMsg) tea.Cmd {
+	if m.help != nil {
+		var cmd tea.Cmd
+		*m.help, cmd = m.help.Update(msg)
+		return cmd
+	}
+	if click, ok := msg.(tea.MouseClickMsg); ok {
+		if m.footerHelpClicked(click.Mouse()) {
+			m.openHelp()
+			return nil
+		}
+		if m.form != nil {
+			return m.dialogClick(click.Mouse())
+		}
+	}
+	if !m.overlay() {
+		return m.mouse(msg)
+	}
+	return nil
+}
+
+func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
+	if m.help != nil {
+		return nil
+	}
+	if m.shellFocused() {
+		m.pasteShell(msg.Content)
+		return nil
+	}
+	if m.form != nil {
+		if cmd, handled := m.form.Paste(msg); handled {
+			return cmd
+		}
+	}
+	if m.showProfiles && m.preview == nil {
+		return m.updateProfileSearch(msg)
+	}
+	return nil
+}
+
+func (m *Model) key(key string) tea.Cmd {
+	t := m.current()
+	switch key {
+	case "n":
+		return m.connectForm(settings.Profile{Port: "22"})
+	case "p":
+		return m.openProfiles()
+	case "q":
+		return tea.Quit
+	case "t":
+		m.theme = (m.theme + 1) % len(theme.All)
+		err := m.store.SaveTheme(theme.All[m.theme].Name)
+		m.reportSettings(err)
+		if err == nil {
+			m.settingsNotice = newNotice("Theme: "+theme.All[m.theme].Name, nil)
+		}
+		if theme.All[m.theme].Colored() {
+			return tea.RequestBackgroundColor
+		}
+	case "tab", "shift+tab", "[", "]":
+		if t != nil {
+			delta := 1
+			if key == "[" || key == "shift+tab" {
+				delta = len(m.tabs) - 1
+			}
+			m.active = (m.active + delta) % len(m.tabs)
+			m.focus = sessionPane
+		}
+	case "f":
+		return m.openSFTP(t)
+	case "e":
+		if t != nil && !t.busy {
+			return m.editSession(t)
+		}
+	case "esc":
+		if t != nil && t.showShell {
+			t.showShell = false
+			m.focus = sessionPane
+		} else if t != nil && t.showSFTP {
+			t.showSFTP = false
+			m.focus = sessionPane
+		} else if m.focus == sessionActionsFocus {
+			m.focus = sessionPane
+		}
+	case "f6":
+		if m.browsing() {
+			m.focus = sftpPanes[(slices.Index(sftpPanes, m.focus)+1)%len(sftpPanes)]
+		} else if t == nil || !t.showShell {
+			if m.focus == sessionActionsFocus {
+				m.focus = sessionPane
+			} else {
+				m.focus, m.actionKey = sessionActionsFocus, ""
+			}
+		}
+	case "1":
+		m.focus = sessionPane
+	case "2":
+		if m.browsing() {
+			m.focus = localPane
+		}
+	case "3":
+		if m.browsing() {
+			m.focus = remotePane
+		}
+	case "x":
+		if t != nil && (t.conn != nil || t.busy) {
+			return m.start(&form.Form{Title: "Disconnect session",
+				OnSubmit: func([]string) (tea.Cmd, error) {
+					t.disconnect()
+					t.report("Session disconnected", nil)
+					return nil, nil
+				}})
+		}
+	case "s":
+		return m.openShell(t)
+	case "l":
+		return m.toggleForward(t)
+	default:
+		if !m.browsing() {
+			return m.sessionScreenKey(t, key)
+		}
+		switch m.focus {
+		case sessionPane:
+			return m.sessionKey(t, key)
+		case localPane:
+			return m.localKey(key)
+		case remotePane:
+			if t != nil && t.conn != nil && t.conn.Files != nil && !t.busy {
+				return m.fileKey(t, key)
+			}
+		}
+	}
+	return nil
+}
+
+func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
+	if t == nil {
+		return nil
+	}
+	if cursor, ok := moveCursor(key, m.active, len(m.tabs), components.SidebarRows(m.layout().sidebar)); ok {
+		m.active = cursor
+		return nil
+	}
+	switch key {
+	case "enter":
+		return m.resumeSession(t)
+	case "delete":
+		return m.start(&form.Form{Title: "Delete session and saved profile",
+			OnSubmit: func([]string) (tea.Cmd, error) {
+				if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
+					return nil, err
+				}
+				m.closeTab(t)
+				return m.forgetSecret(t.profile), nil
+			}})
+	}
+	return nil
+}
