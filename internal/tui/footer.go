@@ -19,20 +19,23 @@ var (
 )
 
 func (m *Model) footerBindings() ([]key.Binding, string) {
-	switch {
-	case m.help != nil:
+	switch m.topOverlay() {
+	case helpOverlay:
 		return []key.Binding{scrollContent, back}, ""
-	case m.form != nil && m.form.IsConfirmation():
-		return []key.Binding{components.Shortcut("← →", "Choose"), components.Shortcut("Enter", "OK"), components.Shortcut("Esc", "Cancel")}, "F1"
-	case m.form != nil && m.form.CheckboxFocused():
-		return []key.Binding{components.Shortcut("Space", "Toggle"), components.Shortcut("Tab", "Move focus"), components.Shortcut("Enter", "OK"), components.Shortcut("Esc", "Cancel")}, "F1"
-	case m.form != nil:
+	case formOverlay:
+		switch {
+		case m.form.IsConfirmation():
+			return []key.Binding{components.Shortcut("← →", "Choose"), components.Shortcut("Enter", "OK"), components.Shortcut("Esc", "Cancel")}, "F1"
+		case m.form.CheckboxFocused():
+			return []key.Binding{components.Shortcut("Space", "Toggle"), components.Shortcut("Tab", "Move focus"), components.Shortcut("Enter", "OK"), components.Shortcut("Esc", "Cancel")}, "F1"
+		}
 		return []key.Binding{components.Shortcut("Tab", "Move focus"), components.Shortcut("Enter", "OK"), components.Shortcut("Esc", "Cancel")}, "F1"
-	case m.preview != nil:
+	case previewOverlay:
 		return []key.Binding{scrollContent, back}, "?"
-	case m.showProfiles:
+	case profilesOverlay:
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Connect"), components.Shortcut("Esc", "Clear/Back"), components.Shortcut("Delete", "Forget")}, "?"
-	case m.shellFocused():
+	}
+	if m.shellFocused() {
 		return []key.Binding{components.Shortcut("Ctrl+]", "Back to session")}, ""
 	}
 

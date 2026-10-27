@@ -195,7 +195,7 @@ type localMetadataResult struct {
 
 func (m *Model) loadVisibleLocalMetadata() tea.Cmd {
 	l := &m.local
-	if !m.browsing() || m.overlay() || !m.fitsTerminal() || l.busy || l.metadataPending || len(l.entries) == 0 {
+	if !m.browsing() || m.hasOverlay() || !m.fitsTerminal() || l.busy || l.metadataPending || len(l.entries) == 0 {
 		return nil
 	}
 

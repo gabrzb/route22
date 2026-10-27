@@ -130,7 +130,7 @@ func (m *Model) resizeShells() {
 
 func (m *Model) shellFocused() bool {
 	t := m.current()
-	return t != nil && t.showShell && m.focus == shellFocus && !m.overlay()
+	return t != nil && t.showShell && m.focus == shellFocus && !m.hasOverlay()
 }
 
 func (m *Model) shellKey(key tea.KeyPressMsg) {

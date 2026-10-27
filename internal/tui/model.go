@@ -192,7 +192,7 @@ func (m *Model) browsing() bool {
 }
 
 func (m *Model) openPreview(title, content string, truncated bool) {
-	if m.overlay() {
+	if m.hasOverlay() {
 		return
 	}
 	v := viewport.New()

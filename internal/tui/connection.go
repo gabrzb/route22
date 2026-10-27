@@ -27,7 +27,7 @@ func (m *Model) finishConnect(msg connected) tea.Cmd {
 	}
 	if t.conn == nil {
 		t.disconnect()
-		if msg.promptOnFailure && t == m.current() && !m.overlay() {
+		if msg.promptOnFailure && t == m.current() && !m.hasOverlay() {
 			switch {
 			case errors.Is(msg.err, remote.ErrPasswordRequired):
 				return m.credentialForm(t, "SSH password", msg.forward)
@@ -71,7 +71,7 @@ func (m *Model) finishSFTPOpen(msg sftpOpened) tea.Cmd {
 			return nil
 		}
 		t.conn.Files, t.conn.Home = msg.files, msg.home
-		if t == m.current() && !m.overlay() && !m.shellFocused() {
+		if t == m.current() && !m.hasOverlay() && !m.shellFocused() {
 			return m.openSFTP(t)
 		}
 	}

@@ -26,12 +26,13 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		return tea.Quit
 	}
 	if !m.fitsTerminal() && msg.String() != "esc" {
-		if msg.String() == "q" && !m.overlay() {
+		if msg.String() == "q" && !m.hasOverlay() {
 			return tea.Quit
 		}
 		return nil
 	}
-	if m.help != nil {
+	top := m.topOverlay()
+	if top == helpOverlay {
 		if msg.String() == "esc" || msg.String() == "?" || msg.String() == "f1" || msg.String() == "q" {
 			m.help = nil
 			return nil
@@ -40,14 +41,15 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		*m.help, cmd = m.help.Update(msg)
 		return cmd
 	}
-	if (m.form != nil && msg.String() == "f1") || (m.form == nil && msg.String() == "?") {
+	// Forms take ? as text, so they open help with F1.
+	if (top == formOverlay && msg.String() == "f1") || (top != formOverlay && msg.String() == "?") {
 		m.openHelp()
 		return nil
 	}
-	if m.form != nil {
+	switch top {
+	case formOverlay:
 		return m.formKey(msg)
-	}
-	if m.preview != nil {
+	case previewOverlay:
 		if msg.String() == "esc" || msg.String() == "q" {
 			m.preview = nil
 			return nil
@@ -55,9 +57,7 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		var cmd tea.Cmd
 		*m.preview, cmd = m.preview.Update(msg)
 		return cmd
-	}
-
-	if m.showProfiles {
+	case profilesOverlay:
 		return m.profileKey(msg)
 	}
 	return m.key(msg.String())
@@ -65,7 +65,8 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 
 // mouseEvent receives clicks and wheel moves.
 func (m *Model) mouseEvent(msg tea.MouseMsg) tea.Cmd {
-	if m.help != nil {
+	top := m.topOverlay()
+	if top == helpOverlay {
 		var cmd tea.Cmd
 		*m.help, cmd = m.help.Update(msg)
 		return cmd
@@ -75,31 +76,37 @@ func (m *Model) mouseEvent(msg tea.MouseMsg) tea.Cmd {
 			m.openHelp()
 			return nil
 		}
-		if m.form != nil {
+		if top == formOverlay {
 			return m.dialogClick(click.Mouse())
 		}
 	}
-	if !m.overlay() {
+	if top == noOverlay {
 		return m.mouse(msg)
 	}
 	return nil
 }
 
+// paste goes to the topmost overlay that takes text, starting at the top.
 func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
-	if m.help != nil {
+	top := m.topOverlay()
+	if top == helpOverlay {
 		return nil
 	}
 	if m.shellFocused() {
 		m.pasteShell(msg.Content)
 		return nil
 	}
-	if m.form != nil {
-		if cmd, handled := m.form.Paste(msg); handled {
-			return cmd
+	for o := top; o != noOverlay; o = m.overlayBelow(o) {
+		switch o {
+		case formOverlay:
+			if cmd, handled := m.form.Paste(msg); handled {
+				return cmd
+			}
+		case previewOverlay:
+			return nil
+		case profilesOverlay:
+			return m.updateProfileSearch(msg)
 		}
-	}
-	if m.showProfiles && m.preview == nil {
-		return m.updateProfileSearch(msg)
 	}
 	return nil
 }

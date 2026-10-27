@@ -33,7 +33,7 @@ func (m *Model) View() tea.View {
 	shortcuts, _, _ := m.footerShortcuts()
 	screen := header + "\n" + content + "\n" + shortcuts
 	toast := m.noticeLayer(l)
-	modal := m.form != nil && m.help == nil
+	modal := m.topOverlay() == formOverlay
 	if toast != nil || modal {
 		canvas := lipgloss.NewCanvas(m.width, m.height).Compose(lipgloss.NewLayer(screen))
 		if toast != nil {
@@ -85,21 +85,17 @@ func (m *Model) sidebarView(rect image.Rectangle) string {
 	for i, t := range m.tabs {
 		items[i] = components.SidebarItem{Icon: m.sessionIcon(t), Name: t.name, Tunnel: t.tunnel != nil}
 	}
-	return components.Sidebar(m.colors(), rect, items, m.active, m.focus == sessionPane && !m.overlay())
-}
-
-func (m *Model) overlay() bool {
-	return m.form != nil || m.preview != nil || m.showProfiles || m.help != nil
+	return components.Sidebar(m.colors(), rect, items, m.active, m.focus == sessionPane && !m.hasOverlay())
 }
 
 func (m *Model) mainView(l layout) string {
 	p := m.colors()
-	switch {
-	case m.help != nil:
+	switch m.paneOverlay() {
+	case helpOverlay:
 		return components.ScrollPane(p, l.main, "Shortcuts", m.help, m.dialogWidth())
-	case m.preview != nil:
+	case previewOverlay:
 		return components.ScrollPane(p, l.main, components.SafeLine(m.title), m.preview, m.dialogWidth())
-	case m.showProfiles:
+	case profilesOverlay:
 		return m.profilesView(l.main)
 	}
 	if t := m.current(); t != nil && t.showShell {
