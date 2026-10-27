@@ -142,16 +142,16 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 	t := m.current()
 	status := ""
 	switch {
-	case t.busy && t.dir == "":
+	case t.busy && t.browser.dir == "":
 		status = components.Loading(m.activityIcon())
-	case t.dir == "":
+	case t.browser.dir == "":
 		status = components.Placeholder(p, "Folder unavailable")
-	case len(t.entries) == 0:
+	case len(t.browser.entries) == 0:
 		status = components.Placeholder(p, "Empty folder")
 	}
 	entry := func(i int) components.FileEntry {
-		e := t.entries[i]
+		e := t.browser.entries[i]
 		return components.FileEntry{Name: e.Name, Dir: e.IsDir(), Regular: e.IsFile(), Metadata: filelist.Remote(e)}
 	}
-	return components.FilePane(p, rect, "Remote", t.dir, len(t.entries), t.cursor, entry, status, m.focus == remotePane)
+	return components.FilePane(p, rect, "Remote", t.browser.dir, len(t.browser.entries), t.browser.cursor, entry, status, m.focus == remotePane)
 }

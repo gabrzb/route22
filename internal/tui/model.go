@@ -35,9 +35,7 @@ type tab struct {
 	cancel     context.CancelFunc
 	conn       *remote.Connection
 	tunnel     *remote.Tunnel
-	dir        string
-	entries    []sftp.Entry
-	cursor     int
+	browser    remoteBrowser
 	busy       bool
 	notice     notice
 }
@@ -197,7 +195,7 @@ func (t *tab) disconnect() {
 	}
 	t.shell, t.showShell = nil, false
 	t.generation, t.conn, t.busy, t.showSFTP = 0, nil, false, false
-	t.dir, t.entries, t.cursor = "", nil, 0
+	t.browser.reset()
 }
 
 func (m *Model) closeTab(t *tab) {
@@ -375,11 +373,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			return refresh
 		}
 		if msg.dir != "" && msg.err == nil && msg.refreshErr == nil {
-			if msg.dir != t.dir {
-				t.cursor = 0
-			}
-			t.dir, t.entries = msg.dir, msg.entries
-			t.cursor = min(t.cursor, max(0, len(t.entries)-1))
+			t.browser.show(msg.dir, msg.entries)
 		}
 		if msg.preview != nil && msg.err == nil && m.current() == t && t.showSFTP && m.focus == remotePane {
 			m.openPreview(msg.label, msg.preview.content, msg.preview.truncated)
@@ -599,7 +593,7 @@ func (m *Model) openSFTP(t *tab) tea.Cmd {
 	if m.local.dir == "" && !m.local.busy {
 		local = m.loadLocalHome()
 	}
-	if t.dir == "" && !t.busy {
+	if t.browser.dir == "" && !t.busy {
 		remote = t.list(t.conn.Home)
 	}
 	return tea.Batch(local, remote)
@@ -660,43 +654,7 @@ func (t *tab) operation(work func(*remote.Connection) result) tea.Cmd {
 	}
 }
 
-func (t *tab) list(dir string) tea.Cmd {
-	return t.operation(func(c *remote.Connection) result {
-		canonical, err := c.Files.RealPath(dir)
-		if err != nil {
-			return result{err: err}
-		}
-		files, err := c.Files.ReadDir(canonical)
-		return result{dir: canonical, entries: files, label: fmt.Sprintf("%d items", len(files)), err: err}
-	})
-}
-
-func (t *tab) change(label string, work func(*remote.Connection) error) tea.Cmd {
-	dir := t.dir
-	return t.operation(func(c *remote.Connection) result {
-		if err := work(c); err != nil {
-			return result{err: err}
-		}
-		files, err := c.Files.ReadDir(dir)
-		return result{dir: dir, entries: files, label: label, refreshErr: err}
-	})
-}
-
-// closeSFTP forgets a channel that failed, keeping SSH open so SFTP can be reopened.
-func (m *Model) closeSFTP(t *tab) {
-	t.conn.Files = nil
-	t.dir, t.entries, t.cursor = "", nil, 0
-	if t.showSFTP && m.current() == t {
-		m.focus = sessionPane
-	}
-	t.showSFTP = false
-}
-
 type filePreview struct {
 	content   string
 	truncated bool
-}
-
-func filesReady(t *tab) bool {
-	return t != nil && t.conn != nil && t.conn.Files != nil && !t.busy && t.dir != ""
 }

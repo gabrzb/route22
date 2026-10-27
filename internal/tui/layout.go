@@ -126,7 +126,7 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	case m.browsing() && point.In(l.remote):
 		m.focus = remotePane
 		if t := m.current(); t != nil {
-			panel, cursor, count = l.remote, &t.cursor, len(t.entries)
+			panel, cursor, count = l.remote, &t.browser.cursor, len(t.browser.entries)
 		}
 	}
 	if count == 0 {
