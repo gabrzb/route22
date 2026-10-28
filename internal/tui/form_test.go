@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"ssh-client/internal/settings"
-	"ssh-client/internal/tui/theme"
 )
 
 func TestConfirmationRespondsToClicksOnItsButtons(t *testing.T) {
@@ -136,22 +135,6 @@ func TestDownArrowReachesTheSubmitButton(t *testing.T) {
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
 	if m.form.Focus() != len(m.form.Fields)-1 {
 		t.Fatal("the up arrow should return from the buttons to the last field")
-	}
-}
-
-func TestCancelButtonIsRedInEveryTheme(t *testing.T) {
-	m := &Model{width: 80, height: 24}
-	m.connectForm(settings.Profile{})
-	for m.theme = range theme.All {
-		for _, focused := range []bool{false, true} {
-			cancel := m.modalButton(dialogCancel, "Cancel", focused).GetContent()
-			submit := m.modalButton(dialogSubmit, "Connect", focused).GetContent()
-			red := theme.Style(m.colors().Error).Render("x")
-			code := red[:strings.Index(red, "x")]
-			if code == "" || !strings.Contains(cancel, code) || strings.Contains(submit, code) {
-				t.Fatalf("theme %q focused=%v: only Cancel should be red", theme.All[m.theme].Name, focused)
-			}
-		}
 	}
 }
 

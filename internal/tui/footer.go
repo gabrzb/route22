@@ -1,106 +1,80 @@
 package tui
 
 import (
-	"strings"
 	"time"
 
-	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
-	"ssh-client/internal/tui/theme"
+	"ssh-client/internal/tui/components"
 )
 
 var (
-	moveSelection = shortcut("↑ ↓", "Select")
-	parentFolder  = shortcut("←", "Parent folder")
-	nextPane      = shortcut("F6", "Switch pane")
-	scrollContent = shortcut("↑ ↓", "Scroll")
-	back          = shortcut("Esc", "Back")
+	moveSelection = components.Shortcut("↑ ↓", "Select")
+	parentFolder  = components.Shortcut("←", "Parent folder")
+	nextPane      = components.Shortcut("F6", "Switch pane")
+	scrollContent = components.Shortcut("↑ ↓", "Scroll")
+	back          = components.Shortcut("Esc", "Back")
 )
 
 func (m *Model) footerBindings() ([]key.Binding, string) {
-	switch {
-	case m.help != nil:
+	switch m.topOverlay() {
+	case helpOverlay:
 		return []key.Binding{scrollContent, back}, ""
-	case m.form != nil && m.form.IsConfirmation():
-		return []key.Binding{shortcut("← →", "Choose"), shortcut("Enter", "OK"), shortcut("Esc", "Cancel")}, "F1"
-	case m.form != nil && m.form.CheckboxFocused():
-		return []key.Binding{shortcut("Space", "Toggle"), shortcut("Tab", "Move focus"), shortcut("Enter", "OK"), shortcut("Esc", "Cancel")}, "F1"
-	case m.form != nil:
-		return []key.Binding{shortcut("Tab", "Move focus"), shortcut("Enter", "OK"), shortcut("Esc", "Cancel")}, "F1"
-	case m.preview != nil:
+	case formOverlay:
+		switch {
+		case m.form.IsConfirmation():
+			return []key.Binding{components.Shortcut("← →", "Choose"), components.Shortcut("Enter", "OK"), components.Shortcut("Esc", "Cancel")}, "F1"
+		case m.form.CheckboxFocused():
+			return []key.Binding{components.Shortcut("Space", "Toggle"), components.Shortcut("Tab", "Move focus"), components.Shortcut("Enter", "OK"), components.Shortcut("Esc", "Cancel")}, "F1"
+		}
+		return []key.Binding{components.Shortcut("Tab", "Move focus"), components.Shortcut("Enter", "OK"), components.Shortcut("Esc", "Cancel")}, "F1"
+	case previewOverlay:
 		return []key.Binding{scrollContent, back}, "?"
-	case m.showProfiles:
-		return []key.Binding{moveSelection, shortcut("Enter", "Connect"), shortcut("Esc", "Clear/Back"), shortcut("Delete", "Forget")}, "?"
-	case m.shellFocused():
-		return []key.Binding{shortcut("Ctrl+]", "Back to session")}, ""
+	case profilesOverlay:
+		return []key.Binding{moveSelection, components.Shortcut("Enter", "Connect"), components.Shortcut("Esc", "Clear/Back"), components.Shortcut("Delete", "Forget")}, "?"
+	}
+	if m.shellFocused() {
+		return []key.Binding{components.Shortcut("Ctrl+]", "Back to session")}, ""
 	}
 
 	switch {
 	case m.focus == sessionActionsFocus:
-		return []key.Binding{moveSelection, shortcut("Enter", "Run"), shortcut("←", "Connections")}, "?"
+		return []key.Binding{moveSelection, components.Shortcut("Enter", "Run"), components.Shortcut("←", "Connections")}, "?"
 	case m.browsing() && m.focus == localPane:
-		return []key.Binding{moveSelection, shortcut("Enter", "Open"), shortcut("F5", "Upload"), parentFolder,
-			nextPane, shortcut("r", "Refresh")}, "?"
+		return []key.Binding{moveSelection, components.Shortcut("Enter", "Open"), components.Shortcut("F5", "Upload"), parentFolder,
+			nextPane, components.Shortcut("r", "Refresh")}, "?"
 	case m.browsing() && m.focus == remotePane:
-		return []key.Binding{moveSelection, shortcut("Enter", "Open"), shortcut("F5", "Download"), parentFolder,
-			nextPane, shortcut("F2", "Rename"), shortcut("Delete", "Delete")}, "?"
+		return []key.Binding{moveSelection, components.Shortcut("Enter", "Open"), components.Shortcut("F5", "Download"), parentFolder,
+			nextPane, components.Shortcut("F2", "Rename"), components.Shortcut("Delete", "Delete")}, "?"
 	}
 
-	bindings := []key.Binding{shortcut("n", "New"), shortcut("p", "Saved")}
+	bindings := []key.Binding{components.Shortcut("n", "New"), components.Shortcut("p", "Saved")}
 	if t := m.current(); t != nil {
 		bindings = []key.Binding{moveSelection}
 		switch {
 		case m.browsing():
 			bindings = append(bindings, nextPane)
 		case t.showShell:
-			bindings = append(bindings, shortcut("s", "SSH terminal"))
+			bindings = append(bindings, components.Shortcut("s", "SSH terminal"))
 		default:
-			bindings = append(bindings, shortcut("→", "Actions"))
+			bindings = append(bindings, components.Shortcut("→", "Actions"))
 		}
-		bindings = append(bindings, shortcut("Tab", "Next"))
+		bindings = append(bindings, components.Shortcut("Tab", "Next"))
 		if !t.busy {
-			bindings = append(bindings, shortcut("Enter", "Open"))
+			bindings = append(bindings, components.Shortcut("Enter", "Open"))
 		}
-		bindings = append(bindings, shortcut("n", "New"), shortcut("p", "Saved"), shortcut("Delete", "Delete"))
+		bindings = append(bindings, components.Shortcut("n", "New"), components.Shortcut("p", "Saved"), components.Shortcut("Delete", "Delete"))
 	}
 	return bindings, "?"
 }
 
 func (m *Model) footerShortcuts() (text string, helpStart, helpEnd int) {
 	bindings, helpKey := m.footerBindings()
-	p := m.colors()
-	h := help.New()
-	h.ShortSeparator = " · "
-	h.Styles = help.Styles{
-		ShortKey: theme.Style(p.Accent).Bold(true), ShortDesc: theme.Style(p.Muted), ShortSeparator: theme.Style(p.Muted),
-	}
-	button := ""
-	if helpKey != "" {
-		button = h.ShortHelpView([]key.Binding{shortcut(helpKey, "Help")})
-	} else if m.shellFocused() {
-		// The remote shell owns '?' and function keys while it has focus.
-		button = theme.Style(p.Accent).Bold(true).Render("Help")
-	}
-	width := m.width
-	if button != "" {
-		width -= ansi.StringWidth(h.ShortSeparator + button)
-	}
-	h.SetWidth(max(1, width))
-	text = h.ShortHelpView(bindings)
-	if text != "" && button != "" {
-		text += h.Styles.ShortSeparator.Render(h.ShortSeparator)
-	}
-	start := ansi.StringWidth(text)
-	text += button
-	left := max(0, (m.width-ansi.StringWidth(text))/2)
-	if button != "" {
-		helpStart, helpEnd = left+start, left+ansi.StringWidth(text)
-	}
-	return strings.Repeat(" ", left) + text, helpStart, helpEnd
+	// Without a help key, the remote shell owns ? and the function keys, so the
+	// button only works with the mouse.
+	return components.Footer(m.colors(), bindings, helpKey, m.shellFocused(), m.width)
 }
 
 func (m *Model) footerHelpClicked(mouse tea.Mouse) bool {
@@ -118,22 +92,7 @@ func (m *Model) noticeLayer(l layout) *lipgloss.Layer {
 	if n.text == "" {
 		return nil
 	}
-	const maxLines = 2
-	textWidth := max(1, l.main.Dx()-6) // inside the panel border, with the toast border and padding
-	lines := strings.Split(ansi.Wrap(safeLine(n.text), textWidth, ""), "\n")
-	if len(lines) > maxLines {
-		lines = lines[:maxLines]
-		lines[maxLines-1] = clip(lines[maxLines-1]+" …", textWidth)
-	}
-	p := m.colors()
-	c := p.Accent
-	if n.failed {
-		c = p.Error
-	}
-	box := theme.Style(c).Border(lipgloss.RoundedBorder()).Padding(0, 1)
-	if c != nil {
-		box = box.BorderForeground(c)
-	}
-	toast := box.Render(strings.Join(lines, "\n"))
+	// The text fits inside the panel border, with the toast border and padding.
+	toast := components.Toast(m.colors(), n.text, n.failed, l.main.Dx()-6)
 	return lipgloss.NewLayer(toast).X(l.main.Max.X - 1 - lipgloss.Width(toast)).Y(l.main.Max.Y - 1 - lipgloss.Height(toast)).Z(1)
 }

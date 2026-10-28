@@ -20,8 +20,9 @@ type Theme struct {
 	onDark, onLight string
 }
 
-// All lists the themes in the order the theme key cycles through them.
-var All = []Theme{
+// all lists the themes in the order the theme key cycles through them. It is
+// unexported so no other package can change the list.
+var all = []Theme{
 	{Name: "No theme"},
 	{"Ocean", "#70DFDC", "#09615D"},
 	{"Amber", "#FFD184", "#805000"},
@@ -36,13 +37,19 @@ func Index(name string) int {
 	if current, ok := legacyNames[name]; ok {
 		name = current
 	}
-	for i, t := range All {
+	for i, t := range all {
 		if t.Name == name {
 			return i
 		}
 	}
 	return 0
 }
+
+// Count is the number of themes. Theme indexes go from 0 to Count()-1.
+func Count() int { return len(all) }
+
+// Get returns the theme at index i, which must be below Count.
+func Get(i int) Theme { return all[i] }
 
 // Colored reports whether the theme sets its own colors, which depend on
 // whether the terminal background is light.

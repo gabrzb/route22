@@ -23,8 +23,7 @@ func TestTransferUsesFocusedPane(t *testing.T) {
 	m := &Model{width: 80, height: 24, focus: localPane, tabs: []*tab{{
 		showSFTP: true,
 		conn:     &remote.Connection{Files: new(sftp.Client)},
-		dir:      "/destino",
-		entries:  []sftp.Entry{{Name: "baixar.txt", Mode: 0100000}},
+		browser:  remoteBrowser{dir: "/destino", entries: []sftp.Entry{{Name: "baixar.txt", Mode: 0100000}}},
 	}}}
 	m.Update(m.loadLocal(local)())
 
@@ -72,7 +71,7 @@ func TestDisconnectKeepsTabAndIgnoresPreviousAttempt(t *testing.T) {
 
 func TestSFTPIsExplicitAndKeyboardCanSwitchSessions(t *testing.T) {
 	session := func() *tab {
-		return &tab{conn: &remote.Connection{Files: new(sftp.Client)}, dir: "/home"}
+		return &tab{conn: &remote.Connection{Files: new(sftp.Client)}, browser: remoteBrowser{dir: "/home"}}
 	}
 	first, second := session(), session()
 	m := &Model{width: 80, height: 24, tabs: []*tab{first, second}}

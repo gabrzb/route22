@@ -4,6 +4,8 @@ import (
 	"image"
 
 	tea "charm.land/bubbletea/v2"
+
+	"ssh-client/internal/tui/components"
 )
 
 const minWidth, minHeight = 44, 16
@@ -71,27 +73,6 @@ func moveCursor(key string, cursor, count, page int) (int, bool) {
 	return cursor, false
 }
 
-// Lists begin below the top border and their header rows, and end above the bottom border.
-const (
-	shortListTop = 3 // border, heading and one line
-	fileListTop  = 4 // border, heading, folder and column names
-)
-
-func listRows(rect image.Rectangle, top int) int { return rect.Dy() - top - 1 }
-
-func windowStart(cursor, rows int) int { return max(0, cursor-max(1, rows)+1) }
-
-const newSessionLabel = "+ New"
-
-// sessionRows leaves the row after the last session for "+ New".
-func sessionRows(sidebar image.Rectangle) int { return max(1, listRows(sidebar, shortListTop)-1) }
-
-// sessionWindow returns the range of sessions the sidebar shows.
-func sessionWindow(active, count, rows int) (start, end int) {
-	start = windowStart(active, rows)
-	return start, min(count, start+rows)
-}
-
 func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	if !m.fitsTerminal() {
 		return nil
@@ -104,25 +85,25 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	l := m.layout()
 	var panel image.Rectangle
 	var cursor *int
-	count, first := 0, fileListTop
+	count, first := 0, components.FileListTop
 	switch {
 	case point.In(l.sidebar):
 		// "+ New" follows the last visible session, indented like the session labels.
-		start, end := sessionWindow(m.active, len(m.tabs), sessionRows(l.sidebar))
-		labelX := l.sidebar.Min.X + 4
+		start, end := components.SidebarWindow(m.active, len(m.tabs), components.SidebarRows(l.sidebar))
+		labelX := l.sidebar.Min.X + components.NewSessionIndent
 		if _, click := msg.(tea.MouseClickMsg); click && len(m.tabs) > 0 &&
-			point.Y == l.sidebar.Min.Y+shortListTop+end-start &&
-			point.X >= labelX && point.X < labelX+len(newSessionLabel) {
+			point.Y == l.sidebar.Min.Y+components.ShortListTop+end-start &&
+			point.X >= labelX && point.X < labelX+len(components.NewSessionLabel) {
 			return m.key("n")
 		}
-		m.focus, panel, cursor, count, first = sessionPane, l.sidebar, &m.active, len(m.tabs), shortListTop
+		m.focus, panel, cursor, count, first = sessionPane, l.sidebar, &m.active, len(m.tabs), components.ShortListTop
 	case m.current() != nil && m.current().showShell:
 		if _, click := msg.(tea.MouseClickMsg); click && point.In(l.main) {
 			m.focus = shellFocus
 		}
 	case !m.browsing() && point.In(l.main):
 		actions := m.sessionActions()
-		rows := sessionActionRows(l.main)
+		rows := components.SessionActionRows(l.main)
 		selected := m.selectedAction(actions)
 		if _, ok := msg.(tea.MouseWheelMsg); ok {
 			switch mouse.Button {
@@ -134,8 +115,8 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			m.focus, m.actionKey = sessionActionsFocus, actions[selected].key
 		}
 		if _, ok := msg.(tea.MouseClickMsg); ok && point.X > l.main.Min.X && point.X < l.main.Max.X-1 {
-			row := point.Y - l.main.Min.Y - sessionActionRow
-			index := windowStart(selected, rows) + row
+			row := point.Y - l.main.Min.Y - components.SessionActionRow
+			index := components.WindowStart(selected, rows) + row
 			if row >= 0 && row < rows && index < len(actions) {
 				return m.activateSessionAction(actions[index])
 			}
@@ -145,19 +126,19 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	case m.browsing() && point.In(l.remote):
 		m.focus = remotePane
 		if t := m.current(); t != nil {
-			panel, cursor, count = l.remote, &t.cursor, len(t.entries)
+			panel, cursor, count = l.remote, &t.browser.cursor, len(t.browser.entries)
 		}
 	}
 	if count == 0 {
 		return nil
 	}
-	rows := listRows(panel, first)
+	rows := components.ListRows(panel, first)
 	if panel == l.sidebar {
-		rows = sessionRows(panel)
+		rows = components.SidebarRows(panel)
 	}
 	line := point.Y - panel.Min.Y - first
 	if _, ok := msg.(tea.MouseClickMsg); ok && line >= 0 && line < rows {
-		index := windowStart(*cursor, rows) + line
+		index := components.WindowStart(*cursor, rows) + line
 		if index < count {
 			*cursor = index
 		}

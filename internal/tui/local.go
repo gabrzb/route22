@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"ssh-client/internal/remote"
+	"ssh-client/internal/tui/components"
 	"ssh-client/internal/tui/filelist"
 	"ssh-client/internal/tui/form"
 )
@@ -124,7 +125,7 @@ func (m *Model) localKey(key string) tea.Cmd {
 	if l.busy {
 		return nil
 	}
-	if cursor, ok := moveCursor(key, l.cursor, len(l.entries), listRows(m.layout().local, fileListTop)); ok {
+	if cursor, ok := moveCursor(key, l.cursor, len(l.entries), components.ListRows(m.layout().local, components.FileListTop)); ok {
 		l.cursor = cursor
 		return nil
 	}
@@ -194,13 +195,13 @@ type localMetadataResult struct {
 
 func (m *Model) loadVisibleLocalMetadata() tea.Cmd {
 	l := &m.local
-	if !m.browsing() || m.overlay() || !m.fitsTerminal() || l.busy || l.metadataPending || len(l.entries) == 0 {
+	if !m.browsing() || m.hasOverlay() || !m.fitsTerminal() || l.busy || l.metadataPending || len(l.entries) == 0 {
 		return nil
 	}
 
 	rect := m.layout().local
-	rows := listRows(rect, fileListTop)
-	start := windowStart(l.cursor, rows)
+	rows := components.ListRows(rect, components.FileListTop)
+	start := components.WindowStart(l.cursor, rows)
 	end := min(len(l.entries), start+rows)
 	if rect.Dx()-4 < filelist.MinWidth {
 		start, end = l.cursor, l.cursor+1
@@ -230,5 +231,14 @@ func (m *Model) loadVisibleLocalMetadata() tea.Cmd {
 			result.entries[index] = filelist.Local(entry)
 		}
 		return result
+	}
+}
+
+func (m *Model) finishLocalMetadata(msg localMetadataResult) {
+	m.local.metadataPending = false
+	if m.local.listing == msg.listing {
+		for index, metadata := range msg.entries {
+			m.local.metadata[index] = metadata
+		}
 	}
 }

@@ -51,13 +51,23 @@ func (c *Connection) ListenForward(ctx context.Context, forward Forward) (*Tunne
 	return t, nil
 }
 
+// String shows the address the tunnel listens on and its destination. Before it
+// listens, it shows the local address it was configured with.
 func (t *Tunnel) String() string {
+	if t.listener == nil {
+		return t.forward.local + " → " + t.forward.target
+	}
 	return t.listener.Addr().String() + " → " + t.forward.target
 }
 
+// Close stops the tunnel. It is safe on a tunnel that never listened.
 func (t *Tunnel) Close() {
-	t.cancel()
-	_ = t.listener.Close()
+	if t.cancel != nil {
+		t.cancel()
+	}
+	if t.listener != nil {
+		_ = t.listener.Close()
+	}
 }
 
 func (t *Tunnel) Serve() error {

@@ -1,0 +1,64 @@
+package components
+
+import (
+	"image"
+	"strings"
+
+	"charm.land/lipgloss/v2"
+
+	"ssh-client/internal/tui/theme"
+)
+
+// Header is the app title, with the current session's name when there is one,
+// above a rule across the width.
+func Header(p theme.Palette, width int, app, session string) string {
+	title := " " + ActionStyle(p, false).Render(">_") + " " + lipgloss.NewStyle().Bold(true).Render(app)
+	if session != "" {
+		title += "  /  " + SafeLine(session)
+	}
+	rule := theme.Style(p.Muted).Faint(true).Render(strings.Repeat("─", width))
+	return Clip(title, width) + "\n" + rule
+}
+
+const NewSessionLabel = "+ New"
+
+// NewSessionIndent is the column of NewSessionLabel inside the sidebar: the
+// border, the padding and the indent of the session labels.
+const NewSessionIndent = 4
+
+// SidebarRows is how many sessions fit, leaving the row after the last one for NewSessionLabel.
+func SidebarRows(sidebar image.Rectangle) int { return max(1, ListRows(sidebar, ShortListTop)-1) }
+
+// SidebarWindow returns the range of sessions the sidebar shows.
+func SidebarWindow(active, count, rows int) (start, end int) {
+	start = WindowStart(active, rows)
+	return start, min(count, start+rows)
+}
+
+type SidebarItem struct {
+	Icon   string // the connection state
+	Name   string
+	Tunnel bool
+}
+
+// Sidebar lists the sessions, followed by NewSessionLabel once there is one.
+func Sidebar(p theme.Palette, rect image.Rectangle, items []SidebarItem, active int, focused bool) string {
+	width, rows := rect.Dx()-4, SidebarRows(rect)
+	lines := []string{Heading(p, "Connections", focused), ""}
+	if len(items) == 0 {
+		lines = append(lines, Placeholder(p, "None"))
+	}
+	start, end := SidebarWindow(active, len(items), rows)
+	for i := start; i < end; i++ {
+		item := items[i]
+		icon := item.Icon
+		if item.Tunnel {
+			icon += " ⇢"
+		}
+		lines = append(lines, Row(p, icon+" "+SafeLine(item.Name), width, i == active, focused))
+	}
+	if len(items) > 0 {
+		lines = append(lines, "  "+ActionStyle(p, false).Render(NewSessionLabel))
+	}
+	return Box(p, rect, lines, focused)
+}

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"ssh-client/internal/tui/components"
 )
 
 type countedEntry struct {
@@ -44,7 +46,7 @@ func TestLocalMetadataLoadsOnlyVisibleEntriesAndReusesThem(t *testing.T) {
 		t.Fatal("file metadata should be requested outside the event loop")
 	}
 	_, next := m.Update(load())
-	if want := listRows(m.layout().local, fileListTop); calls != want || next != nil {
+	if want := components.ListRows(m.layout().local, components.FileListTop); calls != want || next != nil {
 		t.Fatalf("read %d entries, expected only the %d visible rows", calls, want)
 	}
 	// Windows reports only the read-only attribute, so a writable file is 0666.

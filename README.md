@@ -72,11 +72,12 @@ The `ssh-client/settings.sqlite` file lives in the user's configuration director
 ## Structure and checks
 
 - `cmd/route22` starts the app.
-- `internal/tui` holds the tabs, the forms and the interface.
+- `internal/tui` holds the app state, the screen layout and the keyboard and mouse handling.
+  - `internal/tui/components` draws what appears on screen: panels, the sidebar, file panes, the session panel, dialogs, the footer, toasts and the launch animation. It receives plain data and never imports `internal/tui`.
   - `internal/tui/theme` defines the themes and the styles derived from them.
   - `internal/tui/shellkeys` turns key presses into the sequences sent to the remote terminal.
   - `internal/tui/filelist` formats size, date and permissions in the file pane columns.
-  - `internal/tui/form` holds the state and keyboard handling of forms and confirmations. Drawing them stays in `internal/tui`.
+  - `internal/tui/form` holds the state and keyboard handling of forms and confirmations. `internal/tui/components` draws them.
 - `internal/remote` handles the SSH transport, the shell and transfers.
 - `internal/sftp` implements the SFTP v3 operations the browser uses.
 - `internal/settings` stores profiles and preferences in SQLite.

@@ -143,3 +143,18 @@ func TestForwardReleasesItsLoopbackPort(t *testing.T) {
 	}
 	_ = listener.Close()
 }
+
+func TestTunnelThatNeverListenedIsSafe(t *testing.T) {
+	forward, err := NewForward("3030", "127.0.0.1", "8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tunnel := &Tunnel{forward: forward}
+	if got := tunnel.String(); got != "127.0.0.1:3030 → 127.0.0.1:8080" {
+		t.Fatalf("String = %q", got)
+	}
+	tunnel.Close()
+	var zero Tunnel
+	_ = zero.String()
+	zero.Close()
+}

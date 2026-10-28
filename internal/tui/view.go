@@ -3,50 +3,37 @@ package tui
 import (
 	"fmt"
 	"image"
-	"strings"
-	"time"
 
-	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
+	"ssh-client/internal/tui/components"
 	"ssh-client/internal/tui/filelist"
 	"ssh-client/internal/tui/theme"
 )
 
-func (m *Model) colors() theme.Palette { return theme.All[m.theme].Palette(m.lightTerminal) }
-
-func clip(s string, width int) string { return ansi.Truncate(s, max(1, width), "…") }
-
-func pathLine(s string, width int) string {
-	if length := ansi.StringWidth(s); length > width {
-		return ansi.TruncateLeft(s, length-width+1, "…")
-	}
-	return s
-}
+func (m *Model) colors() theme.Palette { return theme.Get(m.theme).Palette(m.lightTerminal) }
 
 func (m *Model) View() tea.View {
 	if m.launchFrame != 0 {
-		return m.launchView()
+		return terminalView(components.Launch(m.colors(), m.launchFrame, m.width, m.height, AppName), false)
 	}
 	p := m.colors()
 	if !m.fitsTerminal() {
-		message := clip(fmt.Sprintf("Enlarge the terminal to %d × %d.", minWidth, minHeight), m.width)
+		message := components.Clip(fmt.Sprintf("Enlarge the terminal to %d × %d.", minWidth, minHeight), m.width)
 		return terminalView(message, false)
 	}
 	l := m.layout()
-	title := " " + m.actionStyle(false).Render(">_") + " " + lipgloss.NewStyle().Bold(true).Render(AppName)
+	session := ""
 	if t := m.current(); t != nil {
-		title += "  /  " + safeLine(t.name)
+		session = t.name
 	}
-	header := clip(title, m.width)
-	rule := theme.Style(p.Muted).Faint(true).Render(strings.Repeat("─", m.width))
+	header := components.Header(p, m.width, AppName, session)
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
 	shortcuts, _, _ := m.footerShortcuts()
-	screen := header + "\n" + rule + "\n" + content + "\n" + shortcuts
+	screen := header + "\n" + content + "\n" + shortcuts
 	toast := m.noticeLayer(l)
-	modal := m.form != nil && m.help == nil
+	modal := m.topOverlay() == formOverlay
 	if toast != nil || modal {
 		canvas := lipgloss.NewCanvas(m.width, m.height).Compose(lipgloss.NewLayer(screen))
 		if toast != nil {
@@ -75,66 +62,6 @@ func terminalView(content string, mouse bool) tea.View {
 	return v
 }
 
-func align(left, right string, width int) string {
-	left = clip(left, width-ansi.StringWidth(right)-1)
-	return left + strings.Repeat(" ", max(1, width-ansi.StringWidth(left)-ansi.StringWidth(right))) + right
-}
-
-func (m *Model) box(rect image.Rectangle, lines []string, focused bool) string {
-	p := m.colors()
-	width, height := rect.Dx()-4, rect.Dy()-2
-	border, borderColor := lipgloss.RoundedBorder(), p.Muted
-	if focused {
-		borderColor = p.Accent
-		if p.Accent == nil {
-			border = lipgloss.ThickBorder()
-		}
-	}
-	box := lipgloss.NewStyle().Border(border).Width(rect.Dx()).Height(rect.Dy())
-	if borderColor != nil {
-		box = box.BorderForeground(borderColor)
-	}
-	for i := range lines {
-		lines[i] = " " + clip(lines[i], width)
-	}
-	return box.Render(strings.Join(lines[:min(len(lines), height)], "\n"))
-}
-
-func (m *Model) heading(title string, focused bool) string {
-	p := m.colors()
-	if focused {
-		return theme.Style(p.Accent).Bold(true).Render("▸ " + title)
-	}
-	return lipgloss.NewStyle().Bold(true).Render(title)
-}
-
-func (m *Model) actionStyle(danger bool) lipgloss.Style {
-	p := m.colors()
-	if danger {
-		return theme.Style(p.Error).Bold(true)
-	}
-	return theme.Style(p.Accent).Bold(true)
-}
-
-func (m *Model) withCount(title string, count, width int) string {
-	total := fmt.Sprint(count)
-	if ansi.StringWidth(title)+len(total)+2 > width {
-		return title
-	}
-	return align(title, theme.Style(m.colors().Muted).Render(total), width)
-}
-
-func (m *Model) row(label string, width int, selected, focused bool) string {
-	if !selected {
-		return clip("  "+label, width)
-	}
-	label = clip("› "+label, width)
-	if focused {
-		return theme.Style(m.colors().Accent).Render(label)
-	}
-	return label
-}
-
 func (m *Model) activityIcon() string {
 	if m.activity != nil {
 		return m.activity.View()
@@ -154,41 +81,21 @@ func (m *Model) sessionIcon(t *tab) string {
 }
 
 func (m *Model) sidebarView(rect image.Rectangle) string {
-	focused := m.focus == sessionPane && !m.overlay()
-	p := m.colors()
-	muted := theme.Style(p.Muted)
-	width, rows := rect.Dx()-4, sessionRows(rect)
-	lines := []string{m.heading("Connections", focused), ""}
-	if len(m.tabs) == 0 {
-		lines = append(lines, muted.Render("  None"))
+	items := make([]components.SidebarItem, len(m.tabs))
+	for i, t := range m.tabs {
+		items[i] = components.SidebarItem{Icon: m.sessionIcon(t), Name: t.name, Tunnel: t.tunnel != nil}
 	}
-	start, end := sessionWindow(m.active, len(m.tabs), rows)
-	for i := start; i < end; i++ {
-		t := m.tabs[i]
-		icon := m.sessionIcon(t)
-		if t.tunnel != nil {
-			icon += " ⇢"
-		}
-		label := icon + " " + safeLine(t.name)
-		lines = append(lines, m.row(label, width, i == m.active, focused))
-	}
-	if len(m.tabs) > 0 {
-		lines = append(lines, "  "+m.actionStyle(false).Render(newSessionLabel))
-	}
-	return m.box(rect, lines, focused)
-}
-
-func (m *Model) overlay() bool {
-	return m.form != nil || m.preview != nil || m.showProfiles || m.help != nil
+	return components.Sidebar(m.colors(), rect, items, m.active, m.focus == sessionPane && !m.hasOverlay())
 }
 
 func (m *Model) mainView(l layout) string {
-	switch {
-	case m.help != nil:
-		return m.viewportView(l.main, "Shortcuts", m.help)
-	case m.preview != nil:
-		return m.viewportView(l.main, safeLine(m.title), m.preview)
-	case m.showProfiles:
+	p := m.colors()
+	switch m.paneOverlay() {
+	case helpOverlay:
+		return components.ScrollPane(p, l.main, "Shortcuts", m.help, m.dialogWidth())
+	case previewOverlay:
+		return components.ScrollPane(p, l.main, components.SafeLine(m.title), m.preview, m.dialogWidth())
+	case profilesOverlay:
 		return m.profilesView(l.main)
 	}
 	if t := m.current(); t != nil && t.showShell {
@@ -205,119 +112,42 @@ func (m *Model) mainView(l layout) string {
 	return lipgloss.JoinVertical(lipgloss.Left, local, "", remote)
 }
 
-func (m *Model) viewportView(rect image.Rectangle, title string, v *viewport.Model) string {
-	title = m.heading(title, true)
-	if v.TotalLineCount() > v.VisibleLineCount() {
-		position := fmt.Sprintf("%.0f%%", 100*v.ScrollPercent())
-		title = align(title, theme.Style(m.colors().Muted).Render(position), m.dialogWidth())
-	}
-	lines := append([]string{title, ""}, strings.Split(v.View(), "\n")...)
-	return m.box(rect, lines, true)
-}
-
-func entryLabel(name string, dir, regular bool) string {
-	switch {
-	case dir:
-		return "▸ " + safeLine(name) + "/"
-	case regular:
-		return "  " + safeLine(name)
-	default:
-		return "· " + safeLine(name)
-	}
-}
-
-func (m *Model) fileHeader(title, dir string, count, width int, focused bool, selected filelist.Metadata) []string {
-	muted := theme.Style(m.colors().Muted)
-	columns := "  Name"
-	if width >= filelist.MinWidth {
-		date, permissions := filelist.VisibleColumns(width)
-		columns = align(columns, filelist.Header.Columns(date, permissions), width)
-	} else if count > 0 {
-		columns = selected.Detail(width)
-	}
-	return []string{
-		m.withCount(m.heading(title, focused), count, width),
-		muted.Render(pathLine(safeLine(dir), width)),
-		muted.Render(columns),
-	}
-}
-
-func (m *Model) fileRow(label string, metadata filelist.Metadata, width int, selected, focused bool) string {
-	if width >= filelist.MinWidth {
-		date, permissions := filelist.VisibleColumns(width)
-		label = align(label, metadata.Labels(time.Now()).Columns(date, permissions), width-2)
-	}
-	return m.row(label, width, selected, focused)
-}
-
 func (m *Model) localView(rect image.Rectangle) string {
+	p := m.colors()
 	l := m.local
-	focused := m.focus == localPane
-	width, rows := rect.Dx()-4, listRows(rect, fileListTop)
-	lines := m.fileHeader("Local", l.dir, len(l.entries), width, focused, l.metadata[l.cursor])
+	status := ""
 	if len(l.entries) == 0 {
 		switch {
 		case l.busy:
-			lines = append(lines, "  "+m.activityIcon()+" Loading…")
+			status = components.Loading(m.activityIcon())
 		case l.dir != "":
-			lines = append(lines, theme.Style(m.colors().Muted).Render("  Empty folder"))
+			status = components.Placeholder(p, "Empty folder")
 		case l.notice.failed:
-			lines = append(lines, theme.Style(m.colors().Muted).Render("  Folder unavailable"))
+			status = components.Placeholder(p, "Folder unavailable")
 		}
 	}
-	start := windowStart(l.cursor, rows)
-	for i := start; i < min(len(l.entries), start+rows); i++ {
-		entry := l.entries[i]
-		label := entryLabel(entry.Name(), entry.IsDir(), entry.Type().IsRegular())
-		lines = append(lines, m.fileRow(label, l.metadata[i], width, i == l.cursor, focused))
+	entry := func(i int) components.FileEntry {
+		e := l.entries[i]
+		return components.FileEntry{Name: e.Name(), Dir: e.IsDir(), Regular: e.Type().IsRegular(), Metadata: l.metadata[i]}
 	}
-	return m.box(rect, lines, focused)
+	return components.FilePane(p, rect, "Local", l.dir, len(l.entries), l.cursor, entry, status, m.focus == localPane)
 }
 
 func (m *Model) remoteView(rect image.Rectangle) string {
+	p := m.colors()
 	t := m.current()
-	focused := m.focus == remotePane
-	width, rows := rect.Dx()-4, listRows(rect, fileListTop)
-	selected := filelist.Metadata{}
-	if len(t.entries) > 0 {
-		selected = filelist.Remote(t.entries[t.cursor])
-	}
-	lines := m.fileHeader("Remote", t.dir, len(t.entries), width, focused, selected)
+	status := ""
 	switch {
-	case t.busy && t.dir == "":
-		lines = append(lines, "  "+m.activityIcon()+" Loading…")
-	case t.dir == "":
-		lines = append(lines, theme.Style(m.colors().Muted).Render("  Folder unavailable"))
-	case len(t.entries) == 0:
-		lines = append(lines, theme.Style(m.colors().Muted).Render("  Empty folder"))
+	case t.busy && t.browser.dir == "":
+		status = components.Loading(m.activityIcon())
+	case t.browser.dir == "":
+		status = components.Placeholder(p, "Folder unavailable")
+	case len(t.browser.entries) == 0:
+		status = components.Placeholder(p, "Empty folder")
 	}
-	start := windowStart(t.cursor, rows)
-	for i := start; i < min(len(t.entries), start+rows); i++ {
-		entry := t.entries[i]
-		label := entryLabel(entry.Name, entry.IsDir(), entry.IsFile())
-		lines = append(lines, m.fileRow(label, filelist.Remote(entry), width, i == t.cursor, focused))
+	entry := func(i int) components.FileEntry {
+		e := t.browser.entries[i]
+		return components.FileEntry{Name: e.Name, Dir: e.IsDir(), Regular: e.IsFile(), Metadata: filelist.Remote(e)}
 	}
-	return m.box(rect, lines, focused)
-}
-
-func safeLine(s string) string {
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r < 32, r >= 127 && r <= 159:
-			return '�'
-		case r == 0x061c, r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
-			return '�'
-		default:
-			return r
-		}
-	}, s)
-}
-
-func safePreview(s string) string {
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	lines := strings.Split(s, "\n")
-	for i, line := range lines {
-		lines[i] = safeLine(strings.ReplaceAll(line, "\t", "    "))
-	}
-	return strings.Join(lines, "\n")
+	return components.FilePane(p, rect, "Remote", t.browser.dir, len(t.browser.entries), t.browser.cursor, entry, status, m.focus == remotePane)
 }

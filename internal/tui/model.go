@@ -3,9 +3,6 @@ package tui
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"slices"
 	"time"
 
 	"charm.land/bubbles/v2/spinner"
@@ -15,7 +12,7 @@ import (
 
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
-	"ssh-client/internal/sftp"
+	"ssh-client/internal/tui/components"
 	"ssh-client/internal/tui/form"
 	"ssh-client/internal/tui/theme"
 )
@@ -34,9 +31,7 @@ type tab struct {
 	cancel     context.CancelFunc
 	conn       *remote.Connection
 	tunnel     *remote.Tunnel
-	dir        string
-	entries    []sftp.Entry
-	cursor     int
+	browser    remoteBrowser
 	busy       bool
 	notice     notice
 }
@@ -88,7 +83,7 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 
 func (m *Model) Init() tea.Cmd {
 	m.launchFrame = 1
-	if theme.All[m.theme].Colored() {
+	if theme.Get(m.theme).Colored() {
 		return tea.Batch(nextLaunchFrame(), tea.RequestBackgroundColor)
 	}
 	return nextLaunchFrame()
@@ -111,103 +106,10 @@ func (m *Model) find(generation int) *tab {
 	return nil
 }
 
-type connected struct {
-	id              int
-	conn            *remote.Connection
-	err             error
-	promptOnFailure bool
-	forward         *remote.Forward
-	keychainErr     error
-}
-
 type secretStore interface {
 	Get(account string) (string, error)
 	Set(account, secret string) error
 	Delete(account string) error
-}
-
-type sftpOpened struct {
-	id    int
-	files *sftp.Client
-	home  string
-	err   error
-}
-
-type disconnected struct {
-	id  int
-	err error
-}
-
-// result reports a finished remote operation. A listing sets dir and entries.
-type result struct {
-	id           int
-	label        string
-	dir          string
-	entries      []sftp.Entry
-	err          error
-	refreshErr   error
-	preview      *filePreview
-	refreshLocal bool
-}
-
-// connect dials in the background. remember says whether a typed secret should be
-// kept in the keychain after it works; when false, any saved one is removed.
-func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab, forward *remote.Forward, remember bool) tea.Cmd {
-	ctx, cancel := context.WithCancel(m.ctx)
-	m.lastGeneration++
-	id := m.lastGeneration
-	t.generation, t.profile, t.name = id, profile, profileName(profile)
-	t.ctx, t.cancel, t.busy = ctx, cancel, true
-	t.report("Connecting…", nil)
-	m.focus = sessionPane
-	options.SkipSFTP = forward != nil
-	secrets, account := m.secrets, profileEndpoint(profile)
-	return func() tea.Msg {
-		saved := false
-		if secrets != nil && options.Secret == "" && options.PromptForPassword {
-			if secret, err := secrets.Get(account); err == nil {
-				options.Secret, saved = secret, true
-			}
-		}
-		conn, err := remote.Dial(ctx, options)
-		msg := connected{id: id, conn: conn, err: err, promptOnFailure: options.PromptForPassword, forward: forward}
-		switch {
-		case secrets == nil:
-		case saved && errors.Is(err, remote.ErrSecretRejected):
-			// Forget it at once, so a stale password is not retried against the server.
-			_ = secrets.Delete(account)
-		case saved || options.Secret == "":
-		case !remember:
-			_ = secrets.Delete(account)
-		case conn != nil:
-			msg.keychainErr = secrets.Set(account, options.Secret)
-		}
-		return msg
-	}
-}
-
-func (t *tab) disconnect() {
-	if t.tunnel != nil {
-		t.tunnel.Close()
-		t.tunnel = nil
-	}
-	if t.cancel != nil {
-		t.cancel()
-	}
-	t.shell, t.showShell = nil, false
-	t.generation, t.conn, t.busy, t.showSFTP = 0, nil, false, false
-	t.dir, t.entries, t.cursor = "", nil, 0
-}
-
-func (m *Model) closeTab(t *tab) {
-	t.disconnect()
-	if i := slices.Index(m.tabs, t); i >= 0 {
-		m.tabs = slices.Delete(m.tabs, i, i+1)
-		if i < m.active {
-			m.active--
-		}
-	}
-	m.active = max(0, min(m.active, len(m.tabs)-1))
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -253,318 +155,33 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case launchTick:
 		return m.advanceLaunch()
 	case tea.BackgroundColorMsg:
-		m.lightTerminal = !msg.IsDark()
-		if m.form != nil {
-			m.form.SetStyles(m.colors())
-		}
-		if m.help != nil {
-			m.resizeHelp()
-		}
-		m.profileSearch.SetStyles(theme.InputStyles(m.colors()))
+		m.setBackground(msg)
 	case tea.WindowSizeMsg:
-		m.width, m.height = msg.Width, msg.Height
-		if m.form != nil {
-			m.form.Resize(m.modalWidth() - 4)
-		}
-		if m.preview != nil {
-			m.resizeViewport(m.preview)
-		}
-		if m.help != nil {
-			m.resizeHelp()
-		}
-		if m.showProfiles {
-			m.resizeProfileSearch()
-		}
-		m.resizeShells()
+		m.resize(msg)
 	case localResult:
 		return m.finishLocal(msg)
 	case localMetadataResult:
-		m.local.metadataPending = false
-		if m.local.listing == msg.listing {
-			for index, metadata := range msg.entries {
-				m.local.metadata[index] = metadata
-			}
-		}
+		m.finishLocalMetadata(msg)
 	case connected:
-		t := m.find(msg.id)
-		if t == nil {
-			return nil
-		}
-		t.busy = false
-		t.conn = msg.conn
-		t.report("Connected", msg.err)
-		if msg.keychainErr != nil && msg.err == nil {
-			t.report("", fmt.Errorf("connected, but the password was not saved: %w", msg.keychainErr))
-		}
-		if t.conn == nil {
-			t.disconnect()
-			if msg.promptOnFailure && t == m.current() && !m.overlay() {
-				switch {
-				case errors.Is(msg.err, remote.ErrPasswordRequired):
-					return m.credentialForm(t, "SSH password", msg.forward)
-				case errors.Is(msg.err, remote.ErrPassphraseRequired):
-					return m.credentialForm(t, "Key passphrase", msg.forward)
-				case errors.Is(msg.err, remote.ErrSecretRejected):
-					label := "SSH password"
-					if t.profile.KeyPath != "" {
-						label = "Key passphrase"
-					}
-					cmd := m.credentialForm(t, label, msg.forward)
-					m.form.Err = errors.New("the password was not accepted, enter it again")
-					return cmd
-				}
-			}
-			return nil
-		}
-		err := m.store.SaveProfile(t.profile)
-		m.reportSettings(err)
-		if m.showProfiles && err == nil {
-			m.loadProfiles()
-		}
-		id, conn := t.generation, t.conn
-		wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
-		if msg.forward != nil {
-			serve, err := t.startForward(*msg.forward)
-			if err != nil {
-				t.report("", err)
-			}
-			return tea.Batch(wait, serve)
-		}
-		return wait
+		return m.finishConnect(msg)
 	case forwardStopped:
 		m.finishForward(msg)
 	case sftpOpened:
-		t := m.find(msg.id)
-		if t != nil {
-			t.busy = false
-			if msg.err != nil {
-				t.report("", fmt.Errorf("SFTP unavailable: %w", msg.err))
-				return nil
-			}
-			t.conn.Files, t.conn.Home = msg.files, msg.home
-			if t == m.current() && !m.overlay() && !m.shellFocused() {
-				return m.openSFTP(t)
-			}
-		}
+		return m.finishSFTPOpen(msg)
 	case disconnected:
-		if t := m.find(msg.id); t != nil {
-			t.disconnect()
-			if msg.err != nil {
-				t.report("", fmt.Errorf("connection closed: %w", msg.err))
-			} else {
-				t.report("Connection closed", nil)
-			}
-		}
+		m.finishDisconnect(msg)
 	case result:
-		var refresh tea.Cmd
-		if msg.refreshLocal {
-			refresh = m.refreshLocal()
-		}
-		t := m.find(msg.id)
-		if t == nil || t.conn == nil {
-			return refresh
-		}
-		t.busy = false
-		t.report(msg.label, msg.err)
-		if msg.refreshErr != nil {
-			t.report("", fmt.Errorf("%s. Could not refresh the list: %w", msg.label, msg.refreshErr))
-		}
-		if t.conn.Files != nil && t.conn.Files.Err() != nil {
-			m.closeSFTP(t)
-			return refresh
-		}
-		if msg.dir != "" && msg.err == nil && msg.refreshErr == nil {
-			if msg.dir != t.dir {
-				t.cursor = 0
-			}
-			t.dir, t.entries = msg.dir, msg.entries
-			t.cursor = min(t.cursor, max(0, len(t.entries)-1))
-		}
-		if msg.preview != nil && msg.err == nil && m.current() == t && t.showSFTP && m.focus == remotePane {
-			m.openPreview(msg.label, msg.preview.content, msg.preview.truncated)
-		}
-		return refresh
+		return m.finishOperation(msg)
 	case shellOpened:
 		return m.finishShellOpen(msg)
 	case tea.KeyPressMsg:
-		if m.launchFrame != 0 {
-			m.launchFrame = 0
-			if msg.String() == "esc" {
-				return nil
-			}
-		}
-		if m.shellFocused() {
-			m.shellKey(msg)
-			return nil
-		}
-		if msg.String() == "ctrl+c" {
-			return tea.Quit
-		}
-		if !m.fitsTerminal() && msg.String() != "esc" {
-			if msg.String() == "q" && !m.overlay() {
-				return tea.Quit
-			}
-			return nil
-		}
-		if m.help != nil {
-			if msg.String() == "esc" || msg.String() == "?" || msg.String() == "f1" || msg.String() == "q" {
-				m.help = nil
-				return nil
-			}
-			var cmd tea.Cmd
-			*m.help, cmd = m.help.Update(msg)
-			return cmd
-		}
-		if (m.form != nil && msg.String() == "f1") || (m.form == nil && msg.String() == "?") {
-			m.openHelp()
-			return nil
-		}
-		if m.form != nil {
-			return m.formKey(msg)
-		}
-		if m.preview != nil {
-			if msg.String() == "esc" || msg.String() == "q" {
-				m.preview = nil
-				return nil
-			}
-			var cmd tea.Cmd
-			*m.preview, cmd = m.preview.Update(msg)
-			return cmd
-		}
-
-		if m.showProfiles {
-			return m.profileKey(msg)
-		}
-		return m.key(msg.String())
-	case tea.MouseClickMsg, tea.MouseWheelMsg:
-		if m.help != nil {
-			var cmd tea.Cmd
-			*m.help, cmd = m.help.Update(msg)
-			return cmd
-		}
-		if click, ok := msg.(tea.MouseClickMsg); ok {
-			if m.footerHelpClicked(click.Mouse()) {
-				m.openHelp()
-				return nil
-			}
-			if m.form != nil {
-				return m.dialogClick(click.Mouse())
-			}
-		}
-		if !m.overlay() {
-			return m.mouse(msg.(tea.MouseMsg))
-		}
+		return m.keyPress(msg)
+	case tea.MouseClickMsg:
+		return m.mouseEvent(msg)
+	case tea.MouseWheelMsg:
+		return m.mouseEvent(msg)
 	case tea.PasteMsg:
-		if m.help != nil {
-			return nil
-		}
-		if m.shellFocused() {
-			m.pasteShell(msg.Content)
-			return nil
-		}
-		if m.form != nil {
-			if cmd, handled := m.form.Paste(msg); handled {
-				return cmd
-			}
-		}
-		if m.showProfiles && m.preview == nil {
-			return m.updateProfileSearch(msg)
-		}
-	}
-	return nil
-}
-
-func (m *Model) key(key string) tea.Cmd {
-	t := m.current()
-	switch key {
-	case "n":
-		return m.connectForm(settings.Profile{Port: "22"})
-	case "p":
-		return m.openProfiles()
-	case "q":
-		return tea.Quit
-	case "t":
-		m.theme = (m.theme + 1) % len(theme.All)
-		err := m.store.SaveTheme(theme.All[m.theme].Name)
-		m.reportSettings(err)
-		if err == nil {
-			m.settingsNotice = newNotice("Theme: "+theme.All[m.theme].Name, nil)
-		}
-		if theme.All[m.theme].Colored() {
-			return tea.RequestBackgroundColor
-		}
-	case "tab", "shift+tab", "[", "]":
-		if t != nil {
-			delta := 1
-			if key == "[" || key == "shift+tab" {
-				delta = len(m.tabs) - 1
-			}
-			m.active = (m.active + delta) % len(m.tabs)
-			m.focus = sessionPane
-		}
-	case "f":
-		return m.openSFTP(t)
-	case "e":
-		if t != nil && !t.busy {
-			return m.editSession(t)
-		}
-	case "esc":
-		if t != nil && t.showShell {
-			t.showShell = false
-			m.focus = sessionPane
-		} else if t != nil && t.showSFTP {
-			t.showSFTP = false
-			m.focus = sessionPane
-		} else if m.focus == sessionActionsFocus {
-			m.focus = sessionPane
-		}
-	case "f6":
-		if m.browsing() {
-			m.focus = sftpPanes[(slices.Index(sftpPanes, m.focus)+1)%len(sftpPanes)]
-		} else if t == nil || !t.showShell {
-			if m.focus == sessionActionsFocus {
-				m.focus = sessionPane
-			} else {
-				m.focus, m.actionKey = sessionActionsFocus, ""
-			}
-		}
-	case "1":
-		m.focus = sessionPane
-	case "2":
-		if m.browsing() {
-			m.focus = localPane
-		}
-	case "3":
-		if m.browsing() {
-			m.focus = remotePane
-		}
-	case "x":
-		if t != nil && (t.conn != nil || t.busy) {
-			return m.start(&form.Form{Title: "Disconnect session",
-				OnSubmit: func([]string) (tea.Cmd, error) {
-					t.disconnect()
-					t.report("Session disconnected", nil)
-					return nil, nil
-				}})
-		}
-	case "s":
-		return m.openShell(t)
-	case "l":
-		return m.toggleForward(t)
-	default:
-		if !m.browsing() {
-			return m.sessionScreenKey(t, key)
-		}
-		switch m.focus {
-		case sessionPane:
-			return m.sessionKey(t, key)
-		case localPane:
-			return m.localKey(key)
-		case remotePane:
-			if t != nil && t.conn != nil && t.conn.Files != nil && !t.busy {
-				return m.fileKey(t, key)
-			}
-		}
+		return m.paste(msg)
 	}
 	return nil
 }
@@ -574,43 +191,13 @@ func (m *Model) browsing() bool {
 	return t != nil && t.showSFTP && !t.showShell
 }
 
-func (m *Model) openSFTP(t *tab) tea.Cmd {
-	if t == nil || t.conn == nil {
-		return nil
-	}
-	if t.conn.Files == nil {
-		if t.busy {
-			return nil
-		}
-		t.busy = true
-		t.report("Opening SFTP…", nil)
-		id, conn := t.generation, t.conn
-		return func() tea.Msg {
-			conn.Deadline(time.Now().Add(15 * time.Second))
-			defer conn.Deadline(time.Time{})
-			files, home, err := conn.OpenSFTP()
-			return sftpOpened{id, files, home, err}
-		}
-	}
-	t.showSFTP, t.showShell = true, false
-	m.focus = remotePane
-	var local, remote tea.Cmd
-	if m.local.dir == "" && !m.local.busy {
-		local = m.loadLocalHome()
-	}
-	if t.dir == "" && !t.busy {
-		remote = t.list(t.conn.Home)
-	}
-	return tea.Batch(local, remote)
-}
-
 func (m *Model) openPreview(title, content string, truncated bool) {
-	if m.overlay() {
+	if m.hasOverlay() {
 		return
 	}
 	v := viewport.New()
 	v.SoftWrap = true
-	v.SetContent(safePreview(content))
+	v.SetContent(components.SafePreview(content))
 	m.preview = &v
 	m.resizeViewport(m.preview)
 	m.title = title
@@ -624,78 +211,30 @@ func (m *Model) resizeViewport(v *viewport.Model) {
 	v.SetHeight(max(1, m.layout().main.Dy()-5))
 }
 
-func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
-	if t == nil {
-		return nil
+func (m *Model) setBackground(msg tea.BackgroundColorMsg) {
+	m.lightTerminal = !msg.IsDark()
+	if m.form != nil {
+		m.form.SetStyles(m.colors())
 	}
-	if cursor, ok := moveCursor(key, m.active, len(m.tabs), sessionRows(m.layout().sidebar)); ok {
-		m.active = cursor
-		return nil
+	if m.help != nil {
+		m.resizeHelp()
 	}
-	switch key {
-	case "enter":
-		return m.resumeSession(t)
-	case "delete":
-		return m.start(&form.Form{Title: "Delete session and saved profile",
-			OnSubmit: func([]string) (tea.Cmd, error) {
-				if err := m.store.DeleteSession(settings.Session{ID: t.savedID, Profile: t.profile}); err != nil {
-					return nil, err
-				}
-				m.closeTab(t)
-				return m.forgetSecret(t.profile), nil
-			}})
+	m.profileSearch.SetStyles(theme.InputStyles(m.colors()))
+}
+
+func (m *Model) resize(msg tea.WindowSizeMsg) {
+	m.width, m.height = msg.Width, msg.Height
+	if m.form != nil {
+		m.form.Resize(m.modalWidth() - 4)
 	}
-	return nil
-}
-
-func (t *tab) operation(work func(*remote.Connection) result) tea.Cmd {
-	t.busy = true
-	t.report("Operation in progress…", nil)
-	id, c := t.generation, t.conn
-	return func() tea.Msg {
-		r := work(c)
-		r.id = id
-		return r
+	if m.preview != nil {
+		m.resizeViewport(m.preview)
 	}
-}
-
-func (t *tab) list(dir string) tea.Cmd {
-	return t.operation(func(c *remote.Connection) result {
-		canonical, err := c.Files.RealPath(dir)
-		if err != nil {
-			return result{err: err}
-		}
-		files, err := c.Files.ReadDir(canonical)
-		return result{dir: canonical, entries: files, label: fmt.Sprintf("%d items", len(files)), err: err}
-	})
-}
-
-func (t *tab) change(label string, work func(*remote.Connection) error) tea.Cmd {
-	dir := t.dir
-	return t.operation(func(c *remote.Connection) result {
-		if err := work(c); err != nil {
-			return result{err: err}
-		}
-		files, err := c.Files.ReadDir(dir)
-		return result{dir: dir, entries: files, label: label, refreshErr: err}
-	})
-}
-
-// closeSFTP forgets a channel that failed, keeping SSH open so SFTP can be reopened.
-func (m *Model) closeSFTP(t *tab) {
-	t.conn.Files = nil
-	t.dir, t.entries, t.cursor = "", nil, 0
-	if t.showSFTP && m.current() == t {
-		m.focus = sessionPane
+	if m.help != nil {
+		m.resizeHelp()
 	}
-	t.showSFTP = false
-}
-
-type filePreview struct {
-	content   string
-	truncated bool
-}
-
-func filesReady(t *tab) bool {
-	return t != nil && t.conn != nil && t.conn.Files != nil && !t.busy && t.dir != ""
+	if m.showProfiles {
+		m.resizeProfileSearch()
+	}
+	m.resizeShells()
 }

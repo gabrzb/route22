@@ -1,0 +1,72 @@
+package components
+
+import (
+	"image"
+	"time"
+
+	"ssh-client/internal/tui/filelist"
+	"ssh-client/internal/tui/theme"
+)
+
+type FileEntry struct {
+	Name         string
+	Dir, Regular bool
+	Metadata     filelist.Metadata
+}
+
+// FilePane lists a folder with its metadata columns. entry is called only for
+// the visible rows and the selected one, so large folders stay cheap to draw.
+// status, when set, is shown above the entries, such as a Loading line.
+func FilePane(p theme.Palette, rect image.Rectangle, title, dir string, count, cursor int,
+	entry func(int) FileEntry, status string, focused bool) string {
+	width, rows := rect.Dx()-4, ListRows(rect, FileListTop)
+	var selected filelist.Metadata
+	if count > 0 {
+		selected = entry(cursor).Metadata
+	}
+	lines := fileHeader(p, title, dir, count, width, focused, selected)
+	if status != "" {
+		lines = append(lines, status)
+	}
+	start := WindowStart(cursor, rows)
+	for i := start; i < min(count, start+rows); i++ {
+		e := entry(i)
+		lines = append(lines, fileRow(p, entryLabel(e.Name, e.Dir, e.Regular), e.Metadata, width, i == cursor, focused))
+	}
+	return Box(p, rect, lines, focused)
+}
+
+func entryLabel(name string, dir, regular bool) string {
+	switch {
+	case dir:
+		return "▸ " + SafeLine(name) + "/"
+	case regular:
+		return "  " + SafeLine(name)
+	default:
+		return "· " + SafeLine(name)
+	}
+}
+
+func fileHeader(p theme.Palette, title, dir string, count, width int, focused bool, selected filelist.Metadata) []string {
+	muted := theme.Style(p.Muted)
+	columns := "  Name"
+	if width >= filelist.MinWidth {
+		date, permissions := filelist.VisibleColumns(width)
+		columns = Align(columns, filelist.Header().Columns(date, permissions), width)
+	} else if count > 0 {
+		columns = selected.Detail(width)
+	}
+	return []string{
+		WithCount(p, Heading(p, title, focused), count, width),
+		muted.Render(PathLine(SafeLine(dir), width)),
+		muted.Render(columns),
+	}
+}
+
+func fileRow(p theme.Palette, label string, metadata filelist.Metadata, width int, selected, focused bool) string {
+	if width >= filelist.MinWidth {
+		date, permissions := filelist.VisibleColumns(width)
+		label = Align(label, metadata.Labels(time.Now()).Columns(date, permissions), width-2)
+	}
+	return Row(p, label, width, selected, focused)
+}

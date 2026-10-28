@@ -44,7 +44,7 @@ func TestSizeAndColumnsKeepFixedWidths(t *testing.T) {
 	if got := l.Columns(true, true); got != "1.5 KiB Nov 27 09:05 0644" {
 		t.Errorf("all columns = %q", got)
 	}
-	if got := Header.Columns(true, true); len(got) != len(l.Columns(true, true)) {
+	if got := Header().Columns(true, true); len(got) != len(l.Columns(true, true)) {
 		t.Errorf("header %q is not as wide as the rows", got)
 	}
 }

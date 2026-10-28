@@ -3,17 +3,13 @@ package tui
 import (
 	"image"
 	"slices"
-	"strconv"
 
 	tea "charm.land/bubbletea/v2"
 
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
-	"ssh-client/internal/tui/theme"
+	"ssh-client/internal/tui/components"
 )
-
-// sessionActionRow is where actions start: border, heading, status, detail and a gap.
-const sessionActionRow = 5
 
 type sessionAction struct {
 	label string
@@ -92,8 +88,6 @@ func (m *Model) selectedAction(actions []sessionAction) int {
 	}))
 }
 
-func sessionActionRows(rect image.Rectangle) int { return rect.Dy() - sessionActionRow - 1 }
-
 func (m *Model) sessionScreenKey(t *tab, key string) tea.Cmd {
 	if t != nil && t.showShell {
 		return m.sessionKey(t, key)
@@ -149,28 +143,11 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 			detail = t.tunnel.String()
 		}
 	}
-	p := m.colors()
-	focused := m.focus == sessionActionsFocus
-	muted := theme.Style(p.Muted)
-	lines := []string{m.heading(title, focused), muted.Render(status), muted.Render(safeLine(detail)), ""}
-	if t != nil && t.tunnel != nil {
-		lines[1] += theme.Style(p.Accent).Bold(true).Render(" · Tunnel active")
-	}
 	actions := m.sessionActions()
-	selected := m.selectedAction(actions)
-	rows := sessionActionRows(rect)
-	start := windowStart(selected, rows)
-	if len(actions) > rows {
-		position := strconv.Itoa(selected+1) + "/" + strconv.Itoa(len(actions))
-		lines[0] = align(lines[0], theme.Style(p.Muted).Render(position), rect.Dx()-4)
+	items := make([]components.ActionItem, len(actions))
+	for i, action := range actions {
+		items[i] = components.ActionItem{Icon: action.icon, Label: action.label}
 	}
-	for i := start; i < min(len(actions), start+rows); i++ {
-		action := actions[i]
-		label := action.icon + " "
-		if action.icon != ">_" {
-			label += " "
-		}
-		lines = append(lines, m.row(label+action.label, rect.Dx()-4, focused && i == selected, focused))
-	}
-	return m.box(rect, lines, focused)
+	return components.SessionPanel(m.colors(), rect, title, status, detail, t != nil && t.tunnel != nil,
+		items, m.selectedAction(actions), m.focus == sessionActionsFocus)
 }

@@ -7,6 +7,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"ssh-client/internal/tui/components"
 )
 
 func TestNewSessionFollowsTheLastVisibleSession(t *testing.T) {
@@ -25,13 +27,13 @@ func TestNewSessionFollowsTheLastVisibleSession(t *testing.T) {
 					row = y
 				}
 			}
-			if row < 0 || !strings.Contains(lines[row+1], newSessionLabel) {
-				t.Fatalf("%q should be right below %s:\n%s", newSessionLabel, last, strings.Join(lines, "\n"))
+			if row < 0 || !strings.Contains(lines[row+1], components.NewSessionLabel) {
+				t.Fatalf("%q should be right below %s:\n%s", components.NewSessionLabel, last, strings.Join(lines, "\n"))
 			}
-			x := strings.Index(lines[row+1], newSessionLabel)
+			x := strings.Index(lines[row+1], components.NewSessionLabel)
 			m.Update(tea.MouseClickMsg(tea.Mouse{X: ansi.StringWidth(lines[row+1][:x]), Y: row + 1, Button: tea.MouseLeft}))
 			if m.form == nil {
-				t.Fatalf("clicking %q should open the connection form", newSessionLabel)
+				t.Fatalf("clicking %q should open the connection form", components.NewSessionLabel)
 			}
 		})
 	}
