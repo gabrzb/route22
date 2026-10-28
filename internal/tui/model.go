@@ -83,7 +83,7 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 
 func (m *Model) Init() tea.Cmd {
 	m.launchFrame = 1
-	if theme.All[m.theme].Colored() {
+	if theme.Get(m.theme).Colored() {
 		return tea.Batch(nextLaunchFrame(), tea.RequestBackgroundColor)
 	}
 	return nextLaunchFrame()

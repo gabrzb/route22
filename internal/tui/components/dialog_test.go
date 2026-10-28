@@ -8,7 +8,8 @@ import (
 )
 
 func TestCancelButtonIsRedInEveryTheme(t *testing.T) {
-	for _, th := range theme.All {
+	for i := range theme.Count() {
+		th := theme.Get(i)
 		p := th.Palette(false)
 		for _, focused := range []bool{false, true} {
 			cancel := Button(p, ButtonCancel, "Cancel", focused).GetContent()

@@ -56,7 +56,7 @@ func Local(entry os.DirEntry) Metadata {
 type Labels struct{ Size, Modified, Permissions string }
 
 // Header labels the columns.
-var Header = Labels{"Size", "Modified", "Perm"}
+func Header() Labels { return Labels{"Size", "Modified", "Perm"} }
 
 func (m Metadata) Labels(now time.Time) Labels {
 	l := Labels{"—", DateLabel(m.modified, now), "—"}

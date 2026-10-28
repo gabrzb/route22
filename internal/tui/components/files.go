@@ -52,7 +52,7 @@ func fileHeader(p theme.Palette, title, dir string, count, width int, focused bo
 	columns := "  Name"
 	if width >= filelist.MinWidth {
 		date, permissions := filelist.VisibleColumns(width)
-		columns = Align(columns, filelist.Header.Columns(date, permissions), width)
+		columns = Align(columns, filelist.Header().Columns(date, permissions), width)
 	} else if count > 0 {
 		columns = selected.Detail(width)
 	}

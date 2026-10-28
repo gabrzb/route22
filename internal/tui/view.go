@@ -12,7 +12,7 @@ import (
 	"ssh-client/internal/tui/theme"
 )
 
-func (m *Model) colors() theme.Palette { return theme.All[m.theme].Palette(m.lightTerminal) }
+func (m *Model) colors() theme.Palette { return theme.Get(m.theme).Palette(m.lightTerminal) }
 
 func (m *Model) View() tea.View {
 	if m.launchFrame != 0 {
