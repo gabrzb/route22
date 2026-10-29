@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"time"
 
@@ -16,6 +17,7 @@ type Shell struct {
 	input  chan string
 	size   chan shellSize
 	done   chan struct{}
+	close  func()
 }
 
 func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, error) {
@@ -23,6 +25,10 @@ func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, 
 	defer c.Deadline(time.Time{})
 
 	session, err := c.ssh.NewSession()
+	var refused *ssh.OpenChannelError
+	if errors.As(err, &refused) {
+		return nil, fmt.Errorf("the server refused another terminal on this connection (%s); OpenSSH limits them with MaxSessions", refused.Message)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -45,10 +51,11 @@ func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, 
 	}
 
 	s := &Shell{output: reader, input: make(chan string, 128), size: make(chan shellSize, 1), done: make(chan struct{})}
-	stop := context.AfterFunc(ctx, func() {
+	s.close = func() {
 		_ = reader.Close()
 		_ = session.Close()
-	})
+	}
+	stop := context.AfterFunc(ctx, s.close)
 	go func() {
 		err := session.Wait()
 		stop()
@@ -60,6 +67,10 @@ func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, 
 }
 
 func (s *Shell) Read(p []byte) (int, error) { return s.output.Read(p) }
+
+// Close ends the remote shell and its channel, leaving the connection open.
+// Read then returns an error.
+func (s *Shell) Close() { s.close() }
 
 func (s *Shell) Send(text string) error {
 	if text == "" {
