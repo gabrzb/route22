@@ -22,7 +22,7 @@ func TestSSHOutputRendersInsideTheWorkspace(t *testing.T) {
 	screen.Write([]byte("MALICIOUS\a"))
 	view := m.View()
 	plain := ansi.Strip(view.Content)
-	if !strings.Contains(plain, "Connections") || !strings.Contains(plain, "SSH terminal") ||
+	if !strings.Contains(plain, "Connections") || !strings.Contains(plain, "1 bash │ +") ||
 		!strings.Contains(plain, "deploy$") || view.Cursor == nil {
 		t.Fatalf("the shell output or cursor is missing from the workspace:\n%s", plain)
 	}
@@ -32,7 +32,11 @@ func TestSSHOutputRendersInsideTheWorkspace(t *testing.T) {
 	}
 
 	m.Update(tea.KeyPressMsg(tea.Key{Code: ']', Mod: tea.ModCtrl}))
-	if m.shellFocused() || session.shell().screen != screen {
+	if !m.shellFocused() || !m.shellCommand {
+		t.Fatal("Ctrl+] alone should wait for a terminal command")
+	}
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
+	if m.shellFocused() || m.shellCommand || session.shell().screen != screen {
 		t.Fatal("leaving the pane should keep its running shell")
 	}
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
@@ -77,5 +81,58 @@ func TestSessionKeepsSeveralTerminals(t *testing.T) {
 	}
 	if m.newShell(session) != nil || len(session.shells) != maxShells || session.notice.text == "" {
 		t.Fatal("a session should refuse a terminal beyond the limit and say why")
+	}
+}
+
+func TestTerminalCommandsAndTabClicks(t *testing.T) {
+	session := &tab{name: "deploy@server.test:22", conn: new(remote.Connection), generation: 1}
+	m := &Model{width: 96, height: 24, tabs: []*tab{session}}
+	w, h := m.shellSize()
+	session.shells = []*shellPane{{screen: terminal.New(w, h, nil)}}
+	session.showShell, m.focus = true, shellFocus
+	command := func(key tea.Key) tea.Cmd {
+		m.Update(tea.KeyPressMsg(tea.Key{Code: ']', Mod: tea.ModCtrl}))
+		_, cmd := m.Update(tea.KeyPressMsg(key))
+		return cmd
+	}
+
+	if cmd := command(tea.Key{Code: 'c', Text: "c"}); cmd == nil || len(session.shells) != 2 || session.activeShell != 1 {
+		t.Fatal("Ctrl+] c should open and show a second terminal")
+	}
+	session.shells[1].screen = terminal.New(w, h, nil) // as if it had opened
+	command(tea.Key{Code: 'n', Text: "n"})
+	if session.activeShell != 0 {
+		t.Fatal("Ctrl+] n should wrap to the first terminal")
+	}
+	command(tea.Key{Code: 'p', Text: "p"})
+	command(tea.Key{Code: '1', Text: "1"})
+	if session.activeShell != 0 {
+		t.Fatal("Ctrl+] 1 should go to the first terminal")
+	}
+	command(tea.Key{Code: '9', Text: "9"})
+	if session.activeShell != 0 {
+		t.Fatal("a number without a terminal should change nothing")
+	}
+
+	main := m.layout().main
+	bar := main.Min.Y + 1
+	m.Update(tea.MouseClickMsg(tea.Mouse{X: main.Min.X + 2 + ansi.StringWidth("▸ 1 bash │ "), Y: bar, Button: tea.MouseLeft}))
+	if session.activeShell != 1 {
+		t.Fatal("clicking the second tab should show it")
+	}
+
+	command(tea.Key{Code: 'x', Text: "x"})
+	if m.form == nil || m.form.Title != "Close terminal 2" || len(session.shells) != 2 {
+		t.Fatal("Ctrl+] x should ask before closing the terminal")
+	}
+	clickModalButton(t, m, "Yes")
+	if m.form != nil || len(session.shells) != 1 || !m.shellFocused() {
+		t.Fatalf("confirming should close only that terminal and keep the other in focus")
+	}
+
+	plus := main.Min.X + 2 + ansi.StringWidth("▸ 1 bash │ ")
+	_, cmd := m.Update(tea.MouseClickMsg(tea.Mouse{X: plus, Y: bar, Button: tea.MouseLeft}))
+	if cmd == nil || len(session.shells) != 2 {
+		t.Fatal("clicking + should open a terminal")
 	}
 }

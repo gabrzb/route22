@@ -36,7 +36,11 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Connect"), components.Shortcut("Esc", "Clear/Back"), components.Shortcut("Delete", "Forget")}, "?"
 	}
 	if m.shellFocused() {
-		return []key.Binding{components.Shortcut("Ctrl+]", "Back to session")}, ""
+		if m.shellCommand {
+			return []key.Binding{components.Shortcut("c", "New"), components.Shortcut("← →", "Switch"), components.Shortcut("1-9", "Go to"),
+				components.Shortcut("x", "Close"), components.Shortcut("Esc", "Session"), components.Shortcut("Ctrl+]", "Send Ctrl+]")}, ""
+		}
+		return []key.Binding{components.Shortcut("Ctrl+]", "Terminal commands")}, ""
 	}
 
 	switch {

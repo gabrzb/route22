@@ -19,8 +19,7 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	if m.shellFocused() {
-		m.shellKey(msg)
-		return nil
+		return m.shellKey(msg)
 	}
 	if msg.String() == "ctrl+c" {
 		return tea.Quit
@@ -65,6 +64,8 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 
 // mouseEvent receives clicks and wheel moves.
 func (m *Model) mouseEvent(msg tea.MouseMsg) tea.Cmd {
+	// A terminal command waits for a key; the mouse cancels it.
+	m.shellCommand = false
 	top := m.topOverlay()
 	if top == helpOverlay {
 		var cmd tea.Cmd

@@ -25,7 +25,7 @@ To build a local binary, use `go build -o route22 ./cmd/route22` (or `go build -
 | `[` / `]` | Select the previous or next session |
 | `F5` | Upload the file selected in the Local pane or download the one selected in Remote |
 | `s` | Open or resume the SSH shell in the main pane |
-| `Ctrl+]` | Return to the session without closing the SSH shell. Press `s` to resume it or run `exit` in the shell to close it |
+| `Ctrl+]` | In a terminal, start a terminal command (see [Terminals](#terminals)). `Ctrl+]` `Esc` returns to the session and keeps the terminals open; press `s` to resume them |
 | `f` / `Esc` | Open the session's SFTP or return to the session screen |
 | `l` | Open or close the TCP tunnel on the session screen |
 | `e` | Edit the selected session's settings |
@@ -50,6 +50,23 @@ Downloads suggest the folder open in the Local pane and let you edit the destina
 In confirmation dialogs, **No** starts selected. Use `←`, `→` or `Tab` to choose a button and `Enter` to run it. You can also click the buttons, or press `Esc` to cancel.
 
 Forms also open over the current screen. Use `Tab` and `Shift+Tab` to move between fields and buttons. The `↑` and `↓` arrows change fields, and `↓` on the last field moves to the submit button. `←` and `→` switch between the buttons when one is focused. **Cancel** and **No** are red in every theme. `Enter` presses the focused button, or submits the form when a field has focus. Buttons and fields also accept clicks: clicking a field focuses it, and clicking **Save password** checks or unchecks it. `Esc` cancels.
+
+## Terminals
+
+A session can open up to 9 terminals over the same SSH connection, each on its own channel, without authenticating again. Tabs at the top of the terminal pane show them by number, and `•` marks a terminal that printed output while it was in the background. Click a tab to show it, or click `+` to open another terminal.
+
+Inside a terminal, the remote program receives every key except `Ctrl+]`, which starts a command. The footer lists the commands while one is pending:
+
+| Keys | Action |
+| --- | --- |
+| `Ctrl+]` `c` | Open another terminal |
+| `Ctrl+]` `n` / `p` (or `→` / `←`) | Show the next / previous terminal |
+| `Ctrl+]` `1`…`9` | Show a terminal by its number |
+| `Ctrl+]` `x` | Close the terminal, after confirming |
+| `Ctrl+]` `Esc` | Return to the session, keeping the terminals open |
+| `Ctrl+]` `Ctrl+]` | Send `Ctrl+]` to the remote program |
+
+Running `exit` closes only that terminal, and the next one is shown. After the last terminal closes, the session screen returns. Disconnecting closes every terminal. OpenSSH allows 10 sessions per connection by default (`MaxSessions`), and SFTP takes one; if the server refuses another terminal, the notice says so.
 
 ## Local TCP tunnel
 

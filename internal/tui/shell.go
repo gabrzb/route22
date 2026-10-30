@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"io"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"ssh-client/internal/remote"
 	"ssh-client/internal/terminal"
 	"ssh-client/internal/tui/components"
+	"ssh-client/internal/tui/form"
 	"ssh-client/internal/tui/shellkeys"
 )
 
@@ -106,6 +108,10 @@ func readShell(id int, pane *shellPane, stream *remote.Shell) tea.Cmd {
 func (m *Model) finishShellOpen(msg shellOpened) tea.Cmd {
 	t := m.find(msg.id)
 	if t == nil || !slices.Contains(t.shells, msg.pane) {
+		// The terminal was closed while it opened.
+		if msg.stream != nil {
+			msg.stream.Close()
+		}
 		return nil
 	}
 	if msg.err != nil {
@@ -159,7 +165,7 @@ func (m *Model) finishShell(t *tab, pane *shellPane, err error) {
 		return
 	}
 	if m.current() == t && m.focus == shellFocus {
-		m.focus = sessionPane
+		m.focus, m.shellCommand = sessionPane, false
 	}
 	t.showShell = false
 	if !t.busy {
@@ -187,16 +193,63 @@ func (m *Model) shellFocused() bool {
 	return t != nil && t.showShell && m.focus == shellFocus && !m.hasOverlay()
 }
 
-func (m *Model) shellKey(key tea.KeyPressMsg) {
+// shellKey sends keys to the remote shell, except Ctrl+], which starts a
+// terminal command: the next key opens, switches or closes terminals.
+func (m *Model) shellKey(key tea.KeyPressMsg) tea.Cmd {
 	t := m.current()
+	if m.shellCommand {
+		m.shellCommand = false
+		return m.shellCommandKey(t, key.String())
+	}
 	if key.String() == "ctrl+]" {
-		t.showShell = false
-		m.focus = sessionPane
-		return
+		m.shellCommand = true
+		return nil
 	}
 	if screen := t.shell().screen; screen != nil && m.fitsTerminal() {
 		m.sendShell(shellkeys.Encode(key.Key(), screen.ApplicationCursor))
 	}
+	return nil
+}
+
+func (m *Model) shellCommandKey(t *tab, key string) tea.Cmd {
+	switch key {
+	case "c":
+		return m.newShell(t)
+	case "n", "right":
+		m.selectShell(t, (t.activeShell+1)%len(t.shells))
+	case "p", "left":
+		m.selectShell(t, (t.activeShell+len(t.shells)-1)%len(t.shells))
+	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
+		if i := int(key[0] - '1'); i < len(t.shells) {
+			m.selectShell(t, i)
+		}
+	case "x":
+		return m.confirmCloseShell(t, t.shell())
+	case "esc":
+		t.showShell = false
+		m.focus = sessionPane
+	case "ctrl+]":
+		m.sendShell("")
+	}
+	return nil
+}
+
+func (m *Model) selectShell(t *tab, i int) {
+	t.activeShell = i
+	t.shell().unread = false
+}
+
+// confirmCloseShell asks before ending a terminal, since its processes end with it.
+func (m *Model) confirmCloseShell(t *tab, pane *shellPane) tea.Cmd {
+	number := slices.Index(t.shells, pane) + 1
+	return m.start(&form.Form{Title: fmt.Sprintf("Close terminal %d", number),
+		OnSubmit: func([]string) (tea.Cmd, error) {
+			if pane.stream != nil {
+				pane.stream.Close()
+			}
+			m.finishShell(t, pane, nil)
+			return nil, nil
+		}})
 }
 
 func (m *Model) pasteShell(text string) {
@@ -222,11 +275,39 @@ func (m *Model) sendShell(text string) {
 	}
 }
 
+func (m *Model) shellTabs(t *tab) []components.TerminalTab {
+	tabs := make([]components.TerminalTab, len(t.shells))
+	for i, pane := range t.shells {
+		tabs[i] = components.TerminalTab{Label: "bash", Unread: pane.unread}
+	}
+	return tabs
+}
+
 func (m *Model) shellView(t *tab, rect image.Rectangle) string {
 	pane := t.shell()
 	screen, ready := "", pane.screen != nil
 	if ready {
 		screen = pane.screen.Render()
 	}
-	return components.TerminalPane(m.colors(), rect, screen, ready, m.activityIcon(), m.shellFocused())
+	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, screen, ready, m.activityIcon(), m.shellFocused())
+}
+
+// shellTabClick switches to the clicked terminal tab or opens a terminal with
+// the + button. The bar sits on the first row inside the pane border.
+func (m *Model) shellTabClick(pane image.Rectangle, point image.Point, focused bool) tea.Cmd {
+	t := m.current()
+	if point.Y != pane.Min.Y+1 {
+		return nil
+	}
+	_, hits := components.TerminalTabBar(m.colors(), m.shellTabs(t), t.activeShell, pane.Dx()-4, focused)
+	x := point.X - pane.Min.X - 2
+	for _, hit := range hits {
+		if x >= hit.Start && x < hit.End {
+			if hit.Index == components.NewTerminalTab {
+				return m.newShell(t)
+			}
+			m.selectShell(t, hit.Index)
+		}
+	}
+	return nil
 }

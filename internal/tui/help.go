@@ -16,9 +16,17 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("n / p", "New connection / saved servers"),
 		components.Shortcut("s / f", "Open SSH terminal / open SFTP"),
 		components.Shortcut("l", "Open or close TCP tunnel"),
-		components.Shortcut("Ctrl+]", "Back to the session, keeping the shell open"),
+		components.Shortcut("Ctrl+] Esc", "Back to the session, keeping the terminals open"),
 		components.Shortcut("e / x", "Edit settings / disconnect"),
 		components.Shortcut("Enter / Delete", "Open session / delete in the sidebar"),
+	}},
+	{Title: "Terminals", Bindings: []key.Binding{
+		components.Shortcut("Ctrl+] c", "Open another terminal on the session"),
+		components.Shortcut("Ctrl+] n / p", "Next / previous terminal (also ← →)"),
+		components.Shortcut("Ctrl+] 1-9", "Go to a terminal by its number"),
+		components.Shortcut("Ctrl+] x", "Close the terminal, after confirming"),
+		components.Shortcut("Ctrl+] Ctrl+]", "Send Ctrl+] to the remote program"),
+		components.Shortcut("Click", "Switch tabs, or open a terminal with +"),
 	}},
 	{Title: "SFTP", Bindings: []key.Binding{
 		components.Shortcut("F6", "Switch focus"),

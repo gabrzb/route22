@@ -44,9 +44,12 @@ func SessionPanel(p theme.Palette, rect image.Rectangle, title, status, detail s
 	return Box(p, rect, lines, focused)
 }
 
-// TerminalPane shows the remote screen, or an opening line until it is ready.
-func TerminalPane(p theme.Palette, rect image.Rectangle, screen string, ready bool, activity string, focused bool) string {
-	lines := []string{Heading(p, "SSH terminal", focused)}
+// TerminalPane shows the session's terminal tabs above the shown terminal, or an
+// opening line until it is ready.
+func TerminalPane(p theme.Palette, rect image.Rectangle, tabs []TerminalTab, active int,
+	screen string, ready bool, activity string, focused bool) string {
+	bar, _ := TerminalTabBar(p, tabs, active, rect.Dx()-4, focused)
+	lines := []string{bar}
 	if ready {
 		lines = append(lines, strings.Split(screen, "\n")...)
 	} else {

@@ -39,6 +39,7 @@ type tab struct {
 
 type Model struct {
 	launchFrame    int
+	shellCommand   bool // Ctrl+] was pressed in a terminal; the next key is a command
 	lightTerminal  bool
 	activity       *spinner.Model
 	actionKey      string
