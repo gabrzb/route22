@@ -24,7 +24,8 @@ To build a local binary, use `go build -o route22 ./cmd/route22` (or `go build -
 | `1` / `2` / `3` | Focus Connections, Local or Remote |
 | `[` / `]` | Select the previous or next session |
 | `F5` | Upload the file selected in the Local pane or download the one selected in Remote |
-| `s` | Open or resume the SSH shell in the main pane |
+| `s` | Open the first terminal, or resume the open ones, in the main pane |
+| `c` | Open another terminal on the session (see [Terminals](#terminals)) |
 | `Ctrl+]` | In a terminal, start a terminal command (see [Terminals](#terminals)). `Ctrl+]` `Esc` returns to the session and keeps the terminals open; press `s` to resume them |
 | `f` / `Esc` | Open the session's SFTP or return to the session screen |
 | `l` | Open or close the TCP tunnel on the session screen |

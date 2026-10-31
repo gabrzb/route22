@@ -187,6 +187,8 @@ func (m *Model) key(key string) tea.Cmd {
 		}
 	case "s":
 		return m.openShell(t)
+	case "c":
+		return m.newShell(t)
 	case "l":
 		return m.toggleForward(t)
 	default:

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"image"
 	"slices"
 
@@ -57,10 +58,16 @@ func (m *Model) sessionActions() []sessionAction {
 	var actions []sessionAction
 	switch {
 	case t.conn != nil:
-		if len(t.shells) > 0 {
+		switch n := len(t.shells); {
+		case n == 1:
 			actions = append(actions, sessionAction{"Resume SSH terminal", "s", ">_"})
-		} else if !t.busy {
+		case n > 1:
+			actions = append(actions, sessionAction{fmt.Sprintf("Resume SSH terminals (%d)", n), "s", ">_"})
+		case !t.busy:
 			actions = append(actions, sessionAction{"Open SSH terminal", "s", ">_"})
+		}
+		if n := len(t.shells); n > 0 && n < maxShells {
+			actions = append(actions, sessionAction{"New terminal", "c", "+"})
 		}
 		if t.conn.Files != nil || !t.busy {
 			actions = append(actions, sessionAction{"Open SFTP", "f", "⇄"})
