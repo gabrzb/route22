@@ -2,6 +2,12 @@
 
 A terminal SSH and SFTP client written in Go with Bubble Tea, Bubbles and Lip Gloss. The sidebar lists SSH sessions by alias, when one is set. Each session opens on its own connection screen. When SFTP is open, the Local and Remote panes show folders to browse and transfer between.
 
+## Installing
+
+Download the archive for your system from the GitHub Releases page, check it against `checksums.txt`, extract it and put `route22` (or `route22.exe`) somewhere on your `PATH`. The binaries are static and need nothing else installed.
+
+The binaries are not signed yet. On macOS, Gatekeeper blocks them until you run `xattr -d com.apple.quarantine route22` once. On Windows, SmartScreen may warn the first time; choose **More info** and then **Run anyway**.
+
 ## Running
 
 Requires Go 1.26 or later and an interactive terminal on macOS, Linux or Windows. On Windows, use Windows Terminal or another terminal that supports VT sequences.
@@ -111,6 +117,8 @@ go vet ./...
 The SFTP integration test uses OpenSSH's `sftp-server` when it is available. Listings are limited to 20,000 entries per folder. If the SFTP server stops responding for 30 seconds, only the SFTP channel closes. The SSH connection, the shell and the tunnels keep running, and SFTP can be opened again from the session screen. A network interruption may leave a hidden temporary file on the server.
 
 The `.github/workflows/ci.yml` workflow runs `go vet`, the build and the tests on Linux, Windows and macOS on every push to `main` and on pull requests. On Linux, it also checks `gofmt` and that `go.mod` and `go.sum` are tidy.
+
+To publish a version, push a tag: `git tag v0.1.0 && git push origin v0.1.0`. The `.github/workflows/release.yml` workflow tests on the three systems, builds static binaries for Linux, macOS and Windows on amd64 and arm64, and publishes them with a `checksums.txt` as a GitHub release. A tag with a hyphen, such as `v0.1.0-beta.1`, becomes a pre-release.
 
 ## License
 
