@@ -48,7 +48,7 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("↑ ↓ / Esc", "Scroll the preview or help / close"),
 		components.Shortcut("Space", "Check or uncheck Save password"),
 		components.Shortcut("F1", "Open help while editing"),
-		components.Shortcut("t / q", "Change theme / quit"),
+		components.Shortcut("t / q", "Change theme / quit, after confirming"),
 	}},
 }
 

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
@@ -120,7 +121,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "p":
 		return m.openProfiles()
 	case "q":
-		return tea.Quit
+		return m.confirmQuit()
 	case "t":
 		m.theme = (m.theme + 1) % theme.Count()
 		err := m.store.SaveTheme(theme.Get(m.theme).Name)
@@ -231,4 +232,24 @@ func (m *Model) sessionKey(t *tab, key string) tea.Cmd {
 			}})
 	}
 	return nil
+}
+
+// confirmQuit asks before quitting, since quitting closes every connection,
+// terminal and tunnel. Ctrl+C still quits at once.
+func (m *Model) confirmQuit() tea.Cmd {
+	title := "Quit " + AppName
+	connected := 0
+	for _, t := range m.tabs {
+		if t.conn != nil {
+			connected++
+		}
+	}
+	switch connected {
+	case 0:
+	case 1:
+		title += " and close 1 connection"
+	default:
+		title += fmt.Sprintf(" and close %d connections", connected)
+	}
+	return m.start(&form.Form{Title: title, OnSubmit: func([]string) (tea.Cmd, error) { return tea.Quit, nil }})
 }
