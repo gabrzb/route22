@@ -109,3 +109,7 @@ go vet ./...
 The SFTP integration test uses OpenSSH's `sftp-server` when it is available. Listings are limited to 20,000 entries per folder. If the SFTP server stops responding for 30 seconds, only the SFTP channel closes. The SSH connection, the shell and the tunnels keep running, and SFTP can be opened again from the session screen. A network interruption may leave a hidden temporary file on the server.
 
 The `.github/workflows/ci.yml` workflow runs `go vet`, the build and the tests on Linux, Windows and macOS on every push to `main` and on pull requests. On Linux, it also checks `gofmt` and that `go.mod` and `go.sum` are tidy.
+
+## License
+
+Route22 is released under the [MIT License](LICENSE).
