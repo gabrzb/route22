@@ -40,7 +40,7 @@ To build a local binary, use `go build -o route22 ./cmd/route22` (or `go build -
 | `d` / `u` | Download / upload a file |
 | `F2` / `Delete` | Rename / delete an item |
 | `t` | Cycle through No theme, Ocean, Amber and Light |
-| `?` / `q` | Show shortcuts / quit |
+| `?` / `q` | Show shortcuts / quit, after confirming. `Ctrl+C` quits at once |
 
 In the sidebar, `●` marks a connected session, `◌` a connection in progress and `○` a disconnected session. Use `↑` and `↓` or click to select a session. Tabs are restored disconnected when the app reopens. Press `Enter` or select **Reconnect** to use an inactive tab's saved details. If needed, the app asks only for the password or passphrase. On a connected tab, `Enter` opens or resumes the SSH terminal over the already authenticated channel. On the session screen, press `→` to focus the actions, use `↑` and `↓`, and press `Enter` to run the selected action. The **Alias** field comes first when creating or editing. Changing only the alias keeps the connection open. Changing the host, port, user or key closes the current connection on save. In the file panes, the mouse selects items and the wheel scrolls the list. Size, modification date and octal permissions appear in columns as the pane width allows, in that order of priority. Dates follow `ls`: the time for the last six months and the year for older dates. In narrow panes, the selected item's size and permissions appear on the details line. A folder's size is the directory entry size reported by the file system.
 
