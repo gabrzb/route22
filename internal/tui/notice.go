@@ -31,7 +31,8 @@ func (n notice) visible(now time.Time) bool {
 
 func (t *tab) report(text string, err error) {
 	t.notice = newNotice(text, err)
-	if t.busy && err == nil {
+	// Notices of work still running stay until it finishes.
+	if (t.busy || t.openingShell()) && err == nil {
 		t.notice.expires = time.Time{}
 	}
 }
@@ -57,7 +58,7 @@ func (m *Model) footerNotice(now time.Time) notice {
 	}
 	if t := m.current(); t != nil && t.notice.visible(now) {
 		n := t.notice
-		if t.busy && n.expires.IsZero() {
+		if (t.busy || t.openingShell()) && n.expires.IsZero() {
 			n.text = m.activityIcon() + " " + n.text
 		}
 		return n

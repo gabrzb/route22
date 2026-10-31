@@ -99,7 +99,9 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		m.focus, panel, cursor, count, first = sessionPane, l.sidebar, &m.active, len(m.tabs), components.ShortListTop
 	case m.current() != nil && m.current().showShell:
 		if _, click := msg.(tea.MouseClickMsg); click && point.In(l.main) {
+			shown := m.shellFocused() // the bar as drawn before this click
 			m.focus = shellFocus
+			return m.shellTabClick(l.main, point, shown)
 		}
 	case !m.browsing() && point.In(l.main):
 		actions := m.sessionActions()

@@ -2,8 +2,10 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"io"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -11,25 +13,47 @@ import (
 	"ssh-client/internal/remote"
 	"ssh-client/internal/terminal"
 	"ssh-client/internal/tui/components"
+	"ssh-client/internal/tui/form"
 	"ssh-client/internal/tui/shellkeys"
 )
 
+// maxShells is how many terminals a session may open. OpenSSH allows 10
+// sessions per connection by default, and SFTP takes one of them.
+const maxShells = 9
+
+// shellPane is one terminal of a session, on its own SSH channel.
 type shellPane struct {
 	stream *remote.Shell
-	screen *terminal.Screen
+	screen *terminal.Screen // nil until the shell opens
+	unread bool             // output arrived while another terminal was shown
 }
 
 type shellOpened struct {
 	id     int
+	pane   *shellPane
 	stream *remote.Shell
 	err    error
 }
 
 type shellOutput struct {
 	id     int
+	pane   *shellPane
 	stream *remote.Shell
 	data   []byte
 	err    error
+}
+
+// shell returns the terminal shown for the session, or nil without one.
+func (t *tab) shell() *shellPane {
+	if t.activeShell < len(t.shells) {
+		return t.shells[t.activeShell]
+	}
+	return nil
+}
+
+// openingShell reports whether a terminal of the session is still opening.
+func (t *tab) openingShell() bool {
+	return slices.ContainsFunc(t.shells, func(p *shellPane) bool { return p.screen == nil })
 }
 
 func (m *Model) shellSize() (width, height int) {
@@ -37,79 +61,113 @@ func (m *Model) shellSize() (width, height int) {
 	return main.Dx() - 4, main.Dy() - 3
 }
 
+// openShell shows the session's terminals, opening the first one if needed.
 func (m *Model) openShell(t *tab) tea.Cmd {
 	if t == nil || t.conn == nil {
 		return nil
 	}
-	if t.shell != nil {
+	if len(t.shells) > 0 {
 		t.showShell = true
 		m.focus = shellFocus
 		return nil
 	}
-	if t.busy {
+	return m.newShell(t)
+}
+
+// newShell opens another terminal over the session's connection and shows it.
+func (m *Model) newShell(t *tab) tea.Cmd {
+	if t == nil || t.conn == nil {
 		return nil
 	}
-	t.shell = &shellPane{}
-	t.showShell, t.busy = true, true
-	t.report("Opening SSH terminal…", nil)
+	if len(t.shells) >= maxShells {
+		t.report("", errors.New("a session can have up to 9 terminals"))
+		return nil
+	}
+	pane := &shellPane{}
+	t.shells = append(t.shells, pane)
+	t.activeShell = len(t.shells) - 1
+	t.showShell = true
 	m.focus = shellFocus
+	t.report("Opening SSH terminal…", nil)
 	id, conn, ctx := t.generation, t.conn, t.ctx
 	width, height := m.shellSize()
 	return func() tea.Msg {
 		stream, err := conn.OpenShell(ctx, width, height)
-		return shellOpened{id: id, stream: stream, err: err}
+		return shellOpened{id: id, pane: pane, stream: stream, err: err}
 	}
 }
 
-func readShell(id int, stream *remote.Shell) tea.Cmd {
+func readShell(id int, pane *shellPane, stream *remote.Shell) tea.Cmd {
 	return func() tea.Msg {
 		data := make([]byte, 8192)
 		n, err := stream.Read(data)
-		return shellOutput{id: id, stream: stream, data: data[:n], err: err}
+		return shellOutput{id: id, pane: pane, stream: stream, data: data[:n], err: err}
 	}
 }
 
 func (m *Model) finishShellOpen(msg shellOpened) tea.Cmd {
 	t := m.find(msg.id)
-	if t == nil || t.shell == nil {
+	if t == nil || !slices.Contains(t.shells, msg.pane) {
+		// The terminal was closed while it opened.
+		if msg.stream != nil {
+			msg.stream.Close()
+		}
 		return nil
 	}
-	t.busy = false
 	if msg.err != nil {
-		m.finishShell(t, msg.err)
+		m.finishShell(t, msg.pane, msg.err)
 		return nil
 	}
-	t.shell.stream = msg.stream
+	pane := msg.pane
+	pane.stream = msg.stream
 	width, height := m.shellSize()
-	t.shell.screen = terminal.New(width, height, func(text string) {
+	pane.screen = terminal.New(width, height, func(text string) {
 		_ = msg.stream.Send(text)
 	})
 	msg.stream.Resize(width, height)
 	t.report("", nil)
-	return readShell(msg.id, msg.stream)
+	return readShell(msg.id, pane, msg.stream)
 }
 
 func (m *Model) updateShell(msg shellOutput) tea.Cmd {
 	t := m.find(msg.id)
-	if t == nil || t.shell == nil || t.shell.stream != msg.stream {
+	if t == nil || !slices.Contains(t.shells, msg.pane) || msg.pane.stream != msg.stream {
 		return nil
 	}
-	t.shell.screen.Write(msg.data)
+	msg.pane.screen.Write(msg.data)
+	if len(msg.data) > 0 && (!t.showShell || msg.pane != t.shell()) {
+		msg.pane.unread = true
+	}
 	if msg.err != nil {
-		m.finishShell(t, msg.err)
+		m.finishShell(t, msg.pane, msg.err)
 		return nil
 	}
-	return readShell(msg.id, msg.stream)
+	return readShell(msg.id, msg.pane, msg.stream)
 }
 
-func (m *Model) finishShell(t *tab, err error) {
+// finishShell removes a terminal that ended. The session keeps showing its
+// other terminals and returns to the session screen after the last one.
+func (m *Model) finishShell(t *tab, pane *shellPane, err error) {
+	i := slices.Index(t.shells, pane)
+	if i < 0 {
+		return
+	}
 	if errors.Is(err, io.EOF) {
 		err = nil
 	}
-	if m.current() == t && m.focus == shellFocus {
-		m.focus = sessionPane
+	t.shells = slices.Delete(t.shells, i, i+1)
+	if i < t.activeShell || t.activeShell >= len(t.shells) {
+		t.activeShell = max(0, t.activeShell-1)
 	}
-	t.shell, t.showShell = nil, false
+	if len(t.shells) > 0 {
+		t.shell().unread = false
+		t.report("Terminal ended", err)
+		return
+	}
+	if m.current() == t && m.focus == shellFocus {
+		m.focus, m.shellCommand = sessionPane, false
+	}
+	t.showShell = false
 	if !t.busy {
 		t.report("Terminal session ended", err)
 	}
@@ -121,9 +179,11 @@ func (m *Model) resizeShells() {
 	}
 	width, height := m.shellSize()
 	for _, t := range m.tabs {
-		if t.shell != nil && t.shell.screen != nil {
-			t.shell.screen.Resize(width, height)
-			t.shell.stream.Resize(width, height)
+		for _, pane := range t.shells {
+			if pane.screen != nil {
+				pane.screen.Resize(width, height)
+				pane.stream.Resize(width, height)
+			}
 		}
 	}
 }
@@ -133,28 +193,76 @@ func (m *Model) shellFocused() bool {
 	return t != nil && t.showShell && m.focus == shellFocus && !m.hasOverlay()
 }
 
-func (m *Model) shellKey(key tea.KeyPressMsg) {
+// shellKey sends keys to the remote shell, except Ctrl+], which starts a
+// terminal command: the next key opens, switches or closes terminals.
+func (m *Model) shellKey(key tea.KeyPressMsg) tea.Cmd {
 	t := m.current()
+	if m.shellCommand {
+		m.shellCommand = false
+		return m.shellCommandKey(t, key.String())
+	}
 	if key.String() == "ctrl+]" {
+		m.shellCommand = true
+		return nil
+	}
+	if screen := t.shell().screen; screen != nil && m.fitsTerminal() {
+		m.sendShell(shellkeys.Encode(key.Key(), screen.ApplicationCursor))
+	}
+	return nil
+}
+
+func (m *Model) shellCommandKey(t *tab, key string) tea.Cmd {
+	switch key {
+	case "c":
+		return m.newShell(t)
+	case "n", "right":
+		m.selectShell(t, (t.activeShell+1)%len(t.shells))
+	case "p", "left":
+		m.selectShell(t, (t.activeShell+len(t.shells)-1)%len(t.shells))
+	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
+		if i := int(key[0] - '1'); i < len(t.shells) {
+			m.selectShell(t, i)
+		}
+	case "x":
+		return m.confirmCloseShell(t, t.shell())
+	case "esc":
 		t.showShell = false
 		m.focus = sessionPane
-		return
+	case "ctrl+]":
+		m.sendShell("")
 	}
-	if t.shell.screen != nil && m.fitsTerminal() {
-		m.sendShell(shellkeys.Encode(key.Key(), t.shell.screen.ApplicationCursor))
-	}
+	return nil
+}
+
+func (m *Model) selectShell(t *tab, i int) {
+	t.activeShell = i
+	t.shell().unread = false
+}
+
+// confirmCloseShell asks before ending a terminal, since its processes end with it.
+func (m *Model) confirmCloseShell(t *tab, pane *shellPane) tea.Cmd {
+	number := slices.Index(t.shells, pane) + 1
+	return m.start(&form.Form{Title: fmt.Sprintf("Close terminal %d", number),
+		OnSubmit: func([]string) (tea.Cmd, error) {
+			if pane.stream != nil {
+				pane.stream.Close()
+			}
+			m.finishShell(t, pane, nil)
+			return nil, nil
+		}})
 }
 
 func (m *Model) pasteShell(text string) {
 	t := m.current()
-	if t.shell.screen == nil || !m.fitsTerminal() {
+	screen := t.shell().screen
+	if screen == nil || !m.fitsTerminal() {
 		return
 	}
 	if len(text) > 64<<10 {
 		t.report("", errors.New("the text to paste into the terminal exceeds 64 KiB"))
 		return
 	}
-	if t.shell.screen.BracketedPaste {
+	if screen.BracketedPaste {
 		text = "\x1b[200~" + strings.ReplaceAll(text, "\x1b[201~", "") + "\x1b[201~"
 	}
 	m.sendShell(text)
@@ -162,15 +270,44 @@ func (m *Model) pasteShell(text string) {
 
 func (m *Model) sendShell(text string) {
 	t := m.current()
-	if err := t.shell.stream.Send(text); err != nil {
+	if err := t.shell().stream.Send(text); err != nil {
 		t.report("", err)
 	}
 }
 
-func (m *Model) shellView(t *tab, rect image.Rectangle) string {
-	screen, ready := "", t.shell.screen != nil
-	if ready {
-		screen = t.shell.screen.Render()
+func (m *Model) shellTabs(t *tab) []components.TerminalTab {
+	tabs := make([]components.TerminalTab, len(t.shells))
+	for i, pane := range t.shells {
+		tabs[i] = components.TerminalTab{Label: "bash", Unread: pane.unread}
 	}
-	return components.TerminalPane(m.colors(), rect, screen, ready, m.activityIcon(), m.shellFocused())
+	return tabs
+}
+
+func (m *Model) shellView(t *tab, rect image.Rectangle) string {
+	pane := t.shell()
+	screen, ready := "", pane.screen != nil
+	if ready {
+		screen = pane.screen.Render()
+	}
+	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, screen, ready, m.activityIcon(), m.shellFocused())
+}
+
+// shellTabClick switches to the clicked terminal tab or opens a terminal with
+// the + button. The bar sits on the first row inside the pane border.
+func (m *Model) shellTabClick(pane image.Rectangle, point image.Point, focused bool) tea.Cmd {
+	t := m.current()
+	if point.Y != pane.Min.Y+1 {
+		return nil
+	}
+	_, hits := components.TerminalTabBar(m.colors(), m.shellTabs(t), t.activeShell, pane.Dx()-4, focused)
+	x := point.X - pane.Min.X - 2
+	for _, hit := range hits {
+		if x >= hit.Start && x < hit.End {
+			if hit.Index == components.NewTerminalTab {
+				return m.newShell(t)
+			}
+			m.selectShell(t, hit.Index)
+		}
+	}
+	return nil
 }

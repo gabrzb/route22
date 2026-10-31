@@ -18,12 +18,13 @@ import (
 )
 
 type tab struct {
-	savedID   int64
-	ctx       context.Context
-	shell     *shellPane
-	showShell bool
-	showSFTP  bool
-	profile   settings.Profile
+	savedID     int64
+	ctx         context.Context
+	shells      []*shellPane
+	activeShell int
+	showShell   bool
+	showSFTP    bool
+	profile     settings.Profile
 	// generation changes on every connection and is 0 while disconnected, so
 	// replies from a previous connection no longer match the tab.
 	generation int
@@ -38,6 +39,7 @@ type tab struct {
 
 type Model struct {
 	launchFrame    int
+	shellCommand   bool // Ctrl+] was pressed in a terminal; the next key is a command
 	lightTerminal  bool
 	activity       *spinner.Model
 	actionKey      string
@@ -143,7 +145,7 @@ func (m *Model) hasWork() bool {
 		return true
 	}
 	for _, t := range m.tabs {
-		if t.busy {
+		if t.busy || t.openingShell() {
 			return true
 		}
 	}

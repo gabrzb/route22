@@ -54,3 +54,28 @@ func TestFormActsOnTheTabThatOpenedIt(t *testing.T) {
 		t.Fatal("the disconnect confirmation should apply to the tab it was opened for")
 	}
 }
+
+func TestSessionScreenCountsTerminalsAndOpensAnother(t *testing.T) {
+	session := &tab{conn: new(remote.Connection), generation: 1, profile: settings.Profile{Host: "h.test", Port: "22", User: "u"}}
+	m := &Model{ctx: context.Background(), width: 80, height: 24, tabs: []*tab{session}}
+	session.shells = []*shellPane{{}, {}}
+	labels := func() []string {
+		var out []string
+		for _, action := range m.sessionActions() {
+			out = append(out, action.label)
+		}
+		return out
+	}
+	if got := labels(); !slices.Contains(got, "Resume SSH terminals (2)") || !slices.Contains(got, "New terminal") {
+		t.Fatalf("actions = %q", got)
+	}
+	if cmd := m.key("c"); cmd == nil || len(session.shells) != 3 || !session.showShell {
+		t.Fatal("c should open another terminal from the session screen")
+	}
+	for len(session.shells) < maxShells {
+		session.shells = append(session.shells, &shellPane{})
+	}
+	if slices.Contains(labels(), "New terminal") {
+		t.Fatal("New terminal should disappear at the limit")
+	}
+}
