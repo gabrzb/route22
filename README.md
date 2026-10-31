@@ -12,6 +12,8 @@ go run ./cmd/route22
 
 To build a local binary, use `go build -o route22 ./cmd/route22` (or `go build -o route22.exe ./cmd/route22` on Windows). On launch, a rocket climbs until it leaves the top of the screen. The animation takes about 2.4 seconds. Press `Esc` to skip it.
 
+`route22 --version` prints the version, and `route22 --help` lists the options.
+
 ## Connections and files
 
 | Shortcut | Action |

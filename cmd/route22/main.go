@@ -17,6 +17,9 @@ import (
 )
 
 func run() error {
+	if handled, err := command(os.Args[1:], os.Stdout); handled {
+		return err
+	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		return fmt.Errorf("run it in an interactive terminal")
 	}
