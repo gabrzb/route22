@@ -44,6 +44,12 @@ jobs:
           go mod tidy
           git diff --exit-code go.mod go.sum
 
+      - name: Verificar THIRD_PARTY_LICENSES
+        if: runner.os == 'Linux'
+        run: |
+          go run ./tools/thirdparty
+          git diff --exit-code THIRD_PARTY_LICENSES
+
       - name: Vet
         run: go vet ./...
 
