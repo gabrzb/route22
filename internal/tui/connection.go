@@ -12,6 +12,7 @@ import (
 	"ssh-client/internal/remote"
 	"ssh-client/internal/settings"
 	"ssh-client/internal/sftp"
+	"ssh-client/internal/tui/form"
 )
 
 func (m *Model) finishConnect(msg connected) tea.Cmd {
@@ -27,6 +28,11 @@ func (m *Model) finishConnect(msg connected) tea.Cmd {
 	}
 	if t.conn == nil {
 		t.disconnect()
+		var unknown *remote.UnknownHostError
+		if errors.As(msg.err, &unknown) && msg.retry != nil && t == m.current() && !m.hasOverlay() {
+			t.report("", nil) // the dialog explains it
+			return m.trustHostForm(t, unknown, msg.retry)
+		}
 		if msg.promptOnFailure && t == m.current() && !m.hasOverlay() {
 			switch {
 			case errors.Is(msg.err, remote.ErrPasswordRequired):
@@ -96,6 +102,8 @@ type connected struct {
 	promptOnFailure bool
 	forward         *remote.Forward
 	keychainErr     error
+	// retry connects again with the same options, after the user trusts the host.
+	retry func() tea.Cmd
 }
 
 type sftpOpened struct {
@@ -122,6 +130,8 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	m.focus = sessionPane
 	options.SkipSFTP = forward != nil
 	secrets, account := m.secrets, profileEndpoint(profile)
+	original := options // the attempt below may fill in a saved secret
+	retry := func() tea.Cmd { return m.connect(original, profile, t, forward, remember) }
 	return func() tea.Msg {
 		saved := false
 		if secrets != nil && options.Secret == "" && options.PromptForPassword {
@@ -130,7 +140,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 			}
 		}
 		conn, err := remote.Dial(ctx, options)
-		msg := connected{id: id, conn: conn, err: err, promptOnFailure: options.PromptForPassword, forward: forward}
+		msg := connected{id: id, conn: conn, err: err, promptOnFailure: options.PromptForPassword, forward: forward, retry: retry}
 		switch {
 		case secrets == nil:
 		case saved && errors.Is(err, remote.ErrSecretRejected):
@@ -198,4 +208,27 @@ func (m *Model) openSFTP(t *tab) tea.Cmd {
 		remote = t.list(t.conn.Home)
 	}
 	return tea.Batch(local, remote)
+}
+
+// trustHost saves a host key. Tests replace it so they never touch the real known_hosts.
+var trustHost = remote.TrustHost
+
+// trustHostForm shows the key of a server seen for the first time and, once
+// the user trusts it, saves it to known_hosts and connects again.
+func (m *Model) trustHostForm(t *tab, unknown *remote.UnknownHostError, retry func() tea.Cmd) tea.Cmd {
+	return m.start(&form.Form{
+		Title: "Trust this server",
+		Details: []string{
+			"New server: " + unknown.Host,
+			unknown.Key.Type() + " " + unknown.Fingerprint(),
+			"Check it with the server first. Yes saves it to ~/.ssh/known_hosts.",
+		},
+		OnSubmit: func([]string) (tea.Cmd, error) {
+			if err := trustHost(unknown); err != nil {
+				return nil, fmt.Errorf("could not save the key: %w", err)
+			}
+			t.report("Server key saved to known_hosts", nil)
+			return retry(), nil
+		},
+	})
 }

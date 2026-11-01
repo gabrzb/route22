@@ -92,7 +92,10 @@ func OneValue(handle func(value string) (tea.Cmd, error)) SubmitFunc {
 // Form is a list of fields followed by Cancel and submit buttons. Without
 // fields it is a Yes/No confirmation of its title.
 type Form struct {
-	Title       string
+	Title string
+	// Details are lines shown under the title, wrapped to the dialog width. In a
+	// dialog too short for all of them, the last ones are cut first.
+	Details     []string
 	SubmitLabel string
 	Fields      []Field
 	OnSubmit    SubmitFunc

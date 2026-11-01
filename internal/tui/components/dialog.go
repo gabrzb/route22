@@ -31,6 +31,7 @@ func FormBody(p theme.Palette, f *form.Form, width, rows int) (lines []string, f
 		title += "?"
 	}
 	lines = []string{Heading(p, title, true)}
+	lines = append(lines, formDetails(f.Details, width, rows-len(lines))...)
 	owner := map[int]int{}
 	fieldHeight := 1
 	if !form.Inline(width) {
@@ -116,4 +117,20 @@ func Dialog(p theme.Palette, f *form.Form, rect image.Rectangle, body []string) 
 	cancel.X(buttonX).Y(rect.Max.Y - cancel.Height() - 1)
 	submit.X(buttonX + cancel.Width() + gap).Y(cancel.GetY())
 	return lipgloss.NewCompositor(frame, cancel, submit)
+}
+
+// formDetails wraps the details to width, after a blank line when it fits,
+// keeping at most rows lines.
+func formDetails(details []string, width, rows int) []string {
+	var wrapped []string
+	for _, d := range details {
+		wrapped = append(wrapped, strings.Split(ansi.Wrap(SafeLine(d), max(1, width), ""), "\n")...)
+	}
+	if len(wrapped) == 0 || rows <= 0 {
+		return nil
+	}
+	if len(wrapped) < rows {
+		return append([]string{""}, wrapped...)
+	}
+	return wrapped[:rows]
 }
