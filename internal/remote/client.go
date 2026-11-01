@@ -120,9 +120,7 @@ func hostVerifier() (ssh.HostKeyCallback, error) {
 			return nil, err
 		}
 	}
-	if len(files) == 0 {
-		return nil, errors.New("no known_hosts file found")
-	}
+	// With no file yet, every host is unknown and can be trusted on first use.
 	return verifyHostKeys(files...)
 }
 
@@ -141,7 +139,7 @@ func verifyHostKeys(files ...string) (ssh.HostKeyCallback, error) {
 			err = verify(net.JoinHostPort(name, "22"), addr, key)
 		}
 		if errors.As(err, &unknown) && len(unknown.Want) == 0 {
-			return fmt.Errorf("host %s is not in known_hosts (presented key %s)", host, ssh.FingerprintSHA256(key))
+			return &UnknownHostError{Host: host, Key: key}
 		}
 		if err != nil {
 			return fmt.Errorf("host key for %s rejected (%s): %w", host, ssh.FingerprintSHA256(key), err)
@@ -155,6 +153,10 @@ func preferredHostKeys(verify ssh.HostKeyCallback, address string, remote net.Ad
 	probe, _ := ssh.NewPublicKey(make(ed25519.PublicKey, ed25519.PublicKeySize))
 	var match *knownhosts.KeyError
 	if !errors.As(verify(address, remote, probe), &match) || len(match.Want) == 0 {
+		// For an unknown host, ask for Ed25519 first, as OpenSSH does, so the key
+		// saved on first use is the one OpenSSH would have saved.
+		ed25519First := func(a string) bool { return a == ssh.KeyAlgoED25519 || a == ssh.CertAlgoED25519v01 }
+		sort.SliceStable(algorithms, func(i, j int) bool { return ed25519First(algorithms[i]) && !ed25519First(algorithms[j]) })
 		return algorithms
 	}
 	wanted := make(map[string]bool, len(match.Want))
