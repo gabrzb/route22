@@ -122,4 +122,4 @@ To publish a version, push a tag: `git tag v0.1.0 && git push origin v0.1.0`. Th
 
 ## License
 
-Route22 is released under the [MIT License](LICENSE).
+Route22 is released under the [MIT License](LICENSE). The licenses of the libraries built into it are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), which ships with every release; regenerate it with `go run ./tools/thirdparty` after changing dependencies.
