@@ -29,6 +29,9 @@ type Options struct {
 	Host, Port, User, KeyPath, Secret string
 	PromptForPassword                 bool
 	SkipSFTP                          bool
+	// Prompt answers keyboard-interactive rounds beyond the password. Without
+	// it, servers that ask for more, such as a one-time code, cannot be used.
+	Prompt Prompter
 }
 
 var (
@@ -234,8 +237,8 @@ func authMethod(ctx context.Context, o Options, offered *bool) (ssh.AuthMethod, 
 	}
 }
 
-func authentication(ctx context.Context, o Options, offered *bool) ([]ssh.AuthMethod, io.Closer, error) {
-	method, socket, err := authMethod(ctx, o, offered)
+func authentication(ctx context.Context, o Options, l *login) ([]ssh.AuthMethod, io.Closer, error) {
+	method, socket, err := authMethod(ctx, o, l.offered)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -249,7 +252,7 @@ func authentication(ctx context.Context, o Options, offered *bool) ([]ssh.AuthMe
 			return "", ErrPasswordRequired
 		}))
 	}
-	return methods, socket, nil
+	return append(methods, keyboardInteractive(o, l)), socket, nil
 }
 
 func Dial(ctx context.Context, o Options) (*Connection, error) {
@@ -261,10 +264,11 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	if err != nil {
 		return nil, err
 	}
-	connect, cancel := context.WithTimeout(ctx, 15*time.Second)
+	connect, cancel := context.WithTimeout(ctx, handshakeTimeout)
 	defer cancel()
 	var offered bool
-	auth, agentSocket, err := authentication(connect, o, &offered)
+	l := &login{session: ctx, offered: &offered}
+	auth, agentSocket, err := authentication(connect, o, l)
 	if err != nil {
 		return nil, err
 	}
@@ -275,6 +279,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	if err != nil {
 		return nil, err
 	}
+	l.socket = socket
 	stop := context.AfterFunc(ctx, func() { _ = socket.Close() })
 	ok := false
 	defer func() {
