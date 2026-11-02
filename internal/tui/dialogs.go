@@ -35,7 +35,7 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 	case components.ButtonSubmit:
 		return m.submit(m.form)
 	case components.ButtonCancel:
-		m.form = nil
+		m.closeForm(m.form, true)
 	default:
 		f := m.form
 		rect, _, fieldAt := m.modalLayout(m.layout())

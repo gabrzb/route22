@@ -86,7 +86,8 @@ The `⇢` indicator in the sidebar shows that the port is active. The session sc
 ## Authentication and preferences
 
 - **Private key**. Fill in the path and, if the key is encrypted, enter its passphrase.
-- **Password**. Leave the key field empty and enter the SSH password.
+- **Password**. Leave the key field empty and enter the SSH password. It works both for servers that take a plain password and for those that ask for it interactively, such as macOS and servers using PAM.
+- **One-time codes and other questions**. When the server asks for more than the password, such as a two-step verification code, Route22 opens a dialog with its questions. The connection waits as long as you need, and nothing typed there is saved.
 - **SSH agent**. Leave both fields empty to use the keys of the agent named by `SSH_AUTH_SOCK`. On Windows, without that variable, the app uses the system's OpenSSH agent (the `ssh-agent` service, on the pipe `\\.\pipe\openssh-ssh-agent`).
 
 Server keys are checked against `~/.ssh/known_hosts` and `/etc/ssh/ssh_known_hosts` (`%ProgramData%\ssh\ssh_known_hosts` on Windows). The first time you connect to a server, Route22 shows its key fingerprint and asks whether to trust it. Compare it through a trusted channel, such as the provider's console or the administrator, before choosing **Yes**, which saves the key to `~/.ssh/known_hosts` the way OpenSSH does and connects. **No**, the default, cancels the connection. Like OpenSSH, a server on a port other than 22 is also checked against its host's entry without a port when it has no entry for that port. A changed or revoked key is always refused, with no option to accept it.

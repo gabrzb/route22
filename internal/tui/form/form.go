@@ -99,11 +99,14 @@ type Form struct {
 	SubmitLabel string
 	Fields      []Field
 	OnSubmit    SubmitFunc
+	// OnCancel, when set, runs when the form closes without a successful submit.
+	OnCancel func()
 	// Err is shown below the fields until the next submit.
 	Err error
 
 	focus      int // a field, then Cancel, then the submit button
 	confirmYes bool
+	submitted  bool
 }
 
 // Start prepares the form to open and focuses its first field.
@@ -283,8 +286,11 @@ func (f *Form) Submit() (cmd tea.Cmd, done bool) {
 	for i := range f.Fields {
 		values[i] = f.Fields[i].Value()
 	}
+	// Marked before OnSubmit runs, so a form it opens does not cancel this one.
+	f.submitted = true
 	cmd, err := f.OnSubmit(values)
 	if err != nil {
+		f.submitted = false
 		f.Err = err
 		return nil, false
 	}
@@ -295,3 +301,6 @@ func (f *Form) Submit() (cmd tea.Cmd, done bool) {
 	}
 	return cmd, true
 }
+
+// Submitted reports whether the form was submitted successfully.
+func (f *Form) Submitted() bool { return f.submitted }

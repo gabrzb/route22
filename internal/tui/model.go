@@ -166,6 +166,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.finishLocalMetadata(msg)
 	case connected:
 		return m.finishConnect(msg)
+	case authPrompt:
+		return m.authPromptForm(msg)
 	case forwardStopped:
 		m.finishForward(msg)
 	case sftpOpened:
