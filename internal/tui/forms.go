@@ -130,6 +130,9 @@ func connection(values []string) (remote.Options, settings.Profile, error) {
 // start opens the form. Each form's submit handler captures the tab it acts
 // on, so a selection change before submit does not redirect it.
 func (m *Model) start(f *form.Form) tea.Cmd {
+	if m.form != nil && m.form != f {
+		m.closeForm(m.form, true) // the new form replaces it, as a cancel
+	}
 	m.form = f
 	return f.Start(m.modalWidth()-4, m.colors())
 }
@@ -148,8 +151,13 @@ func (m *Model) submit(f *form.Form) tea.Cmd {
 }
 
 // closeForm closes the form unless its submit handler already opened another.
+// A form that closes without a successful submit runs its OnCancel.
 func (m *Model) closeForm(f *form.Form, done bool) {
-	if done && m.form == f {
-		m.form = nil
+	if !done || m.form != f {
+		return
+	}
+	m.form = nil
+	if !f.Submitted() && f.OnCancel != nil {
+		f.OnCancel()
 	}
 }

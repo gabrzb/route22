@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -132,7 +133,10 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	secrets, account := m.secrets, profileEndpoint(profile)
 	original := options // the attempt below may fill in a saved secret
 	retry := func() tea.Cmd { return m.connect(original, profile, t, forward, remember) }
-	return func() tea.Msg {
+	prompts := make(chan authPrompt)
+	options.Prompt = promptThrough(id, prompts)
+	dial := func() tea.Msg {
+		defer close(prompts) // Dial is the only sender
 		saved := false
 		if secrets != nil && options.Secret == "" && options.PromptForPassword {
 			if secret, err := secrets.Get(account); err == nil {
@@ -154,6 +158,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 		}
 		return msg
 	}
+	return tea.Batch(dial, waitAuthPrompt(prompts))
 }
 
 func (t *tab) disconnect() {
@@ -230,5 +235,84 @@ func (m *Model) trustHostForm(t *tab, unknown *remote.UnknownHostError, retry fu
 			t.report("Server key saved to known_hosts", nil)
 			return retry(), nil
 		},
+	})
+}
+
+// authPrompt carries a keyboard-interactive round, such as a one-time code,
+// from a connection attempt to the interface and the answers back.
+type authPrompt struct {
+	id      int
+	prompt  remote.Prompt
+	reply   chan<- []string // nil cancels the sign-in
+	prompts <-chan authPrompt
+}
+
+// promptThrough answers prompts by handing them to the interface and waiting
+// for the user, for as long as the session lasts.
+func promptThrough(id int, prompts chan<- authPrompt) remote.Prompter {
+	return func(ctx context.Context, p remote.Prompt) ([]string, error) {
+		reply := make(chan []string, 1)
+		select {
+		case prompts <- authPrompt{id: id, prompt: p, reply: reply}:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		select {
+		case answers := <-reply:
+			if answers == nil {
+				return nil, remote.ErrLoginCancelled
+			}
+			return answers, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
+
+// waitAuthPrompt delivers the next prompt of a connection attempt, until the
+// attempt ends and closes the channel.
+func waitAuthPrompt(prompts <-chan authPrompt) tea.Cmd {
+	return func() tea.Msg {
+		p, ok := <-prompts
+		if !ok {
+			return nil
+		}
+		p.prompts = prompts
+		return p
+	}
+}
+
+// authPromptForm asks the questions of a sign-in round. Hidden answers are
+// typed as passwords, and nothing typed here is saved.
+func (m *Model) authPromptForm(msg authPrompt) tea.Cmd {
+	t := m.find(msg.id)
+	if t == nil {
+		msg.reply <- nil
+		return nil
+	}
+	p := msg.prompt
+	fields := make([]form.Field, len(p.Questions))
+	for i, question := range p.Questions {
+		label := strings.TrimSuffix(strings.TrimSpace(question), ":")
+		if label == "" {
+			label = "Answer"
+		}
+		fields[i] = form.Input(label, "", !p.Echo[i])
+	}
+	title := "Sign in to " + t.name
+	if strings.TrimSpace(p.Name) != "" {
+		title = p.Name
+	}
+	var details []string
+	if strings.TrimSpace(p.Instruction) != "" {
+		details = []string{p.Instruction}
+	}
+	return m.start(&form.Form{
+		Title: title, Details: details, SubmitLabel: "Sign in", Fields: fields,
+		OnSubmit: func(values []string) (tea.Cmd, error) {
+			msg.reply <- values
+			return waitAuthPrompt(msg.prompts), nil
+		},
+		OnCancel: func() { msg.reply <- nil },
 	})
 }

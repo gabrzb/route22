@@ -91,7 +91,7 @@ func TestHostOnOtherPortFallsBackToEntryWithoutPort(t *testing.T) {
 
 func TestSavedConnectionPromptsForPasswordWhenOffered(t *testing.T) {
 	t.Setenv("SSH_AUTH_SOCK", "")
-	methods, socket, err := authentication(context.Background(), Options{PromptForPassword: true}, new(bool))
+	methods, socket, err := authentication(context.Background(), Options{PromptForPassword: true}, &login{offered: new(bool)})
 	if err != nil || socket != nil {
 		t.Fatalf("password fallback could not be prepared: %v", err)
 	}
@@ -195,7 +195,7 @@ func TestRejectedSecretsAreRecognized(t *testing.T) {
 	config.AddHostKey(hostKey)
 	go func() { _, _, _, _ = ssh.NewServerConn(serverSocket, config) }()
 	var offered bool
-	methods, _, err := authentication(context.Background(), Options{Secret: "errada"}, &offered)
+	methods, _, err := authentication(context.Background(), Options{Secret: "errada"}, &login{offered: &offered})
 	if err != nil {
 		t.Fatal(err)
 	}
