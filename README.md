@@ -121,6 +121,10 @@ The `.github/workflows/ci.yml` workflow runs `go vet`, the build and the tests o
 
 To publish a version, push a tag: `git tag v0.1.0 && git push origin v0.1.0`. The `.github/workflows/release.yml` workflow tests on the three systems, builds static binaries for Linux, macOS and Windows on amd64 and arm64, and publishes them with a `checksums.txt` as a GitHub release. A tag with a hyphen, such as `v0.1.0-beta.1`, becomes a pre-release.
 
+## Security
+
+To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
+
 ## License
 
 Route22 is released under the [MIT License](LICENSE). The licenses of the libraries built into it are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), which ships with every release; regenerate it with `go run ./tools/thirdparty` after changing dependencies.
