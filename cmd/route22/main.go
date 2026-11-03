@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 
 	tea "charm.land/bubbletea/v2"
@@ -29,8 +28,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	// Keep the existing configuration path so saved sessions remain available.
-	store, err := settings.Open(filepath.Join(config, "ssh-client"))
+	store, err := settings.Open(settings.Dir(config))
 	if err != nil {
 		return fmt.Errorf("open settings: %w", err)
 	}

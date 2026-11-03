@@ -94,7 +94,7 @@ Server keys are checked against `~/.ssh/known_hosts` and `/etc/ssh/ssh_known_hos
 
 The app keeps the terminal background in every theme. Themes color the text, borders and indicators. A stronger border marks the focused pane, and the activity indicator animates only while an operation is running. The footer centers the shortcuts for the focused area. Notices and errors appear in the bottom-right corner of the main pane and disappear after three seconds, except while an operation is running. Press `?` for the full help, or `F1` while editing a form. When you change the theme with `t`, a notice shows its name, and the choice is remembered on later runs.
 
-The `ssh-client/settings.sqlite` file lives in the user's configuration directory (`os.UserConfigDir`). It stores the theme, the session tabs and the saved profiles with alias, host, port, user and key path. The first time you open the app after updating, previously saved servers appear as inactive tabs. Passwords, passphrases and private key contents stay out of the database. With **Save password** checked, which is the default, the password or passphrase you type goes to the system keychain once the connection succeeds. Unchecking it deletes that server's saved password. The keychain entries live under the `Route22` service: the Keychain on macOS, the Secret Service on Linux through `secret-tool`, or the Credential Manager on Windows, with entries named `Route22:user@host:port`. Press `Space` to check or uncheck the option. The app asks again only when the server or the key rejects the saved password, which is then deleted. Forgetting the server, deleting the session or changing its host, port or user also deletes the saved password. Without `secret-tool` on Linux, the app asks for the password on every connection.
+The `route22/settings.sqlite` file lives in the user's configuration directory (`os.UserConfigDir`). Settings that earlier versions kept in `ssh-client/` move there on the first start. It stores the theme, the session tabs and the saved profiles with alias, host, port, user and key path. The first time you open the app after updating, previously saved servers appear as inactive tabs. Passwords, passphrases and private key contents stay out of the database. With **Save password** checked, which is the default, the password or passphrase you type goes to the system keychain once the connection succeeds. Unchecking it deletes that server's saved password. The keychain entries live under the `Route22` service: the Keychain on macOS, the Secret Service on Linux through `secret-tool`, or the Credential Manager on Windows, with entries named `Route22:user@host:port`. Press `Space` to check or uncheck the option. The app asks again only when the server or the key rejects the saved password, which is then deleted. Forgetting the server, deleting the session or changing its host, port or user also deletes the saved password. Without `secret-tool` on Linux, the app asks for the password on every connection.
 
 ## Structure and checks
 
@@ -120,6 +120,10 @@ The SFTP integration test uses OpenSSH's `sftp-server` when it is available. Lis
 The `.github/workflows/ci.yml` workflow runs `go vet`, the build and the tests on Linux, Windows and macOS on every push to `main` and on pull requests. On Linux, it also checks `gofmt` and that `go.mod` and `go.sum` are tidy.
 
 To publish a version, push a tag: `git tag v0.1.0 && git push origin v0.1.0`. The `.github/workflows/release.yml` workflow tests on the three systems, builds static binaries for Linux, macOS and Windows on amd64 and arm64, and publishes them with a `checksums.txt` as a GitHub release. A tag with a hyphen, such as `v0.1.0-beta.1`, becomes a pre-release.
+
+## Security
+
+To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
