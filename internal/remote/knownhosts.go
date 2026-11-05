@@ -29,7 +29,7 @@ func (e *UnknownHostError) Fingerprint() string { return ssh.FingerprintSHA256(e
 // OpenSSH does when the user accepts a new host. Port 22 is saved as the bare
 // host and other ports as [host]:port.
 func TrustHost(e *UnknownHostError) error {
-	home, err := os.UserHomeDir()
+	home, err := userHome()
 	if err != nil {
 		return err
 	}

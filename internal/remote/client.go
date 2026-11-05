@@ -19,7 +19,6 @@ import (
 	"unicode"
 
 	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/agent"
 	"golang.org/x/crypto/ssh/knownhosts"
 
 	"ssh-client/internal/sftp"
@@ -47,16 +46,19 @@ type Connection struct {
 	Home   string
 }
 
-func (o Options) Address() (string, error) {
+// Normalize checks what the user typed and returns the host and port to save.
+// The port and the user may be empty: ~/.ssh/config or the defaults fill them in.
+func (o Options) Normalize() (host, port string, err error) {
 	host, ok := parseHost(o.Host)
-	if !ok || o.User == "" {
-		return "", errors.New("enter a valid host and user")
+	if !ok {
+		return "", "", errors.New("enter a host or ~/.ssh/config alias")
 	}
-	port, err := parsePort(o.Port)
-	if err != nil {
-		return "", err
+	if port = strings.TrimSpace(o.Port); port != "" {
+		if port, err = parsePort(port); err != nil {
+			return "", "", err
+		}
 	}
-	return net.JoinHostPort(host, port), nil
+	return host, port, nil
 }
 
 // parseHost accepts a host name or IP address without a port. IPv6 may be bracketed.
@@ -88,7 +90,7 @@ func parsePort(value string) (string, error) {
 func ExpandHome(p string) (string, error) {
 	rest, ok := strings.CutPrefix(p, "~")
 	if ok && (rest == "" || rest[0] == '/' || rest[0] == filepath.Separator) {
-		home, err := os.UserHomeDir()
+		home, err := userHome()
 		if err != nil {
 			return "", err
 		}
@@ -111,7 +113,7 @@ func dialAgentSocket(ctx context.Context, p string) (io.ReadWriteCloser, error) 
 }
 
 func hostVerifier() (ssh.HostKeyCallback, error) {
-	home, err := os.UserHomeDir()
+	home, err := userHome()
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +181,8 @@ func preferredHostKeys(verify ssh.HostKeyCallback, address string, remote net.Ad
 
 // authMethod sets *offered when the password reaches the server, so a failed
 // handshake can be told apart from other errors.
-func authMethod(ctx context.Context, o Options, offered *bool) (ssh.AuthMethod, io.Closer, error) {
+func authMethod(ctx context.Context, o Options, l *login) (ssh.AuthMethod, io.Closer, error) {
+	offered := l.offered
 	switch {
 	case o.KeyPath != "":
 		p, err := ExpandHome(o.KeyPath)
@@ -223,22 +226,23 @@ func authMethod(ctx context.Context, o Options, offered *bool) (ssh.AuthMethod, 
 			return o.Secret, nil
 		}), nil, nil
 	default:
-		c, err := dialAgent(ctx)
-		if err != nil {
-			if o.PromptForPassword {
-				return nil, nil, nil
-			}
-			if errors.Is(err, errNoAgent) {
-				return nil, nil, errors.New("enter a key or password, or start ssh-agent")
-			}
-			return nil, nil, fmt.Errorf("connect to ssh-agent: %w", err)
+		// Like OpenSSH: the agent's keys, then the identity files of the host.
+		method, closer, err := keysAndAgent(ctx, l.keys)
+		if o.PromptForPassword && (err != nil || method == nil) {
+			return nil, nil, nil
 		}
-		return ssh.PublicKeysCallback(agent.NewClient(c).Signers), c, nil
+		if err != nil {
+			return nil, nil, err
+		}
+		if method == nil {
+			return nil, nil, errors.New("no SSH key found: enter a key or password, add a key to ~/.ssh, or start ssh-agent")
+		}
+		return method, closer, nil
 	}
 }
 
 func authentication(ctx context.Context, o Options, l *login) ([]ssh.AuthMethod, io.Closer, error) {
-	method, socket, err := authMethod(ctx, o, l.offered)
+	method, socket, err := authMethod(ctx, o, l)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -256,10 +260,19 @@ func authentication(ctx context.Context, o Options, l *login) ([]ssh.AuthMethod,
 }
 
 func Dial(ctx context.Context, o Options) (*Connection, error) {
-	address, err := o.Address()
+	home, err := userHome()
 	if err != nil {
 		return nil, err
 	}
+	cfg, err := loadSSHConfig(home)
+	if err != nil {
+		return nil, err
+	}
+	t, err := resolveTarget(o, cfg, home)
+	if err != nil {
+		return nil, err
+	}
+	address := t.address
 	verify, err := hostVerifier()
 	if err != nil {
 		return nil, err
@@ -267,7 +280,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	connect, cancel := context.WithTimeout(ctx, handshakeTimeout)
 	defer cancel()
 	var offered bool
-	l := &login{session: ctx, offered: &offered}
+	l := &login{session: ctx, offered: &offered, keys: t.keys}
 	auth, agentSocket, err := authentication(connect, o, l)
 	if err != nil {
 		return nil, err
@@ -275,17 +288,24 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	if agentSocket != nil {
 		defer agentSocket.Close()
 	}
-	socket, err := (&net.Dialer{}).DialContext(connect, "tcp", address)
+	var socket net.Conn
+	closeJumps := func() {}
+	if len(t.jumps) == 0 {
+		socket, err = (&net.Dialer{}).DialContext(connect, "tcp", address)
+	} else {
+		socket, closeJumps, err = dialJumps(connect, cfg, home, verify, t.jumps, address)
+	}
 	if err != nil {
 		return nil, err
 	}
 	l.socket = socket
-	stop := context.AfterFunc(ctx, func() { _ = socket.Close() })
+	stop := context.AfterFunc(ctx, func() { _ = socket.Close(); closeJumps() })
 	ok := false
 	defer func() {
 		if !ok {
 			stop()
 			_ = socket.Close()
+			closeJumps()
 		}
 	}()
 
@@ -299,7 +319,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 			MACs:         algorithms.MACs,
 		},
 		HostKeyAlgorithms: preferredHostKeys(verify, address, socket.RemoteAddr(), algorithms.HostKeys),
-		User:              o.User,
+		User:              t.user,
 		HostKeyCallback:   verify,
 		Auth:              auth,
 	}

@@ -117,7 +117,7 @@ func (m *Model) key(key string) tea.Cmd {
 	t := m.current()
 	switch key {
 	case "n":
-		return m.connectForm(settings.Profile{Port: "22"})
+		return m.connectForm(settings.Profile{})
 	case "p":
 		return m.openProfiles()
 	case "q":
