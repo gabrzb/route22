@@ -153,9 +153,9 @@ func TestHostAndPortValidation(t *testing.T) {
 		{"example.com", "65536", ""},
 	}
 	for _, tt := range tests {
-		got, err := Options{Host: tt.host, Port: tt.port, User: "deploy"}.Address()
-		if got != tt.want || (err == nil) != (tt.want != "") {
-			t.Errorf("Address(%q, %q) = %q, %v; want %q", tt.host, tt.port, got, err, tt.want)
+		host, port, err := Options{Host: tt.host, Port: tt.port}.Normalize()
+		if got := net.JoinHostPort(host, port); (err == nil && got != tt.want) || (err == nil) != (tt.want != "") {
+			t.Errorf("Normalize(%q, %q) = %q, %v; want %q", tt.host, tt.port, got, err, tt.want)
 		}
 		forward, err := NewForward("3030", tt.host, tt.port)
 		if forward.target != tt.want || (err == nil) != (tt.want != "") {
@@ -177,10 +177,10 @@ func TestRejectedSecretsAreRecognized(t *testing.T) {
 	if err := os.WriteFile(keyPath, pem.EncodeToMemory(block), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := authMethod(context.Background(), Options{KeyPath: keyPath, Secret: "errada"}, new(bool)); !errors.Is(err, ErrSecretRejected) {
+	if _, _, err := authMethod(context.Background(), Options{KeyPath: keyPath, Secret: "errada"}, &login{offered: new(bool)}); !errors.Is(err, ErrSecretRejected) {
 		t.Fatalf("wrong passphrase: %v", err)
 	}
-	if _, _, err := authMethod(context.Background(), Options{KeyPath: keyPath, Secret: "certa"}, new(bool)); err != nil {
+	if _, _, err := authMethod(context.Background(), Options{KeyPath: keyPath, Secret: "certa"}, &login{offered: new(bool)}); err != nil {
 		t.Fatalf("right passphrase: %v", err)
 	}
 

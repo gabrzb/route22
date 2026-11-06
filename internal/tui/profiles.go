@@ -15,8 +15,17 @@ import (
 	"ssh-client/internal/tui/theme"
 )
 
+// profileEndpoint names a profile by user:port, leaving out the user and the
+// port when they come from ~/.ssh/config. It also names the saved password.
 func profileEndpoint(p settings.Profile) string {
-	return p.User + "@" + net.JoinHostPort(p.Host, p.Port)
+	endpoint := p.Host
+	if p.Port != "" {
+		endpoint = net.JoinHostPort(p.Host, p.Port)
+	}
+	if p.User != "" {
+		endpoint = p.User + "@" + endpoint
+	}
+	return endpoint
 }
 
 func profileName(p settings.Profile) string {

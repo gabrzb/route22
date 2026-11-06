@@ -33,6 +33,7 @@ type login struct {
 	session context.Context // bounds how long a prompt may wait
 	socket  net.Conn        // set once dialed, so a prompt can lift its deadline
 	offered *bool           // the saved or typed secret reached the server
+	keys    []string        // identity files to offer when the user named no key
 	rounds  int
 }
 

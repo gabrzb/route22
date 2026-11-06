@@ -1,0 +1,251 @@
+package remote
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
+)
+
+// defaultKeys are the identity files OpenSSH offers when none is named.
+var defaultKeys = []string{"id_ed25519", "id_ecdsa", "id_rsa"}
+
+// target is where and how to connect once ~/.ssh/config applies: what the user
+// typed wins, then the configuration, then OpenSSH's defaults.
+type target struct {
+	address string   // host:port, as known_hosts checks it
+	user    string   // the account on the server
+	keys    []string // identity files to offer when the user named no key
+	jumps   []string // ProxyJump hosts, in order
+}
+
+func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
+	alias, ok := parseHost(o.Host)
+	if !ok {
+		return target{}, errors.New("enter a valid host")
+	}
+	h := cfg.lookup(alias)
+	if h.ProxyCommand != "" && !strings.EqualFold(h.ProxyCommand, "none") {
+		return target{}, fmt.Errorf("~/.ssh/config sets ProxyCommand for %s, which Route22 does not support; use ProxyJump instead", alias)
+	}
+	host := alias
+	if h.HostName != "" {
+		expanded, err := expandTokens(h.HostName, map[byte]string{'h': alias}, home)
+		if err != nil {
+			return target{}, err
+		}
+		if host, ok = parseHost(expanded); !ok {
+			return target{}, fmt.Errorf("~/.ssh/config sets an invalid HostName for %s", alias)
+		}
+	}
+	port := firstNonEmpty(strings.TrimSpace(o.Port), h.Port, "22")
+	port, err := parsePort(port)
+	if err != nil {
+		return target{}, err
+	}
+	user := firstNonEmpty(strings.TrimSpace(o.User), h.User, localUser())
+	if user == "" {
+		return target{}, errors.New("enter a user")
+	}
+	t := target{address: net.JoinHostPort(host, port), user: user}
+	tokens := map[byte]string{'h': host, 'p': port, 'r': user, 'u': localUser(), 'd': home}
+	for _, file := range h.IdentityFiles {
+		expanded, err := expandTokens(file, tokens, home)
+		if err != nil {
+			return target{}, err
+		}
+		t.keys = append(t.keys, expanded)
+	}
+	if len(h.IdentityFiles) == 0 {
+		for _, name := range defaultKeys {
+			t.keys = append(t.keys, filepath.Join(home, ".ssh", name))
+		}
+	}
+	if h.ProxyJump != "" && !strings.EqualFold(h.ProxyJump, "none") {
+		for _, jump := range strings.Split(h.ProxyJump, ",") {
+			if jump = strings.TrimSpace(jump); jump != "" {
+				t.jumps = append(t.jumps, jump)
+			}
+		}
+	}
+	return t, nil
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// parseJump reads a ProxyJump host: [user@]host[:port], with IPv6 in brackets.
+func parseJump(spec string) Options {
+	var o Options
+	spec = strings.TrimPrefix(spec, "ssh://")
+	if i := strings.LastIndex(spec, "@"); i >= 0 {
+		o.User, spec = spec[:i], spec[i+1:]
+	}
+	if host, port, err := net.SplitHostPort(spec); err == nil {
+		o.Host, o.Port = host, port
+	} else {
+		o.Host = spec
+	}
+	return o
+}
+
+// fileSigners loads the identity files that exist and need no passphrase.
+// Others are skipped, as an encrypted key needs its passphrase typed in the
+// Private key field.
+func fileSigners(paths []string) []ssh.Signer {
+	var signers []ssh.Signer
+	for _, p := range paths {
+		file, info, err := openRegular(p)
+		if err != nil {
+			continue
+		}
+		data, err := io.ReadAll(io.LimitReader(file, 1<<20))
+		_ = file.Close()
+		if err != nil || info.Size() > 1<<20 {
+			continue
+		}
+		if signer, err := ssh.ParsePrivateKey(data); err == nil {
+			signers = append(signers, signer)
+		}
+		clear(data)
+	}
+	return signers
+}
+
+// keysAndAgent offers the agent's keys, then the identity files. It returns
+// nil when there are none.
+func keysAndAgent(ctx context.Context, keys []string) (ssh.AuthMethod, io.Closer, error) {
+	files := fileSigners(keys)
+	conn, agentErr := dialAgent(ctx)
+	if conn == nil && len(files) == 0 {
+		if agentErr != nil && !errors.Is(agentErr, errNoAgent) {
+			return nil, nil, fmt.Errorf("connect to ssh-agent: %w", agentErr)
+		}
+		return nil, nil, nil
+	}
+	var closer io.Closer
+	if conn != nil {
+		closer = conn
+	}
+	return ssh.PublicKeysCallback(func() ([]ssh.Signer, error) {
+		var signers []ssh.Signer
+		if conn != nil {
+			if fromAgent, err := agent.NewClient(conn).Signers(); err == nil {
+				signers = append(signers, fromAgent...)
+			}
+		}
+		return append(signers, files...), nil
+	}), closer, nil
+}
+
+// dialJumps connects through each ProxyJump host in turn and opens a channel
+// to address from the last one. Jump hosts sign in with the agent or their
+// identity files; their keys are checked like any server's.
+func dialJumps(connect context.Context, cfg *sshConfig, home string, verify ssh.HostKeyCallback,
+	jumps []string, address string) (net.Conn, func(), error) {
+	var clients []*ssh.Client
+	closeAll := func() {
+		for i := len(clients) - 1; i >= 0; i-- {
+			_ = clients[i].Close()
+		}
+	}
+	next := func(addr string) (net.Conn, error) {
+		if len(clients) == 0 {
+			return (&net.Dialer{}).DialContext(connect, "tcp", addr)
+		}
+		conn, err := clients[len(clients)-1].DialContext(connect, "tcp", addr)
+		if err != nil {
+			return nil, err
+		}
+		return &timedConn{Conn: conn}, nil
+	}
+	deadline, _ := connect.Deadline()
+	for _, spec := range jumps {
+		jump, err := resolveTarget(parseJump(spec), cfg, home)
+		if err != nil {
+			closeAll()
+			return nil, nil, fmt.Errorf("jump host %s: %w", spec, err)
+		}
+		conn, err := next(jump.address)
+		if err != nil {
+			closeAll()
+			return nil, nil, fmt.Errorf("jump host %s: %w", spec, err)
+		}
+		_ = conn.SetDeadline(deadline)
+		auth, agentConn, err := keysAndAgent(connect, jump.keys)
+		if err == nil && auth == nil {
+			err = errors.New("no SSH key found; jump hosts sign in with ssh-agent or a key in ~/.ssh")
+		}
+		if err != nil {
+			_ = conn.Close()
+			closeAll()
+			return nil, nil, fmt.Errorf("jump host %s: %w", spec, err)
+		}
+		algorithms := ssh.SupportedAlgorithms()
+		transport, channels, requests, err := ssh.NewClientConn(conn, jump.address, &ssh.ClientConfig{
+			Config:            ssh.Config{KeyExchanges: algorithms.KeyExchanges, Ciphers: algorithms.Ciphers, MACs: algorithms.MACs},
+			HostKeyAlgorithms: preferredHostKeys(verify, jump.address, conn.RemoteAddr(), algorithms.HostKeys),
+			User:              jump.user,
+			HostKeyCallback:   verify,
+			Auth:              []ssh.AuthMethod{auth},
+		})
+		if agentConn != nil {
+			_ = agentConn.Close()
+		}
+		if err != nil {
+			_ = conn.Close()
+			closeAll()
+			return nil, nil, fmt.Errorf("jump host %s: %w", spec, err)
+		}
+		_ = conn.SetDeadline(time.Time{})
+		clients = append(clients, ssh.NewClient(transport, channels, requests))
+	}
+	conn, err := next(address)
+	if err != nil {
+		closeAll()
+		return nil, nil, fmt.Errorf("open %s through the jump host: %w", address, err)
+	}
+	return conn, closeAll, nil
+}
+
+// timedConn gives a channel through a jump host the deadlines it lacks, by
+// closing it when the deadline passes. Handshakes and shell opening rely on them.
+type timedConn struct {
+	net.Conn
+	mu    sync.Mutex
+	timer *time.Timer
+}
+
+func (c *timedConn) SetDeadline(t time.Time) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.timer != nil {
+		c.timer.Stop()
+		c.timer = nil
+	}
+	if !t.IsZero() {
+		c.timer = time.AfterFunc(time.Until(t), func() { _ = c.Conn.Close() })
+	}
+	return nil
+}
+
+func (c *timedConn) SetReadDeadline(t time.Time) error  { return c.SetDeadline(t) }
+func (c *timedConn) SetWriteDeadline(t time.Time) error { return c.SetDeadline(t) }
+
+// userHome is the folder holding ~/.ssh. Tests point it elsewhere.
+var userHome = os.UserHomeDir

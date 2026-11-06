@@ -2,7 +2,6 @@ package tui
 
 import (
 	"errors"
-	"net"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -27,10 +26,10 @@ const saveLabel = "Save password"
 func profileFields(p settings.Profile) []form.Field {
 	return []form.Field{
 		form.Input("Alias", p.Alias, false).WithPlaceholder("Optional"),
-		form.Input("Host", p.Host, false),
-		form.Input("Port", p.Port, false),
-		form.Input("User", p.User, false),
-		form.Input("Private key", p.KeyPath, false).WithPlaceholder("~/.ssh/id_ed25519 (optional)"),
+		form.Input("Host", p.Host, false).WithPlaceholder("Address or ~/.ssh/config alias"),
+		form.Input("Port", p.Port, false).WithPlaceholder("22 or from ~/.ssh/config"),
+		form.Input("User", p.User, false).WithPlaceholder("From ~/.ssh/config or yours"),
+		form.Input("Private key", p.KeyPath, false).WithPlaceholder("Optional: agent and ~/.ssh keys"),
 	}
 }
 
@@ -119,12 +118,14 @@ func connection(values []string) (remote.Options, settings.Profile, error) {
 		User:    strings.TrimSpace(values[userField]),
 		KeyPath: values[keyField],
 	}
-	address, err := o.Address()
+	// An empty port or user comes from ~/.ssh/config or the defaults when connecting,
+	// so the profile keeps them empty and follows later config changes.
+	host, port, err := o.Normalize()
 	if err != nil {
 		return o, settings.Profile{}, err
 	}
-	host, port, err := net.SplitHostPort(address)
-	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField])}, err
+	o.Host, o.Port = host, port
+	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField])}, nil
 }
 
 // start opens the form. Each form's submit handler captures the tab it acts
