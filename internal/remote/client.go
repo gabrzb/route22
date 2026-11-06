@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -103,6 +104,11 @@ var errNoAgent = errors.New("ssh-agent unavailable")
 
 func dialAgentSocket(ctx context.Context, p string) (io.ReadWriteCloser, error) {
 	c, err := (&net.Dialer{}).DialContext(ctx, "unix", p)
+	// Like OpenSSH, a stale SSH_AUTH_SOCK (the socket is gone or nobody
+	// listens on it anymore) means there is no agent, not a failure.
+	if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) {
+		return nil, errNoAgent
+	}
 	if err != nil {
 		return nil, err
 	}
