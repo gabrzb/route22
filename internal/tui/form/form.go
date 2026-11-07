@@ -9,7 +9,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 // LabelWidth is the label column when labels and fields share a line.

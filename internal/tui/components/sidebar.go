@@ -6,7 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 // Header is the app title, with the current session's name when there is one,

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"ssh-client/internal/sftp"
+	"github.com/gabrzb/route22/internal/sftp"
 )
 
 func openSSHFiles(t *testing.T, dir string) *Connection {

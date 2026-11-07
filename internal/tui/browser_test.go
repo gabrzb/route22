@@ -9,9 +9,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"ssh-client/internal/remote"
-	"ssh-client/internal/settings"
-	"ssh-client/internal/sftp"
+	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/settings"
+	"github.com/gabrzb/route22/internal/sftp"
 )
 
 func TestTransferUsesFocusedPane(t *testing.T) {

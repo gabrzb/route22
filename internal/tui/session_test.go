@@ -7,8 +7,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"ssh-client/internal/remote"
-	"ssh-client/internal/settings"
+	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/settings"
 )
 
 func TestKeyboardCanReachSessionActionsAndReturnToTabs(t *testing.T) {

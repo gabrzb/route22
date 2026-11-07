@@ -9,8 +9,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"ssh-client/internal/remote"
-	"ssh-client/internal/terminal"
+	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/terminal"
 )
 
 func TestSSHOutputRendersInsideTheWorkspace(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 )
 
 func TestSavedSettingsSurviveReopen(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "ssh-client")
+	dir := filepath.Join(t.TempDir(), "route22")
 	filename := filepath.Join(dir, "settings.sqlite")
 	first, err := Open(dir)
 	if err != nil {

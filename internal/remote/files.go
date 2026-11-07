@@ -73,7 +73,7 @@ func (c *Connection) Download(remotePath, localPath string) (err error) {
 			_ = os.Remove(dest)
 		}
 	}()
-	tmp, err := os.CreateTemp(filepath.Dir(dest), ".ssh-client-download-*")
+	tmp, err := os.CreateTemp(filepath.Dir(dest), ".route22-download-*")
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ func (c *Connection) Upload(localPath, remoteDir string) error {
 	defer file.Close()
 	var suffix [16]byte
 	rand.Read(suffix[:])
-	tmp := path.Join(remoteDir, ".ssh-client-upload-"+hex.EncodeToString(suffix[:]))
+	tmp := path.Join(remoteDir, ".route22-upload-"+hex.EncodeToString(suffix[:]))
 	dest := path.Join(remoteDir, filepath.Base(src))
 	// Copy the size seen at open, even if another process appends to the source.
 	if err := c.Files.WriteNew(tmp, file, info.Size()); err != nil {

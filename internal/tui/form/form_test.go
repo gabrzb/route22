@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 func press(f *Form, code rune) (tea.Cmd, bool) {

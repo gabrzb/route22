@@ -10,10 +10,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"ssh-client/internal/remote"
-	"ssh-client/internal/tui/components"
-	"ssh-client/internal/tui/filelist"
-	"ssh-client/internal/tui/form"
+	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/filelist"
+	"github.com/gabrzb/route22/internal/tui/form"
 )
 
 type localBrowser struct {

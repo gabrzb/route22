@@ -8,8 +8,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"ssh-client/internal/tui/form"
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/form"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 // Layer IDs of the dialog buttons, for hit testing clicks.

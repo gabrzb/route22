@@ -5,7 +5,7 @@ import (
 	"io"
 	"runtime/debug"
 
-	"ssh-client/internal/tui"
+	"github.com/gabrzb/route22/internal/tui"
 )
 
 // version is set by release builds with -ldflags "-X main.version=v1.2.3".

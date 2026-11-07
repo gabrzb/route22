@@ -10,11 +10,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"ssh-client/internal/remote"
-	"ssh-client/internal/terminal"
-	"ssh-client/internal/tui/components"
-	"ssh-client/internal/tui/form"
-	"ssh-client/internal/tui/shellkeys"
+	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/terminal"
+	"github.com/gabrzb/route22/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/form"
+	"github.com/gabrzb/route22/internal/tui/shellkeys"
 )
 
 // maxShells is how many terminals a session may open. OpenSSH allows 10

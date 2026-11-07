@@ -4,7 +4,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/viewport"
 
-	"ssh-client/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/components"
 )
 
 var shortcutGroups = []components.ShortcutGroup{

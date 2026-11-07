@@ -7,9 +7,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"ssh-client/internal/tui/components"
-	"ssh-client/internal/tui/filelist"
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/filelist"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 func (m *Model) colors() theme.Palette { return theme.Get(m.theme).Palette(m.lightTerminal) }

@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/crypto/ssh"
 
-	"ssh-client/internal/remote"
+	"github.com/gabrzb/route22/internal/remote"
 )
 
 func TestUnknownServerAsksToTrustItsKey(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"ssh-client/internal/remote"
+	"github.com/gabrzb/route22/internal/remote"
 )
 
 func TestQuitAsksFirst(t *testing.T) {
