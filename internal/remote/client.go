@@ -22,7 +22,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"ssh-client/internal/sftp"
+	"github.com/gabrzb/route22/internal/sftp"
 )
 
 type Options struct {

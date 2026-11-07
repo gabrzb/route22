@@ -6,7 +6,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 type TerminalTab struct {

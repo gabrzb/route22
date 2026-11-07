@@ -6,7 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"ssh-client/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/components"
 )
 
 func (m *Model) modalWidth() int { return min(58, m.width-4) }

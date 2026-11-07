@@ -10,11 +10,11 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
-	"ssh-client/internal/remote"
-	"ssh-client/internal/settings"
-	"ssh-client/internal/tui/components"
-	"ssh-client/internal/tui/form"
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/settings"
+	"github.com/gabrzb/route22/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/form"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 type tab struct {

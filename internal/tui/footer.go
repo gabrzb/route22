@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"ssh-client/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/components"
 )
 
 var (

@@ -8,7 +8,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"ssh-client/internal/sftp"
+	"github.com/gabrzb/route22/internal/sftp"
 )
 
 // MinWidth is the narrowest pane that shows metadata in columns. Narrower panes

@@ -1,4 +1,4 @@
-module ssh-client
+module github.com/gabrzb/route22
 
 go 1.26.0
 

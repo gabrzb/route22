@@ -5,7 +5,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 const (

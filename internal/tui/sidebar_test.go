@@ -8,7 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"ssh-client/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/components"
 )
 
 func TestNewSessionFollowsTheLastVisibleSession(t *testing.T) {

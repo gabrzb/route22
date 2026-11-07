@@ -8,10 +8,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"ssh-client/internal/remote"
-	"ssh-client/internal/sftp"
-	"ssh-client/internal/tui/components"
-	"ssh-client/internal/tui/form"
+	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/sftp"
+	"github.com/gabrzb/route22/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/form"
 )
 
 // remoteBrowser is the folder the Remote pane of a session shows.

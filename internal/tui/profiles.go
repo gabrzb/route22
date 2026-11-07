@@ -9,10 +9,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"ssh-client/internal/settings"
-	"ssh-client/internal/tui/components"
-	"ssh-client/internal/tui/form"
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/settings"
+	"github.com/gabrzb/route22/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/form"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 // profileEndpoint names a profile by user:port, leaving out the user and the

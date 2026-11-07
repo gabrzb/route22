@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 func TestCancelButtonIsRedInEveryTheme(t *testing.T) {

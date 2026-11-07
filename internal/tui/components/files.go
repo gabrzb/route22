@@ -4,8 +4,8 @@ import (
 	"image"
 	"time"
 
-	"ssh-client/internal/tui/filelist"
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/filelist"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 type FileEntry struct {

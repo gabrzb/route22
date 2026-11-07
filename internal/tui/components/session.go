@@ -8,7 +8,7 @@ import (
 
 	"charm.land/bubbles/v2/viewport"
 
-	"ssh-client/internal/tui/theme"
+	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 // SessionActionRow is where actions start: border, heading, status, detail and a gap.

@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"ssh-client/internal/settings"
+	"github.com/gabrzb/route22/internal/settings"
 )
 
 func TestConfirmationRespondsToClicksOnItsButtons(t *testing.T) {
