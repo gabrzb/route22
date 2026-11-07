@@ -66,7 +66,7 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 // mouseEvent receives clicks and wheel moves.
 func (m *Model) mouseEvent(msg tea.MouseMsg) tea.Cmd {
 	// A terminal command waits for a key; the mouse cancels it.
-	m.shellCommand = false
+	m.shellCommand, m.shellScrolling = false, false
 	top := m.topOverlay()
 	if top == helpOverlay {
 		var cmd tea.Cmd

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -134,5 +135,58 @@ func TestTerminalCommandsAndTabClicks(t *testing.T) {
 	_, cmd := m.Update(tea.MouseClickMsg(tea.Mouse{X: plus, Y: bar, Button: tea.MouseLeft}))
 	if cmd == nil || len(session.shells) != 2 {
 		t.Fatal("clicking + should open a terminal")
+	}
+}
+
+func TestTerminalHistoryScrollsBack(t *testing.T) {
+	session := &tab{name: "vps", conn: new(remote.Connection), generation: 1}
+	m := &Model{width: 96, height: 24, tabs: []*tab{session}}
+	w, h := m.shellSize()
+	screen := terminal.New(w, h, nil)
+	pane := &shellPane{screen: screen}
+	session.shells, session.showShell, m.focus = []*shellPane{pane}, true, shellFocus
+	output := func(from, to int) {
+		var b strings.Builder
+		for i := from; i <= to; i++ {
+			fmt.Fprintf(&b, "line %d\r\n", i)
+		}
+		m.Update(shellOutput{id: 1, pane: pane, data: []byte(b.String())})
+	}
+	output(1, 60)
+	history := screen.History()
+	if history == 0 {
+		t.Fatal("output longer than the pane should leave history")
+	}
+
+	main := m.layout().main
+	m.Update(tea.MouseWheelMsg(tea.Mouse{X: main.Min.X + 5, Y: main.Min.Y + 5, Button: tea.MouseWheelUp}))
+	view := m.View()
+	if pane.scroll != 3 || view.Cursor != nil || !strings.Contains(ansi.Strip(view.Content), fmt.Sprintf("↑ 3/%d", history)) {
+		t.Fatalf("the wheel should scroll back 3 rows, hide the cursor and say so: scroll=%d", pane.scroll)
+	}
+
+	before := ansi.Strip(screen.RenderScrolled(pane.scroll))
+	output(61, 65)
+	if after := ansi.Strip(screen.RenderScrolled(pane.scroll)); after != before {
+		t.Fatal("new output should not move the rows being read")
+	}
+
+	press := func(key tea.Key) { m.Update(tea.KeyPressMsg(key)) }
+	press(tea.Key{Code: ']', Mod: tea.ModCtrl})
+	press(tea.Key{Code: '[', Text: "["})
+	if !m.shellScrolling {
+		t.Fatal("Ctrl+] [ should start scrolling with the keyboard")
+	}
+	press(tea.Key{Code: tea.KeyHome})
+	if pane.scroll != screen.History() {
+		t.Fatal("Home should go to the oldest row")
+	}
+	press(tea.Key{Code: tea.KeyPgDown})
+	if pane.scroll >= screen.History() || pane.scroll == 0 {
+		t.Fatalf("PgDown should move a page toward the live screen: %d", pane.scroll)
+	}
+	press(tea.Key{Code: tea.KeyEscape})
+	if pane.scroll != 0 || m.shellScrolling || m.View().Cursor == nil {
+		t.Fatal("Esc should return to the live screen and its cursor")
 	}
 }

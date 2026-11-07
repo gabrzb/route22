@@ -72,8 +72,11 @@ Inside a terminal, the remote program receives every key except `Ctrl+]`, which 
 | `Ctrl+]` `n` / `p` (or `→` / `←`) | Show the next / previous terminal |
 | `Ctrl+]` `1`…`9` | Show a terminal by its number |
 | `Ctrl+]` `x` | Close the terminal, after confirming |
+| `Ctrl+]` `[` | Scroll back through the history with `↑ ↓ PgUp PgDn Home`; `Esc` returns to the live screen |
 | `Ctrl+]` `Esc` | Return to the session, keeping the terminals open |
 | `Ctrl+]` `Ctrl+]` | Send `Ctrl+]` to the remote program |
+
+Each terminal keeps the last 1,000 rows that scrolled off its screen. Scroll back with the mouse wheel or `Ctrl+]` `[`; the tab bar shows how far, the view stays still while new output arrives, and typing returns to the live screen. Full-screen programs such as `vim` and `htop` draw on the alternate screen, which keeps no history, as in any terminal.
 
 Running `exit` closes only that terminal, and the next one is shown. After the last terminal closes, the session screen returns. Disconnecting closes every terminal. OpenSSH allows 10 sessions per connection by default (`MaxSessions`), and SFTP takes one; if the server refuses another terminal, the notice says so.
 

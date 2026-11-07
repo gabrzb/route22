@@ -24,7 +24,14 @@ type Screen struct {
 	wrap, hidden                      bool
 	ApplicationCursor, BracketedPaste bool
 	reply                             func(string)
+	// history holds the rows that scrolled off the top of the main screen,
+	// oldest first. pushed counts every row ever added, including dropped ones.
+	history []uv.Line
+	pushed  int
 }
+
+// HistoryLimit is how many rows a screen keeps after they scroll off.
+const HistoryLimit = 1000
 
 func New(width, height int, reply func(string)) *Screen {
 	s := &Screen{grid: uv.NewBuffer(width, height), bottom: height, parser: ansi.NewParser(), reply: reply}
@@ -284,6 +291,9 @@ func (s *Screen) scroll(top, n int) {
 	}
 	rows := s.grid.Lines[top:s.bottom]
 	count := min(max(n, -n), len(rows))
+	if n > 0 && top == 0 && s.primary == nil {
+		s.keep(rows[:count])
+	}
 	shift := count
 	if n < 0 {
 		shift = len(rows) - count
@@ -300,4 +310,51 @@ func (s *Screen) scroll(top, n int) {
 			row[x] = uv.EmptyCell
 		}
 	}
+}
+
+// keep saves rows that are about to scroll off the top of the main screen.
+// The alternate screen, used by full-screen programs, keeps no history.
+func (s *Screen) keep(rows []uv.Line) {
+	for _, row := range rows {
+		s.history = append(s.history, slices.Clone(row))
+	}
+	s.pushed += len(rows)
+	if extra := len(s.history) - HistoryLimit; extra > 0 {
+		s.history = slices.Delete(s.history, 0, extra)
+	}
+}
+
+// History is how many rows can be scrolled back to. It is 0 on the alternate
+// screen, whose programs draw the whole screen themselves.
+func (s *Screen) History() int {
+	if s.primary != nil {
+		return 0
+	}
+	return len(s.history)
+}
+
+// Pushed counts the rows that ever scrolled into the history, so a reader can
+// tell how far new output moved what was on screen.
+func (s *Screen) Pushed() int { return s.pushed }
+
+// RenderScrolled renders the screen moved back by offset rows into the
+// history. An offset of 0 renders the live screen.
+func (s *Screen) RenderScrolled(offset int) string {
+	offset = min(max(0, offset), s.History())
+	if offset == 0 {
+		return s.Render()
+	}
+	width, height := s.grid.Width(), s.grid.Height()
+	view := uv.NewBuffer(width, height)
+	for y := range height {
+		var row uv.Line
+		if i := len(s.history) - offset + y; i < len(s.history) {
+			row = s.history[i]
+		} else {
+			row = s.grid.Lines[i-len(s.history)]
+		}
+		// Rows kept before a resize may be narrower or wider than the screen.
+		copy(view.Lines[y], row[:min(len(row), width)])
+	}
+	return view.Render()
 }

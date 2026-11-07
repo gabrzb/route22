@@ -40,6 +40,7 @@ type tab struct {
 type Model struct {
 	launchFrame    int
 	shellCommand   bool // Ctrl+] was pressed in a terminal; the next key is a command
+	shellScrolling bool // Ctrl+] [ scrolls the terminal history with the keyboard
 	lightTerminal  bool
 	activity       *spinner.Model
 	actionKey      string

@@ -103,6 +103,9 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			m.focus = shellFocus
 			return m.shellTabClick(l.main, point, shown)
 		}
+		if wheel, ok := msg.(tea.MouseWheelMsg); ok && point.In(l.main) {
+			m.scrollWheel(wheel.Button == tea.MouseWheelUp)
+		}
 	case !m.browsing() && point.In(l.main):
 		actions := m.sessionActions()
 		rows := components.SessionActionRows(l.main)

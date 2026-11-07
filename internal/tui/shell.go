@@ -26,6 +26,7 @@ type shellPane struct {
 	stream *remote.Shell
 	screen *terminal.Screen // nil until the shell opens
 	unread bool             // output arrived while another terminal was shown
+	scroll int              // rows scrolled back into the history; 0 shows the live screen
 }
 
 type shellOpened struct {
@@ -134,7 +135,12 @@ func (m *Model) updateShell(msg shellOutput) tea.Cmd {
 	if t == nil || !slices.Contains(t.shells, msg.pane) || msg.pane.stream != msg.stream {
 		return nil
 	}
+	pushed := msg.pane.screen.Pushed()
 	msg.pane.screen.Write(msg.data)
+	if msg.pane.scroll > 0 {
+		// Keep the rows being read still while new output arrives.
+		msg.pane.scroll = min(msg.pane.scroll+msg.pane.screen.Pushed()-pushed, msg.pane.screen.History())
+	}
 	if len(msg.data) > 0 && (!t.showShell || msg.pane != t.shell()) {
 		msg.pane.unread = true
 	}
@@ -165,7 +171,7 @@ func (m *Model) finishShell(t *tab, pane *shellPane, err error) {
 		return
 	}
 	if m.current() == t && m.focus == shellFocus {
-		m.focus, m.shellCommand = sessionPane, false
+		m.focus, m.shellCommand, m.shellScrolling = sessionPane, false, false
 	}
 	t.showShell = false
 	if !t.busy {
@@ -201,11 +207,15 @@ func (m *Model) shellKey(key tea.KeyPressMsg) tea.Cmd {
 		m.shellCommand = false
 		return m.shellCommandKey(t, key.String())
 	}
+	if m.shellScrolling && m.scrollKey(t.shell(), key.String()) {
+		return nil
+	}
 	if key.String() == "ctrl+]" {
 		m.shellCommand = true
 		return nil
 	}
 	if screen := t.shell().screen; screen != nil && m.fitsTerminal() {
+		t.shell().scroll = 0 // typing returns to the live screen, as in any terminal
 		m.sendShell(shellkeys.Encode(key.Key(), screen.ApplicationCursor))
 	}
 	return nil
@@ -222,6 +232,10 @@ func (m *Model) shellCommandKey(t *tab, key string) tea.Cmd {
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
 		if i := int(key[0] - '1'); i < len(t.shells) {
 			m.selectShell(t, i)
+		}
+	case "[":
+		if pane := t.shell(); pane.screen != nil && pane.screen.History() > 0 {
+			m.shellScrolling = true
 		}
 	case "x":
 		return m.confirmCloseShell(t, t.shell())
@@ -285,11 +299,14 @@ func (m *Model) shellTabs(t *tab) []components.TerminalTab {
 
 func (m *Model) shellView(t *tab, rect image.Rectangle) string {
 	pane := t.shell()
-	screen, ready := "", pane.screen != nil
+	screen, ready, status := "", pane.screen != nil, ""
 	if ready {
-		screen = pane.screen.Render()
+		screen = pane.screen.RenderScrolled(pane.scroll)
+		if pane.scroll > 0 {
+			status = fmt.Sprintf("↑ %d/%d", min(pane.scroll, pane.screen.History()), pane.screen.History())
+		}
 	}
-	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, screen, ready, m.activityIcon(), m.shellFocused())
+	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, status, screen, ready, m.activityIcon(), m.shellFocused())
 }
 
 // shellTabClick switches to the clicked terminal tab or opens a terminal with
@@ -310,4 +327,42 @@ func (m *Model) shellTabClick(pane image.Rectangle, point image.Point, focused b
 		}
 	}
 	return nil
+}
+
+// scrollKey moves through the history while scrolling with Ctrl+] [. It
+// reports false for keys that end scrolling and should reach the shell.
+func (m *Model) scrollKey(pane *shellPane, key string) bool {
+	history := pane.screen.History()
+	_, page := m.shellSize()
+	switch key {
+	case "up", "k":
+		pane.scroll = min(history, pane.scroll+1)
+	case "down", "j":
+		pane.scroll = max(0, pane.scroll-1)
+	case "pgup":
+		pane.scroll = min(history, pane.scroll+max(1, page-1))
+	case "pgdown":
+		pane.scroll = max(0, pane.scroll-max(1, page-1))
+	case "home":
+		pane.scroll = history
+	case "end", "esc", "q":
+		pane.scroll, m.shellScrolling = 0, false
+	default:
+		m.shellScrolling = false
+		return false
+	}
+	return true
+}
+
+// scrollWheel scrolls the shown terminal's history with the mouse wheel.
+func (m *Model) scrollWheel(up bool) {
+	pane := m.current().shell()
+	if pane == nil || pane.screen == nil {
+		return
+	}
+	if up {
+		pane.scroll = min(pane.screen.History(), pane.scroll+3)
+	} else {
+		pane.scroll = max(0, pane.scroll-3)
+	}
 }
