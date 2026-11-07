@@ -45,9 +45,12 @@ func (m *Model) View() tea.View {
 		screen = canvas.Render()
 	}
 	v := terminalView(screen, true)
-	if m.shellFocused() && m.current().shell().screen != nil {
-		if cursor, visible := m.current().shell().screen.Cursor(); visible {
-			v.Cursor = tea.NewCursor(l.main.Min.X+2+cursor.X, l.main.Min.Y+2+cursor.Y)
+	if m.shellFocused() {
+		// The cursor belongs to the live screen, so it hides while scrolled back.
+		if pane := m.current().shell(); pane.screen != nil && pane.scroll == 0 {
+			if cursor, visible := pane.screen.Cursor(); visible {
+				v.Cursor = tea.NewCursor(l.main.Min.X+2+cursor.X, l.main.Min.Y+2+cursor.Y)
+			}
 		}
 	}
 	return v
