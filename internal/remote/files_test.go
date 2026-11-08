@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -56,6 +57,12 @@ func openSSHFiles(t *testing.T, dir string) *Connection {
 }
 
 func TestSFTPFileWorkflow(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// The Win32-OpenSSH sftp-server names paths like /D:/dir and keeps no
+		// Unix permissions, while this test checks remote paths against the
+		// local file system and expects modes such as 0600.
+		t.Skip("the test assumes a Unix sftp-server")
+	}
 	root := t.TempDir()
 	c := openSSHFiles(t, root)
 	home, err := c.Files.RealPath(".")
