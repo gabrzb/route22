@@ -10,7 +10,7 @@ import (
 
 const AppName = "Route22"
 
-const launchInterval = 80 * time.Millisecond
+const launchInterval = 50 * time.Millisecond
 
 type launchTick struct{}
 
