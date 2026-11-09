@@ -14,16 +14,16 @@ func TestTerminalTabBarDrawsTabsOnABaseLine(t *testing.T) {
 	tabs := []TerminalTab{{Label: "bash"}, {Label: "bash", Unread: true}}
 	bar, hits := TerminalTabBar(p, tabs, 0, 40, true, "↑ 3/9")
 	want := []string{
-		"  ╭──────────╮╭────────────╮╭───╮       ",
-		"▸ │ 1 bash × ││ 2 bash • × ││ + │  ↑ 3/9",
-		"──┘          └┴────────────┴┴───┴───────",
+		"╭──────────╮╭────────────╮╭───╮         ",
+		"│ 1 bash × ││ 2 bash • × ││ + │   ↑ 3/9 ",
+		"│          └┴────────────┴┴───┴────────╮",
 	}
 	if got := strings.Split(ansi.Strip(bar), "\n"); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("bar =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	// Each × comes before its tab and covers the space on each side of it.
-	wantHits := []TabHit{{10, 13, 0, true}, {2, 14, 0, false}, {24, 27, 1, true}, {14, 28, 1, false},
-		{28, 33, NewTerminalTab, false}}
+	wantHits := []TabHit{{8, 11, 0, true}, {0, 12, 0, false}, {22, 25, 1, true}, {12, 26, 1, false},
+		{26, 31, NewTerminalTab, false}}
 	if len(hits) != len(wantHits) {
 		t.Fatalf("hits = %+v", hits)
 	}
@@ -36,10 +36,9 @@ func TestTerminalTabBarDrawsTabsOnABaseLine(t *testing.T) {
 		t.Fatalf("the close hit covers %q", string(label[hits[0].Start:hits[0].End]))
 	}
 
-	// Without the focus marker the first tab sits on the left edge, and a bar
-	// filled to the end closes the last tab there.
-	bar, _ = TerminalTabBar(p, tabs[:1], 0, 17, false, "")
-	if got := strings.Split(ansi.Strip(bar), "\n")[2]; got != "│          └┴───┘" {
+	// A background tab on the left edge stands on the panel's left border.
+	bar, _ = TerminalTabBar(p, tabs, 1, 40, false, "")
+	if got := strings.Split(ansi.Strip(bar), "\n")[2]; got != "├──────────┴┘            └┴───┴────────╮" {
 		t.Fatalf("base line = %q", got)
 	}
 }

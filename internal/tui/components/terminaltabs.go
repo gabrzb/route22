@@ -48,40 +48,33 @@ func tabText(i int, tab TerminalTab) string {
 
 // tabBorder is a rounded box whose bottom joins the bar's base line. The
 // active tab leaves its bottom open, so it reads as in front of the others.
-// A side with nothing beside it on the base line closes the box there instead.
-func tabBorder(active, leftEdge, rightEdge bool) lipgloss.Border {
+// A tab on the left edge stands on the panel's left border, which runs down
+// from its side.
+func tabBorder(active, leftEdge bool) lipgloss.Border {
 	b := lipgloss.RoundedBorder()
 	if active {
 		b.Bottom, b.BottomLeft, b.BottomRight = " ", "┘", "└"
 		if leftEdge {
 			b.BottomLeft = "│"
 		}
-		if rightEdge {
-			b.BottomRight = "│"
-		}
 		return b
 	}
 	b.BottomLeft, b.BottomRight = "┴", "┴"
 	if leftEdge {
-		b.BottomLeft = "└"
-	}
-	if rightEdge {
-		b.BottomRight = "┘"
+		b.BottomLeft = "├"
 	}
 	return b
 }
 
 // TerminalTabBar draws the terminal tabs, numbered from 1 and each with a ×
 // that closes it, followed by the button that opens another, and status at the
-// right end. It is TerminalTabBarHeight rows tall. Tabs that do not fit in
-// width give way to "…", keeping the active tab and the button visible.
+// right end. It is TerminalTabBarHeight rows tall and width columns wide: the
+// whole top of the terminal panel, whose side borders start on its base line.
+// Tabs that do not fit give way to "…", keeping the active tab and the button
+// visible.
 func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focused bool, status string) (string, []TabHit) {
-	prefix := ""
-	if focused {
-		prefix = "▸ "
-	}
 	tabWidth := func(i int) int { return ansi.StringWidth(tabText(i, tabs[i])+closeLabel) + tabChrome }
-	reserved := ansi.StringWidth(prefix) + len(newTabLabel) + tabChrome
+	reserved := len(newTabLabel) + tabChrome + 1 // and the panel's top right corner
 	if status != "" {
 		reserved += ansi.StringWidth(status) + 1
 	}
@@ -129,7 +122,11 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 		w := ansi.StringWidth(s)
 		rows[0] += strings.Repeat(" ", w)
 		rows[1] += style.Render(s)
-		rows[2] += edge.Render(strings.Repeat("─", w))
+		base := strings.Repeat("─", w)
+		if column == 0 && w > 0 {
+			base = "╭" + base[len("─"):] // the panel's top left corner
+		}
+		rows[2] += edge.Render(base)
 		column += w
 	}
 	tab := func(label string, style lipgloss.Style, index int, selected, closable bool) {
@@ -140,7 +137,7 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 		}
 		w := ansi.StringWidth(label) + tabChrome
 		box := lipgloss.NewStyle().Padding(0, 1).
-			Border(tabBorder(selected, column == 0, column+w >= width))
+			Border(tabBorder(selected, column == 0))
 		if borderColor != nil {
 			box = box.BorderForeground(borderColor)
 		}
@@ -155,9 +152,6 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 		column += w
 	}
 
-	if focused {
-		text(prefix, accent)
-	}
 	if first > 0 {
 		text(moreTabs, muted)
 	}
@@ -175,10 +169,13 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 		text(moreTabs, muted)
 	}
 	tab(newTabLabel, accent, NewTerminalTab, false, false)
-	// The base line runs to the end of the bar, under the status.
-	text(strings.Repeat(" ", max(0, width-column-ansi.StringWidth(status))), muted)
+	// The base line runs under the status to the panel's right border.
+	text(strings.Repeat(" ", max(0, width-1-column-ansi.StringWidth(status))), muted)
 	if status != "" {
 		text(status, accent)
 	}
+	rows[0] += " "
+	rows[1] += " "
+	rows[2] += edge.Render("╮")
 	return strings.Join(rows[:], "\n"), hits
 }

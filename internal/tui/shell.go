@@ -59,7 +59,7 @@ func (t *tab) openingShell() bool {
 
 func (m *Model) shellSize() (width, height int) {
 	main := m.layout().main
-	return main.Dx() - 4, main.Dy() - 2 - components.TerminalTabBarHeight
+	return main.Dx() - 4, main.Dy() - 1 - components.TerminalTabBarHeight
 }
 
 // openShell shows the session's terminals, opening the first one if needed.
@@ -315,14 +315,14 @@ func (m *Model) shellView(t *tab, rect image.Rectangle) string {
 }
 
 // shellTabClick switches to the clicked terminal tab or opens a terminal with
-// the + button. The bar takes the first rows inside the pane border.
+// the + button. The bar takes the first rows of the pane, in place of its top border.
 func (m *Model) shellTabClick(pane image.Rectangle, point image.Point, focused bool) tea.Cmd {
 	t := m.current()
-	if point.Y < pane.Min.Y+1 || point.Y >= pane.Min.Y+1+components.TerminalTabBarHeight {
+	if point.Y < pane.Min.Y || point.Y >= pane.Min.Y+components.TerminalTabBarHeight {
 		return nil
 	}
-	_, hits := components.TerminalTabBar(m.colors(), m.shellTabs(t), t.activeShell, pane.Dx()-4, focused, shellStatus(t.shell()))
-	x, labels := point.X-pane.Min.X-2, point.Y == pane.Min.Y+2
+	_, hits := components.TerminalTabBar(m.colors(), m.shellTabs(t), t.activeShell, pane.Dx(), focused, shellStatus(t.shell()))
+	x, labels := point.X-pane.Min.X, point.Y == pane.Min.Y+1
 	for _, hit := range hits {
 		if x < hit.Start || x >= hit.End || hit.Close && !labels {
 			continue

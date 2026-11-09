@@ -116,8 +116,8 @@ func TestTerminalCommandsAndTabClicks(t *testing.T) {
 	}
 
 	main := m.layout().main
-	labels := main.Min.Y + 2 // the tab labels sit on the middle row of the bar
-	m.Update(tea.MouseClickMsg(tea.Mouse{X: main.Min.X + 2 + ansi.StringWidth("▸ │ 1 bash × │"), Y: labels, Button: tea.MouseLeft}))
+	labels := main.Min.Y + 1 // the tab labels sit on the middle row of the bar
+	m.Update(tea.MouseClickMsg(tea.Mouse{X: main.Min.X + ansi.StringWidth("│ 1 bash × │"), Y: labels, Button: tea.MouseLeft}))
 	if session.activeShell != 1 {
 		t.Fatal("clicking the second tab should show it")
 	}
@@ -132,8 +132,8 @@ func TestTerminalCommandsAndTabClicks(t *testing.T) {
 	}
 
 	// The whole box is the button, its top border included.
-	plus := main.Min.X + 2 + ansi.StringWidth("▸ │ 1 bash × ││")
-	_, cmd := m.Update(tea.MouseClickMsg(tea.Mouse{X: plus, Y: main.Min.Y + 1, Button: tea.MouseLeft}))
+	plus := main.Min.X + ansi.StringWidth("│ 1 bash × ││")
+	_, cmd := m.Update(tea.MouseClickMsg(tea.Mouse{X: plus, Y: main.Min.Y, Button: tea.MouseLeft}))
 	if cmd == nil || len(session.shells) != 2 || session.activeShell != 1 {
 		t.Fatal("clicking + should open a terminal")
 	}
@@ -141,8 +141,8 @@ func TestTerminalCommandsAndTabClicks(t *testing.T) {
 	// The × closes its own tab, even in the background, after asking. Above the
 	// label row it is part of the tab, which a click shows instead.
 	first, second := session.shells[0], session.shells[1]
-	closeX := main.Min.X + 2 + ansi.StringWidth("▸ │ 1 bash ")
-	m.Update(tea.MouseClickMsg(tea.Mouse{X: closeX, Y: main.Min.Y + 1, Button: tea.MouseLeft}))
+	closeX := main.Min.X + ansi.StringWidth("│ 1 bash ")
+	m.Update(tea.MouseClickMsg(tea.Mouse{X: closeX, Y: main.Min.Y, Button: tea.MouseLeft}))
 	if m.form != nil || session.activeShell != 0 {
 		t.Fatal("clicking the top border over the × should show the tab, not close it")
 	}

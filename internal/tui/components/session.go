@@ -45,18 +45,18 @@ func SessionPanel(p theme.Palette, rect image.Rectangle, title, status, detail s
 }
 
 // TerminalPane shows the session's terminal tabs above the shown terminal, or an
-// opening line until it is ready.
+// opening line until it is ready. The tabs take the place of the top border.
 func TerminalPane(p theme.Palette, rect image.Rectangle, tabs []TerminalTab, active int, status string,
 	screen string, ready bool, activity string, focused bool) string {
 	// status shows at the end of the tab bar, such as how far the history is scrolled.
-	bar, _ := TerminalTabBar(p, tabs, active, rect.Dx()-4, focused, status)
-	lines := strings.Split(bar, "\n")
+	bar, _ := TerminalTabBar(p, tabs, active, rect.Dx(), focused, status)
+	lines := []string{activity + " Opening terminal…"}
 	if ready {
-		lines = append(lines, strings.Split(screen, "\n")...)
-	} else {
-		lines = append(lines, activity+" Opening terminal…")
+		lines = strings.Split(screen, "\n")
 	}
-	return Box(p, rect, lines, focused)
+	body := rect
+	body.Min.Y += TerminalTabBarHeight
+	return bar + "\n" + box(p, body, lines, focused, false)
 }
 
 // ScrollPane shows a viewport, with the scroll position when it overflows.
