@@ -68,3 +68,12 @@ func TestTerminalTabBarKeepsActiveTabAndButtonVisible(t *testing.T) {
 		}
 	}
 }
+
+func TestTerminalTabBarShortensLongLabels(t *testing.T) {
+	p := theme.Get(1).Palette(false)
+	tabs := []TerminalTab{{Label: "deploy@web-01.example.com: ~/releases/current"}}
+	bar, _ := TerminalTabBar(p, tabs, 0, 60, true, "")
+	if got := strings.Split(ansi.Strip(bar), "\n")[1]; !strings.HasPrefix(got, "│ 1 deploy@web-01.example.c… × │ + ") {
+		t.Fatalf("label row = %q", got)
+	}
+}

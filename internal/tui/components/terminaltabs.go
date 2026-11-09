@@ -37,12 +37,17 @@ const (
 	tabChrome    = 4 // two borders and a space of padding on each side
 	closeLabel   = " ×"
 	unreadMark   = " •"
+	labelLimit   = 24 // columns of a tab's label, beyond which it ends in "…"
 )
+
+func tabLabel(i int, tab TerminalTab) string {
+	return strconv.Itoa(i+1) + " " + ansi.Truncate(tab.Label, labelLimit, "…")
+}
 
 // tabWidth is how many columns tab i takes. Only the active tab has a close
 // button.
 func tabWidth(i int, tab TerminalTab, active bool) int {
-	w := ansi.StringWidth(strconv.Itoa(i+1)+" "+tab.Label) + tabChrome
+	w := ansi.StringWidth(tabLabel(i, tab)) + tabChrome
 	if tab.Unread {
 		w += ansi.StringWidth(unreadMark)
 	}
@@ -135,7 +140,7 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 				label = accent
 			}
 		}
-		content := label.Render(strconv.Itoa(i+1) + " " + tabs[i].Label)
+		content := label.Render(tabLabel(i, tabs[i]))
 		if tabs[i].Unread {
 			content += accent.Render(unreadMark)
 		}

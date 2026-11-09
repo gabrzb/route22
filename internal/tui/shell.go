@@ -292,7 +292,12 @@ func (m *Model) sendShell(text string) {
 func (m *Model) shellTabs(t *tab) []components.TerminalTab {
 	tabs := make([]components.TerminalTab, len(t.shells))
 	for i, pane := range t.shells {
-		tabs[i] = components.TerminalTab{Label: "bash", Unread: pane.unread}
+		// The title the shell or the program running in it set, such as user@host: ~/dir.
+		label := "shell"
+		if pane.screen != nil && pane.screen.Title() != "" {
+			label = pane.screen.Title()
+		}
+		tabs[i] = components.TerminalTab{Label: label, Unread: pane.unread}
 	}
 	return tabs
 }
