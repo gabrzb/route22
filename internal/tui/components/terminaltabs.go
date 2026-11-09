@@ -32,49 +32,36 @@ type TabHit struct {
 }
 
 const (
-	newTabLabel = "+"
-	moreTabs    = "… "
-	tabChrome   = 4 // two borders and a space of padding on each side
-	closeLabel  = " ×"
+	newTabButton = " + "
+	moreTabs     = "… "
+	tabChrome    = 4 // two borders and a space of padding on each side
+	closeLabel   = " ×"
+	unreadMark   = " •"
 )
 
-func tabText(i int, tab TerminalTab) string {
-	text := strconv.Itoa(i+1) + " " + tab.Label
+// tabWidth is how many columns tab i takes. Only the active tab has a close
+// button.
+func tabWidth(i int, tab TerminalTab, active bool) int {
+	w := ansi.StringWidth(strconv.Itoa(i+1)+" "+tab.Label) + tabChrome
 	if tab.Unread {
-		text += " •"
+		w += ansi.StringWidth(unreadMark)
 	}
-	return text
-}
-
-// tabBorder is a rounded box whose bottom joins the bar's base line. The
-// active tab leaves its bottom open, so it reads as in front of the others.
-// A tab on the left edge stands on the panel's left border, which runs down
-// from its side.
-func tabBorder(active, leftEdge bool) lipgloss.Border {
-	b := lipgloss.RoundedBorder()
 	if active {
-		b.Bottom, b.BottomLeft, b.BottomRight = " ", "┘", "└"
-		if leftEdge {
-			b.BottomLeft = "│"
-		}
-		return b
+		w += ansi.StringWidth(closeLabel)
 	}
-	b.BottomLeft, b.BottomRight = "┴", "┴"
-	if leftEdge {
-		b.BottomLeft = "├"
-	}
-	return b
+	return w
 }
 
-// TerminalTabBar draws the terminal tabs, numbered from 1 and each with a ×
-// that closes it, followed by the button that opens another, and status at the
-// right end. It is TerminalTabBarHeight rows tall and width columns wide: the
-// whole top of the terminal panel, whose side borders start on its base line.
-// Tabs that do not fit give way to "…", keeping the active tab and the button
-// visible.
+// TerminalTabBar draws the terminal tabs, numbered from 1, followed by the
+// button that opens another, and status at the right end. Only the active tab
+// is drawn in the panel's border color and has a × that closes it; the others
+// are dimmed, except for the mark of unread output. The bar is
+// TerminalTabBarHeight rows tall and width columns wide: the whole top of the
+// terminal panel, whose side borders start on its base line. Tabs that do not
+// fit give way to "…", keeping the active tab and the button visible.
 func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focused bool, status string) (string, []TabHit) {
-	tabWidth := func(i int) int { return ansi.StringWidth(tabText(i, tabs[i])+closeLabel) + tabChrome }
-	reserved := len(newTabLabel) + tabChrome + 1 // and the panel's top right corner
+	widthOf := func(i int) int { return tabWidth(i, tabs[i], i == active) }
+	reserved := ansi.StringWidth(newTabButton) + 1 // and the panel's top right corner
 	if status != "" {
 		reserved += ansi.StringWidth(status) + 1
 	}
@@ -87,7 +74,7 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 			used += ansi.StringWidth(moreTabs)
 		}
 		for i := first; i <= last; i++ {
-			used += tabWidth(i)
+			used += widthOf(i)
 		}
 		return width - used
 	}
@@ -112,7 +99,12 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 	}
 	edge := theme.Style(borderColor)
 	accent := theme.Style(p.Accent).Bold(true)
-	muted := theme.Style(p.Muted)
+	// dim is for what is in the background: other tabs, their borders and "…".
+	// Without a theme, where the terminal's colors are kept, it is faint.
+	dim := theme.Style(p.Muted)
+	if p.Muted == nil {
+		dim = dim.Faint(true)
+	}
 
 	var rows [TerminalTabBarHeight]string
 	var hits []TabHit
@@ -129,48 +121,62 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 		rows[2] += edge.Render(base)
 		column += w
 	}
-	tab := func(label string, style lipgloss.Style, index int, selected, closable bool) {
-		content := style.Render(label)
-		if closable {
-			label += closeLabel
-			content += muted.Render(closeLabel)
+	// tab draws a rounded box whose bottom joins the bar's base line. The
+	// active tab leaves its bottom open, so it reads as in front of the
+	// others. A tab on the left edge stands on the panel's left border, which
+	// runs down from its side.
+	tab := func(i int) {
+		selected := i == active
+		w := widthOf(i)
+		label, frame := dim, dim
+		if selected {
+			label, frame = lipgloss.NewStyle().Bold(true), edge
+			if focused {
+				label = accent
+			}
 		}
-		w := ansi.StringWidth(label) + tabChrome
-		box := lipgloss.NewStyle().Padding(0, 1).
-			Border(tabBorder(selected, column == 0))
-		if borderColor != nil {
-			box = box.BorderForeground(borderColor)
+		content := label.Render(strconv.Itoa(i+1) + " " + tabs[i].Label)
+		if tabs[i].Unread {
+			content += accent.Render(unreadMark)
 		}
-		for r, line := range strings.SplitN(box.Render(content), "\n", TerminalTabBarHeight) {
-			rows[r] += line
+		if selected {
+			content += dim.Render(closeLabel)
 		}
-		if closable {
+		inner := w - 2
+		rows[0] += frame.Render("╭" + strings.Repeat("─", inner) + "╮")
+		rows[1] += frame.Render("│") + " " + content + " " + frame.Render("│")
+		left, fill, right := "┴", "─", "┴"
+		if selected {
+			left, fill, right = "┘", " ", "└"
+		}
+		if column == 0 {
+			left = "├"
+			if selected {
+				left = "│"
+			}
+		}
+		rows[2] += edge.Render(left + strings.Repeat(fill, inner) + right)
+		if selected {
 			// The × and the space on each side of it, so it is easier to hit.
-			hits = append(hits, TabHit{Start: column + w - 4, End: column + w - 1, Index: index, Close: true})
+			hits = append(hits, TabHit{Start: column + w - 4, End: column + w - 1, Index: i, Close: true})
 		}
-		hits = append(hits, TabHit{Start: column, End: column + w, Index: index})
+		hits = append(hits, TabHit{Start: column, End: column + w, Index: i})
 		column += w
 	}
 
 	if first > 0 {
-		text(moreTabs, muted)
+		text(moreTabs, dim)
 	}
 	for i := first; i <= last; i++ {
-		style := muted
-		if i == active {
-			style = lipgloss.NewStyle().Bold(true)
-			if focused {
-				style = accent
-			}
-		}
-		tab(tabText(i, tabs[i]), style, i, i == active, true)
+		tab(i)
 	}
 	if last < len(tabs)-1 {
-		text(moreTabs, muted)
+		text(moreTabs, dim)
 	}
-	tab(newTabLabel, accent, NewTerminalTab, false, false)
+	hits = append(hits, TabHit{Start: column, End: column + ansi.StringWidth(newTabButton), Index: NewTerminalTab})
+	text(newTabButton, accent)
 	// The base line runs under the status to the panel's right border.
-	text(strings.Repeat(" ", max(0, width-1-column-ansi.StringWidth(status))), muted)
+	text(strings.Repeat(" ", max(0, width-1-column-ansi.StringWidth(status))), dim)
 	if status != "" {
 		text(status, accent)
 	}

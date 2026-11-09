@@ -14,16 +14,15 @@ func TestTerminalTabBarDrawsTabsOnABaseLine(t *testing.T) {
 	tabs := []TerminalTab{{Label: "bash"}, {Label: "bash", Unread: true}}
 	bar, hits := TerminalTabBar(p, tabs, 0, 40, true, "↑ 3/9")
 	want := []string{
-		"╭──────────╮╭────────────╮╭───╮         ",
-		"│ 1 bash × ││ 2 bash • × ││ + │   ↑ 3/9 ",
-		"│          └┴────────────┴┴───┴────────╮",
+		"╭──────────╮╭──────────╮                ",
+		"│ 1 bash × ││ 2 bash • │ +        ↑ 3/9 ",
+		"│          └┴──────────┴───────────────╮",
 	}
 	if got := strings.Split(ansi.Strip(bar), "\n"); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("bar =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	// Each × comes before its tab and covers the space on each side of it.
-	wantHits := []TabHit{{8, 11, 0, true}, {0, 12, 0, false}, {22, 25, 1, true}, {12, 26, 1, false},
-		{26, 31, NewTerminalTab, false}}
+	// Only the active tab has a ×; it comes before its tab and covers the space on each side of it.
+	wantHits := []TabHit{{8, 11, 0, true}, {0, 12, 0, false}, {12, 24, 1, false}, {24, 27, NewTerminalTab, false}}
 	if len(hits) != len(wantHits) {
 		t.Fatalf("hits = %+v", hits)
 	}
@@ -38,7 +37,7 @@ func TestTerminalTabBarDrawsTabsOnABaseLine(t *testing.T) {
 
 	// A background tab on the left edge stands on the panel's left border.
 	bar, _ = TerminalTabBar(p, tabs, 1, 40, false, "")
-	if got := strings.Split(ansi.Strip(bar), "\n")[2]; got != "├──────────┴┘            └┴───┴────────╮" {
+	if got := strings.Split(ansi.Strip(bar), "\n")[2]; got != "├────────┴┘            └───────────────╮" {
 		t.Fatalf("base line = %q", got)
 	}
 }
