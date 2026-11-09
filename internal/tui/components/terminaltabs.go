@@ -154,13 +154,17 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 		if selected {
 			left, fill, right = "┘", " ", "└"
 		}
+		// The tab's sides end on the base line, so the joints take the tab's
+		// color, while the line itself stays the panel's. On the left edge the
+		// joint is also the panel's border, so it stays the panel's color.
+		leftFrame := frame
 		if column == 0 {
-			left = "├"
+			left, leftFrame = "├", edge
 			if selected {
 				left = "│"
 			}
 		}
-		rows[2] += edge.Render(left + strings.Repeat(fill, inner) + right)
+		rows[2] += leftFrame.Render(left) + edge.Render(strings.Repeat(fill, inner)) + frame.Render(right)
 		if selected {
 			// The × and the space on each side of it, so it is easier to hit.
 			hits = append(hits, TabHit{Start: column + w - 4, End: column + w - 1, Index: i, Close: true})

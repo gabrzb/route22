@@ -77,3 +77,19 @@ func TestTerminalTabBarShortensLongLabels(t *testing.T) {
 		t.Fatalf("label row = %q", got)
 	}
 }
+
+func TestBackgroundTabsAreDimmedAboveTheBaseLine(t *testing.T) {
+	p := theme.Get(1).Palette(false)
+	tabs := []TerminalTab{{Label: "bash"}, {Label: "bash"}, {Label: "bash"}}
+	bar, _ := TerminalTabBar(p, tabs, 1, 40, true, "")
+	base := strings.Split(bar, "\n")[2]
+	edge, muted := theme.Style(p.Accent), theme.Style(p.Muted)
+	// The base line keeps the panel's color, the left edge included; only the
+	// joints where a background tab's sides meet it are dimmed.
+	want := edge.Render("├") + edge.Render("────────") + muted.Render("┴") +
+		edge.Render("┘") + edge.Render("          ") + edge.Render("└") +
+		muted.Render("┴") + edge.Render("────────") + muted.Render("┴")
+	if !strings.HasPrefix(base, want) {
+		t.Fatalf("base line =\n%q\nwant prefix\n%q", base, want)
+	}
+}
