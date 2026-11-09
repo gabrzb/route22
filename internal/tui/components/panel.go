@@ -13,8 +13,9 @@ import (
 
 // Lists begin below the top border and their header rows, and end above the bottom border.
 const (
-	ShortListTop = 3 // border, heading and one line
-	FileListTop  = 4 // border, heading, folder and column names
+	ShortListTop   = 3 // border, heading and one line
+	FileListTop    = 4 // border, heading, folder and column names
+	ProfileListTop = 5 // border, heading and the search field with a blank line on each side
 )
 
 // ListRows is how many list rows fit in a panel whose list starts at top.
@@ -26,7 +27,16 @@ func WindowStart(cursor, rows int) int { return max(0, cursor-max(1, rows)+1) }
 // Box draws a bordered panel filling rect, with the lines clipped inside it.
 // A focused panel gets the accent border, or a thick one without a theme.
 func Box(p theme.Palette, rect image.Rectangle, lines []string, focused bool) string {
+	return box(p, rect, lines, focused, true)
+}
+
+// box is Box, optionally without its top border, for a panel whose first rows
+// draw their own top edge.
+func box(p theme.Palette, rect image.Rectangle, lines []string, focused, top bool) string {
 	width, height := rect.Dx()-4, rect.Dy()-2
+	if !top {
+		height++
+	}
 	border, borderColor := lipgloss.RoundedBorder(), p.Muted
 	if focused {
 		borderColor = p.Accent
@@ -34,19 +44,19 @@ func Box(p theme.Palette, rect image.Rectangle, lines []string, focused bool) st
 			border = lipgloss.ThickBorder()
 		}
 	}
-	box := lipgloss.NewStyle().Border(border).Width(rect.Dx()).Height(rect.Dy())
+	style := lipgloss.NewStyle().Border(border).BorderTop(top).Width(rect.Dx()).Height(rect.Dy())
 	if borderColor != nil {
-		box = box.BorderForeground(borderColor)
+		style = style.BorderForeground(borderColor)
 	}
 	for i := range lines {
 		lines[i] = " " + Clip(lines[i], width)
 	}
-	return box.Render(strings.Join(lines[:min(len(lines), height)], "\n"))
+	return style.Render(strings.Join(lines[:min(len(lines), height)], "\n"))
 }
 
 func Heading(p theme.Palette, title string, focused bool) string {
 	if focused {
-		return theme.Style(p.Accent).Bold(true).Render("▸ " + title)
+		return theme.Style(p.Accent).Bold(true).Render(title)
 	}
 	return lipgloss.NewStyle().Bold(true).Render(title)
 }

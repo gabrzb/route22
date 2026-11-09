@@ -59,7 +59,7 @@ func (t *tab) openingShell() bool {
 
 func (m *Model) shellSize() (width, height int) {
 	main := m.layout().main
-	return main.Dx() - 4, main.Dy() - 3
+	return main.Dx() - 4, main.Dy() - 1 - components.TerminalTabBarHeight
 }
 
 // openShell shows the session's terminals, opening the first one if needed.
@@ -297,34 +297,45 @@ func (m *Model) shellTabs(t *tab) []components.TerminalTab {
 	return tabs
 }
 
+// shellStatus is shown at the end of the tab bar: how far the history is scrolled.
+func shellStatus(pane *shellPane) string {
+	if pane.screen == nil || pane.scroll == 0 {
+		return ""
+	}
+	return fmt.Sprintf("↑ %d/%d", min(pane.scroll, pane.screen.History()), pane.screen.History())
+}
+
 func (m *Model) shellView(t *tab, rect image.Rectangle) string {
 	pane := t.shell()
-	screen, ready, status := "", pane.screen != nil, ""
+	screen, ready := "", pane.screen != nil
 	if ready {
 		screen = pane.screen.RenderScrolled(pane.scroll)
-		if pane.scroll > 0 {
-			status = fmt.Sprintf("↑ %d/%d", min(pane.scroll, pane.screen.History()), pane.screen.History())
-		}
 	}
-	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, status, screen, ready, m.activityIcon(), m.shellFocused())
+	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, shellStatus(pane), screen, ready, m.activityIcon(), m.shellFocused())
 }
 
 // shellTabClick switches to the clicked terminal tab or opens a terminal with
-// the + button. The bar sits on the first row inside the pane border.
+// the + button. The bar takes the first rows of the pane, in place of its top border.
 func (m *Model) shellTabClick(pane image.Rectangle, point image.Point, focused bool) tea.Cmd {
 	t := m.current()
-	if point.Y != pane.Min.Y+1 {
+	if point.Y < pane.Min.Y || point.Y >= pane.Min.Y+components.TerminalTabBarHeight {
 		return nil
 	}
-	_, hits := components.TerminalTabBar(m.colors(), m.shellTabs(t), t.activeShell, pane.Dx()-4, focused)
-	x := point.X - pane.Min.X - 2
+	_, hits := components.TerminalTabBar(m.colors(), m.shellTabs(t), t.activeShell, pane.Dx(), focused, shellStatus(t.shell()))
+	x, labels := point.X-pane.Min.X, point.Y == pane.Min.Y+1
 	for _, hit := range hits {
-		if x >= hit.Start && x < hit.End {
-			if hit.Index == components.NewTerminalTab {
-				return m.newShell(t)
-			}
-			m.selectShell(t, hit.Index)
+		if x < hit.Start || x >= hit.End || hit.Close && !labels {
+			continue
 		}
+		switch {
+		case hit.Index == components.NewTerminalTab:
+			return m.newShell(t)
+		case hit.Close:
+			// Asks first, as Ctrl+] x does, since the terminal's processes end with it.
+			return m.confirmCloseShell(t, t.shells[hit.Index])
+		}
+		m.selectShell(t, hit.Index)
+		return nil
 	}
 	return nil
 }
