@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -28,7 +29,11 @@ type Screen struct {
 	// oldest first. pushed counts every row ever added, including dropped ones.
 	history []uv.Line
 	pushed  int
+	title   string
 }
+
+// titleLimit is how many runes of a window title a screen keeps.
+const titleLimit = 256
 
 // HistoryLimit is how many rows a screen keeps after they scroll off.
 const HistoryLimit = 1000
@@ -36,13 +41,17 @@ const HistoryLimit = 1000
 func New(width, height int, reply func(string)) *Screen {
 	s := &Screen{grid: uv.NewBuffer(width, height), bottom: height, parser: ansi.NewParser(), reply: reply}
 	s.parser.SetHandler(ansi.Handler{
-		Print: s.print, Execute: s.execute, HandleCsi: s.csi, HandleEsc: s.escape,
+		Print: s.print, Execute: s.execute, HandleCsi: s.csi, HandleEsc: s.escape, HandleOsc: s.osc,
 	})
 	return s
 }
 
 func (s *Screen) Write(data []byte) { s.parser.Parse(data) }
 func (s *Screen) Render() string    { return s.grid.Render() }
+
+// Title is the window title the remote program last set with OSC 0 or 2, with
+// control characters removed, or "" when none was set.
+func (s *Screen) Title() string { return s.title }
 
 func (s *Screen) Cursor() (image.Point, bool) { return s.position, !s.hidden }
 
@@ -156,6 +165,23 @@ func (s *Screen) escape(cmd ansi.Cmd) {
 		s.ApplicationCursor, s.BracketedPaste, s.hidden = false, false, false
 		s.move(0, 0)
 	}
+}
+
+func (s *Screen) osc(cmd int, data []byte) {
+	if cmd != 0 && cmd != 2 {
+		return
+	}
+	_, text, _ := strings.Cut(string(data), ";")
+	title := make([]rune, 0, min(len(text), titleLimit))
+	for _, r := range text {
+		if len(title) == titleLimit {
+			break
+		}
+		if r != utf8.RuneError && !unicode.IsControl(r) {
+			title = append(title, r)
+		}
+	}
+	s.title = strings.TrimSpace(string(title))
 }
 
 func (s *Screen) alternate(enabled bool) {

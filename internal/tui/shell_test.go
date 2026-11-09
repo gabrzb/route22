@@ -23,7 +23,7 @@ func TestSSHOutputRendersInsideTheWorkspace(t *testing.T) {
 	screen.Write([]byte("MALICIOUS\a"))
 	view := m.View()
 	plain := ansi.Strip(view.Content)
-	if !strings.Contains(plain, "Connections") || !strings.Contains(plain, "│ 1 bash × ││ + │") ||
+	if !strings.Contains(plain, "Connections") || !strings.Contains(plain, "│ 1 shell × │ + ") ||
 		!strings.Contains(plain, "deploy$") || view.Cursor == nil {
 		t.Fatalf("the shell output or cursor is missing from the workspace:\n%s", plain)
 	}
@@ -117,7 +117,7 @@ func TestTerminalCommandsAndTabClicks(t *testing.T) {
 
 	main := m.layout().main
 	labels := main.Min.Y + 1 // the tab labels sit on the middle row of the bar
-	m.Update(tea.MouseClickMsg(tea.Mouse{X: main.Min.X + ansi.StringWidth("│ 1 bash × │"), Y: labels, Button: tea.MouseLeft}))
+	m.Update(tea.MouseClickMsg(tea.Mouse{X: main.Min.X + ansi.StringWidth("│ 1 shell × │"), Y: labels, Button: tea.MouseLeft}))
 	if session.activeShell != 1 {
 		t.Fatal("clicking the second tab should show it")
 	}
@@ -131,17 +131,17 @@ func TestTerminalCommandsAndTabClicks(t *testing.T) {
 		t.Fatalf("confirming should close only that terminal and keep the other in focus")
 	}
 
-	// The whole box is the button, its top border included.
-	plus := main.Min.X + ansi.StringWidth("│ 1 bash × ││")
+	// The button covers the rows above and below the +.
+	plus := main.Min.X + ansi.StringWidth("│ 1 shell × ││")
 	_, cmd := m.Update(tea.MouseClickMsg(tea.Mouse{X: plus, Y: main.Min.Y, Button: tea.MouseLeft}))
 	if cmd == nil || len(session.shells) != 2 || session.activeShell != 1 {
 		t.Fatal("clicking + should open a terminal")
 	}
 
-	// The × closes its own tab, even in the background, after asking. Above the
-	// label row it is part of the tab, which a click shows instead.
+	// Only the active tab has a ×; a click first shows the tab. Above the label
+	// row the × is part of the tab, so it closes nothing there.
 	first, second := session.shells[0], session.shells[1]
-	closeX := main.Min.X + ansi.StringWidth("│ 1 bash ")
+	closeX := main.Min.X + ansi.StringWidth("│ 1 shell ")
 	m.Update(tea.MouseClickMsg(tea.Mouse{X: closeX, Y: main.Min.Y, Button: tea.MouseLeft}))
 	if m.form != nil || session.activeShell != 0 {
 		t.Fatal("clicking the top border over the × should show the tab, not close it")

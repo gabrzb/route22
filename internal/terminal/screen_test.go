@@ -86,3 +86,30 @@ func BenchmarkScreenWrite(b *testing.B) {
 		s.Write(text)
 	}
 }
+
+func TestScreenKeepsTheWindowTitle(t *testing.T) {
+	s := New(20, 3, nil)
+	if s.Title() != "" {
+		t.Fatalf("a new screen has title %q", s.Title())
+	}
+	s.Write([]byte("\x1b]0;deploy@web: ~/app\a$ "))
+	if s.Title() != "deploy@web: ~/app" {
+		t.Fatalf("title = %q", s.Title())
+	}
+	s.Write([]byte("\x1b]2;vim\x1b\\"))
+	if s.Title() != "vim" {
+		t.Fatalf("title = %q after OSC 2", s.Title())
+	}
+	// Other OSC commands, such as the clipboard, leave it alone.
+	s.Write([]byte("\x1b]52;c;aGk=\a"))
+	if s.Title() != "vim" {
+		t.Fatalf("title = %q after OSC 52", s.Title())
+	}
+	s.Write([]byte("\x1b]2;a\x7fb\u0085c\a"))
+	if s.Title() != "abc" {
+		t.Fatalf("control characters should be dropped, title = %q", s.Title())
+	}
+	if lines(s)[0] != "$" {
+		t.Fatalf("titles should not print, screen = %q", lines(s))
+	}
+}
