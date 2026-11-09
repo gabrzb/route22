@@ -9,39 +9,64 @@ import (
 	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
-func TestTerminalTabBarKeepsActiveTabAndButtonVisible(t *testing.T) {
+func TestTerminalTabBarDrawsTabsOnABaseLine(t *testing.T) {
 	p := theme.Get(1).Palette(false)
 	tabs := []TerminalTab{{Label: "bash"}, {Label: "bash", Unread: true}}
-	bar, hits := TerminalTabBar(p, tabs, 0, 60, true)
-	if got := ansi.Strip(bar); got != "▸ 1 bash │ 2 bash • │ +" {
-		t.Fatalf("bar = %q", got)
+	bar, hits := TerminalTabBar(p, tabs, 0, 40, true, "↑ 3/9")
+	want := []string{
+		"  ╭──────────╮╭────────────╮╭───╮       ",
+		"▸ │ 1 bash × ││ 2 bash • × ││ + │  ↑ 3/9",
+		"──┘          └┴────────────┴┴───┴───────",
 	}
-	if len(hits) != 3 || hits[0] != (TabHit{2, 8, 0}) || hits[2].Index != NewTerminalTab {
+	if got := strings.Split(ansi.Strip(bar), "\n"); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("bar =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// Each × comes before its tab and covers the space on each side of it.
+	wantHits := []TabHit{{10, 13, 0, true}, {2, 14, 0, false}, {24, 27, 1, true}, {14, 28, 1, false},
+		{28, 33, NewTerminalTab, false}}
+	if len(hits) != len(wantHits) {
 		t.Fatalf("hits = %+v", hits)
 	}
-	plain := ansi.Strip(bar)
-	for _, h := range hits {
-		if text := string([]rune(plain)[h.Start:h.End]); h.Index >= 0 && !strings.HasPrefix(text, "1 ") && !strings.HasPrefix(text, "2 ") {
-			t.Fatalf("hit %+v covers %q", h, text)
+	for i := range hits {
+		if hits[i] != wantHits[i] {
+			t.Fatalf("hits = %+v", hits)
 		}
 	}
+	if label := []rune(strings.Split(ansi.Strip(bar), "\n")[1]); string(label[hits[0].Start:hits[0].End]) != " × " {
+		t.Fatalf("the close hit covers %q", string(label[hits[0].Start:hits[0].End]))
+	}
 
+	// Without the focus marker the first tab sits on the left edge, and a bar
+	// filled to the end closes the last tab there.
+	bar, _ = TerminalTabBar(p, tabs[:1], 0, 17, false, "")
+	if got := strings.Split(ansi.Strip(bar), "\n")[2]; got != "│          └┴───┘" {
+		t.Fatalf("base line = %q", got)
+	}
+}
+
+func TestTerminalTabBarKeepsActiveTabAndButtonVisible(t *testing.T) {
+	p := theme.Get(1).Palette(false)
 	many := make([]TerminalTab, 9)
 	for i := range many {
 		many[i].Label = "bash"
 	}
 	for _, active := range []int{0, 4, 8} {
-		bar, hits := TerminalTabBar(p, many, active, 30, false)
-		plain := ansi.Strip(bar)
-		if ansi.StringWidth(plain) > 30 || !strings.HasSuffix(plain, "+") {
-			t.Fatalf("active %d: bar %q should fit in 30 columns and end with +", active, plain)
+		bar, hits := TerminalTabBar(p, many, active, 40, false, "")
+		lines := strings.Split(ansi.Strip(bar), "\n")
+		if len(lines) != TerminalTabBarHeight {
+			t.Fatalf("active %d: bar has %d rows", active, len(lines))
+		}
+		for _, line := range lines {
+			if ansi.StringWidth(line) != 40 {
+				t.Fatalf("active %d: row %q should be 40 columns wide", active, line)
+			}
 		}
 		visible := false
 		for _, h := range hits {
 			visible = visible || h.Index == active
 		}
-		if !visible || !strings.Contains(plain, "…") {
-			t.Fatalf("active %d: bar %q should show the active tab and mark hidden ones", active, plain)
+		if !visible || hits[len(hits)-1].Index != NewTerminalTab || !strings.Contains(lines[1], "…") {
+			t.Fatalf("active %d: bar should show the active tab and the + button and mark hidden ones:\n%s", active, strings.Join(lines, "\n"))
 		}
 	}
 }

@@ -2,6 +2,7 @@ package components
 
 import (
 	"strconv"
+	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -17,14 +18,24 @@ type TerminalTab struct {
 // NewTerminalTab is the Index of the button that opens a terminal.
 const NewTerminalTab = -1
 
+// TerminalTabBarHeight is how many rows the tab bar takes: the tabs' top
+// border, their labels and the base line the tabs stand on.
+const TerminalTabBarHeight = 3
+
 // TabHit is where a tab, or the button with Index NewTerminalTab, sits in the
-// bar: columns Start to End, counted from the start of the bar.
-type TabHit struct{ Start, End, Index int }
+// bar: columns Start to End, counted from the start of the bar. A Close hit is
+// the tab's close button, on the label row only; it comes before its tab's hit,
+// so the first hit that holds a point is the one clicked.
+type TabHit struct {
+	Start, End, Index int
+	Close             bool
+}
 
 const (
-	tabSeparator = " │ "
-	newTabLabel  = "+"
-	moreTabs     = "…"
+	newTabLabel = "+"
+	moreTabs    = "… "
+	tabChrome   = 4 // two borders and a space of padding on each side
+	closeLabel  = " ×"
 )
 
 func tabText(i int, tab TerminalTab) string {
@@ -35,22 +46,52 @@ func tabText(i int, tab TerminalTab) string {
 	return text
 }
 
-// TerminalTabBar draws the terminal tabs, numbered from 1, followed by the
-// button that opens another. Tabs that do not fit in width give way to "…",
-// keeping the active tab and the button visible.
-func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focused bool) (string, []TabHit) {
+// tabBorder is a rounded box whose bottom joins the bar's base line. The
+// active tab leaves its bottom open, so it reads as in front of the others.
+// A side with nothing beside it on the base line closes the box there instead.
+func tabBorder(active, leftEdge, rightEdge bool) lipgloss.Border {
+	b := lipgloss.RoundedBorder()
+	if active {
+		b.Bottom, b.BottomLeft, b.BottomRight = " ", "┘", "└"
+		if leftEdge {
+			b.BottomLeft = "│"
+		}
+		if rightEdge {
+			b.BottomRight = "│"
+		}
+		return b
+	}
+	b.BottomLeft, b.BottomRight = "┴", "┴"
+	if leftEdge {
+		b.BottomLeft = "└"
+	}
+	if rightEdge {
+		b.BottomRight = "┘"
+	}
+	return b
+}
+
+// TerminalTabBar draws the terminal tabs, numbered from 1 and each with a ×
+// that closes it, followed by the button that opens another, and status at the
+// right end. It is TerminalTabBarHeight rows tall. Tabs that do not fit in
+// width give way to "…", keeping the active tab and the button visible.
+func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focused bool, status string) (string, []TabHit) {
 	prefix := ""
 	if focused {
 		prefix = "▸ "
 	}
-	tabWidth := func(i int) int { return ansi.StringWidth(tabText(i, tabs[i])) + len(tabSeparator) }
+	tabWidth := func(i int) int { return ansi.StringWidth(tabText(i, tabs[i])+closeLabel) + tabChrome }
+	reserved := ansi.StringWidth(prefix) + len(newTabLabel) + tabChrome
+	if status != "" {
+		reserved += ansi.StringWidth(status) + 1
+	}
 	room := func(first, last int) int {
-		used := ansi.StringWidth(prefix) + len(newTabLabel)
+		used := reserved
 		if first > 0 {
-			used += len(moreTabs + tabSeparator)
+			used += ansi.StringWidth(moreTabs)
 		}
 		if last < len(tabs)-1 {
-			used += len(moreTabs + tabSeparator)
+			used += ansi.StringWidth(moreTabs)
 		}
 		for i := first; i <= last; i++ {
 			used += tabWidth(i)
@@ -72,22 +113,53 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 		}
 	}
 
+	borderColor := p.Muted
+	if focused {
+		borderColor = p.Accent
+	}
+	edge := theme.Style(borderColor)
 	accent := theme.Style(p.Accent).Bold(true)
 	muted := theme.Style(p.Muted)
+
+	var rows [TerminalTabBarHeight]string
 	var hits []TabHit
-	line, column := "", 0
-	add := func(text string, style lipgloss.Style, index int, hit bool) {
-		if hit {
-			hits = append(hits, TabHit{Start: column, End: column + ansi.StringWidth(text), Index: index})
-		}
-		line += style.Render(text)
-		column += ansi.StringWidth(text)
+	column := 0
+	// text writes on the label row, above the base line.
+	text := func(s string, style lipgloss.Style) {
+		w := ansi.StringWidth(s)
+		rows[0] += strings.Repeat(" ", w)
+		rows[1] += style.Render(s)
+		rows[2] += edge.Render(strings.Repeat("─", w))
+		column += w
 	}
+	tab := func(label string, style lipgloss.Style, index int, selected, closable bool) {
+		content := style.Render(label)
+		if closable {
+			label += closeLabel
+			content += muted.Render(closeLabel)
+		}
+		w := ansi.StringWidth(label) + tabChrome
+		box := lipgloss.NewStyle().Padding(0, 1).
+			Border(tabBorder(selected, column == 0, column+w >= width))
+		if borderColor != nil {
+			box = box.BorderForeground(borderColor)
+		}
+		for r, line := range strings.SplitN(box.Render(content), "\n", TerminalTabBarHeight) {
+			rows[r] += line
+		}
+		if closable {
+			// The × and the space on each side of it, so it is easier to hit.
+			hits = append(hits, TabHit{Start: column + w - 4, End: column + w - 1, Index: index, Close: true})
+		}
+		hits = append(hits, TabHit{Start: column, End: column + w, Index: index})
+		column += w
+	}
+
 	if focused {
-		add(prefix, accent, 0, false)
+		text(prefix, accent)
 	}
 	if first > 0 {
-		add(moreTabs+tabSeparator, muted, 0, false)
+		text(moreTabs, muted)
 	}
 	for i := first; i <= last; i++ {
 		style := muted
@@ -97,12 +169,16 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 				style = accent
 			}
 		}
-		add(tabText(i, tabs[i]), style, i, true)
-		add(tabSeparator, muted, 0, false)
+		tab(tabText(i, tabs[i]), style, i, i == active, true)
 	}
 	if last < len(tabs)-1 {
-		add(moreTabs+tabSeparator, muted, 0, false)
+		text(moreTabs, muted)
 	}
-	add(newTabLabel, accent, NewTerminalTab, true)
-	return line, hits
+	tab(newTabLabel, accent, NewTerminalTab, false, false)
+	// The base line runs to the end of the bar, under the status.
+	text(strings.Repeat(" ", max(0, width-column-ansi.StringWidth(status))), muted)
+	if status != "" {
+		text(status, accent)
+	}
+	return strings.Join(rows[:], "\n"), hits
 }

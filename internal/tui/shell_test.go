@@ -23,7 +23,7 @@ func TestSSHOutputRendersInsideTheWorkspace(t *testing.T) {
 	screen.Write([]byte("MALICIOUS\a"))
 	view := m.View()
 	plain := ansi.Strip(view.Content)
-	if !strings.Contains(plain, "Connections") || !strings.Contains(plain, "1 bash │ +") ||
+	if !strings.Contains(plain, "Connections") || !strings.Contains(plain, "│ 1 bash × ││ + │") ||
 		!strings.Contains(plain, "deploy$") || view.Cursor == nil {
 		t.Fatalf("the shell output or cursor is missing from the workspace:\n%s", plain)
 	}
@@ -116,8 +116,8 @@ func TestTerminalCommandsAndTabClicks(t *testing.T) {
 	}
 
 	main := m.layout().main
-	bar := main.Min.Y + 1
-	m.Update(tea.MouseClickMsg(tea.Mouse{X: main.Min.X + 2 + ansi.StringWidth("▸ 1 bash │ "), Y: bar, Button: tea.MouseLeft}))
+	labels := main.Min.Y + 2 // the tab labels sit on the middle row of the bar
+	m.Update(tea.MouseClickMsg(tea.Mouse{X: main.Min.X + 2 + ansi.StringWidth("▸ │ 1 bash × │"), Y: labels, Button: tea.MouseLeft}))
 	if session.activeShell != 1 {
 		t.Fatal("clicking the second tab should show it")
 	}
@@ -131,10 +131,28 @@ func TestTerminalCommandsAndTabClicks(t *testing.T) {
 		t.Fatalf("confirming should close only that terminal and keep the other in focus")
 	}
 
-	plus := main.Min.X + 2 + ansi.StringWidth("▸ 1 bash │ ")
-	_, cmd := m.Update(tea.MouseClickMsg(tea.Mouse{X: plus, Y: bar, Button: tea.MouseLeft}))
-	if cmd == nil || len(session.shells) != 2 {
+	// The whole box is the button, its top border included.
+	plus := main.Min.X + 2 + ansi.StringWidth("▸ │ 1 bash × ││")
+	_, cmd := m.Update(tea.MouseClickMsg(tea.Mouse{X: plus, Y: main.Min.Y + 1, Button: tea.MouseLeft}))
+	if cmd == nil || len(session.shells) != 2 || session.activeShell != 1 {
 		t.Fatal("clicking + should open a terminal")
+	}
+
+	// The × closes its own tab, even in the background, after asking. Above the
+	// label row it is part of the tab, which a click shows instead.
+	first, second := session.shells[0], session.shells[1]
+	closeX := main.Min.X + 2 + ansi.StringWidth("▸ │ 1 bash ")
+	m.Update(tea.MouseClickMsg(tea.Mouse{X: closeX, Y: main.Min.Y + 1, Button: tea.MouseLeft}))
+	if m.form != nil || session.activeShell != 0 {
+		t.Fatal("clicking the top border over the × should show the tab, not close it")
+	}
+	m.Update(tea.MouseClickMsg(tea.Mouse{X: closeX, Y: labels, Button: tea.MouseLeft}))
+	if m.form == nil || m.form.Title != "Close terminal 1" || len(session.shells) != 2 {
+		t.Fatal("clicking × should ask before closing that terminal")
+	}
+	clickModalButton(t, m, "Yes")
+	if len(session.shells) != 1 || session.shells[0] != second || slices.Contains(session.shells, first) {
+		t.Fatal("confirming should close the terminal whose × was clicked")
 	}
 }
 

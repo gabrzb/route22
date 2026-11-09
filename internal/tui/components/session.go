@@ -48,12 +48,9 @@ func SessionPanel(p theme.Palette, rect image.Rectangle, title, status, detail s
 // opening line until it is ready.
 func TerminalPane(p theme.Palette, rect image.Rectangle, tabs []TerminalTab, active int, status string,
 	screen string, ready bool, activity string, focused bool) string {
-	bar, _ := TerminalTabBar(p, tabs, active, rect.Dx()-4, focused)
-	if status != "" {
-		// Shown at the end of the tab bar, such as how far the history is scrolled.
-		bar = Align(bar, theme.Style(p.Accent).Bold(true).Render(status), rect.Dx()-4)
-	}
-	lines := []string{bar}
+	// status shows at the end of the tab bar, such as how far the history is scrolled.
+	bar, _ := TerminalTabBar(p, tabs, active, rect.Dx()-4, focused, status)
+	lines := strings.Split(bar, "\n")
 	if ready {
 		lines = append(lines, strings.Split(screen, "\n")...)
 	} else {
