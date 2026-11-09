@@ -63,7 +63,7 @@ func (t Theme) Palette(lightTerminal bool) Palette {
 	if lightTerminal {
 		return Palette{lipgloss.Color(t.onLight), lipgloss.Color("#525D66"), lipgloss.Color("#991F30")}
 	}
-	return Palette{lipgloss.Color(t.onDark), lipgloss.Color("#ABBFC7"), lipgloss.Color("#FFA6A6")}
+	return Palette{lipgloss.Color(t.onDark), lipgloss.Color("#7F8E96"), lipgloss.Color("#FFA6A6")}
 }
 
 // Style returns a style with the color as foreground, or a plain style for nil.
