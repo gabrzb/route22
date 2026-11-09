@@ -80,12 +80,12 @@ type ProfileItem struct {
 func ProfileList(p theme.Palette, rect image.Rectangle, search string, filtering bool,
 	items []ProfileItem, total, selected int) string {
 	muted := theme.Style(p.Muted)
-	width, rows := rect.Dx()-4, ListRows(rect, ShortListTop)
+	width, rows := rect.Dx()-4, ListRows(rect, ProfileListTop)
 	heading := Heading(p, "Saved servers", true)
 	if filtering {
 		heading = Align(heading, muted.Render(fmt.Sprintf("%d of %d", len(items), total)), width)
 	}
-	lines := []string{heading, search}
+	lines := []string{heading, "", search, ""}
 	switch {
 	case total == 0:
 		lines = append(lines, Placeholder(p, "No saved servers"))

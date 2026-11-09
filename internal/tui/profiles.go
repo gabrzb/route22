@@ -116,7 +116,7 @@ func (m *Model) profileKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		m.showProfiles = false
 	case "up", "down", "pgup", "pgdown":
-		m.profileIndex, _ = moveCursor(key, m.profileIndex, len(matches), components.ListRows(m.layout().main, components.ShortListTop))
+		m.profileIndex, _ = moveCursor(key, m.profileIndex, len(matches), components.ListRows(m.layout().main, components.ProfileListTop))
 	case "enter", "delete":
 		if len(matches) == 0 {
 			return nil
