@@ -128,7 +128,13 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	t.generation, t.profile, t.name = id, profile, profileName(profile)
 	t.ctx, t.cancel, t.busy = ctx, cancel, true
 	t.report("Connecting…", nil)
-	m.focus = sessionPane
+	// The attempt shows on the session screen. Started from the sidebar, the
+	// focus stays there; from anywhere else, such as the session actions or a
+	// terminal that lost its connection, it goes to the actions, so the user
+	// is not moved to the sidebar.
+	if m.focus != sessionPane {
+		m.focus = sessionActionsFocus
+	}
 	options.SkipSFTP = forward != nil
 	secrets, account := m.secrets, profileEndpoint(profile)
 	original := options // the attempt below may fill in a saved secret

@@ -79,3 +79,34 @@ func TestSessionScreenCountsTerminalsAndOpensAnother(t *testing.T) {
 		t.Fatal("New terminal should disappear at the limit")
 	}
 }
+
+func TestReconnectingKeepsTheFocusOnTheSessionScreen(t *testing.T) {
+	newModel := func() (*Model, *tab) {
+		session := &tab{profile: settings.Profile{Host: "h.test", Port: "22", User: "u"}}
+		return &Model{ctx: context.Background(), width: 80, height: 24, tabs: []*tab{session}}, session
+	}
+	press := func(m *Model, code rune) { m.Update(tea.KeyPressMsg(tea.Key{Code: code})) }
+
+	// Reconnect from the session actions.
+	m, session := newModel()
+	press(m, tea.KeyRight)
+	press(m, tea.KeyEnter)
+	if !session.busy || m.focus != sessionActionsFocus {
+		t.Fatalf("Reconnect should keep the focus on the session actions, focus = %v", m.focus)
+	}
+
+	// Enter after the connection of the terminal on screen dropped.
+	m, session = newModel()
+	m.focus = shellFocus
+	press(m, tea.KeyEnter)
+	if !session.busy || m.focus != sessionActionsFocus {
+		t.Fatalf("reconnecting from a closed terminal should focus the session actions, focus = %v", m.focus)
+	}
+
+	// Enter in the sidebar keeps the sidebar.
+	m, session = newModel()
+	press(m, tea.KeyEnter)
+	if !session.busy || m.focus != sessionPane {
+		t.Fatalf("reconnecting from the sidebar should keep the focus there, focus = %v", m.focus)
+	}
+}
