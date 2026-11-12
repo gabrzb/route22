@@ -98,16 +98,16 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 		}
 	}
 
-	borderColor := p.Muted
+	borderColor, activeFrame := p.Border, p.Border
 	if focused {
-		borderColor = p.Accent
+		borderColor, activeFrame = p.BorderFocused, p.TabActive
 	}
 	edge := theme.Style(borderColor)
 	accent := theme.Style(p.Accent).Bold(true)
 	// dim is for what is in the background: other tabs, their borders and "…".
-	// Without a theme, where the terminal's colors are kept, it is faint.
-	dim := theme.Style(p.Muted)
-	if p.Muted == nil {
+	// Without a color for it, where the terminal's colors are kept, it is faint.
+	dim := theme.Style(p.TabInactive)
+	if p.TabInactive == nil {
 		dim = dim.Faint(true)
 	}
 
@@ -135,14 +135,14 @@ func TerminalTabBar(p theme.Palette, tabs []TerminalTab, active, width int, focu
 		w := widthOf(i)
 		label, frame := dim, dim
 		if selected {
-			label, frame = lipgloss.NewStyle().Bold(true), edge
+			label, frame = lipgloss.NewStyle().Bold(true), theme.Style(activeFrame)
 			if focused {
-				label = accent
+				label = theme.Style(p.TabActive).Bold(true)
 			}
 		}
 		content := label.Render(tabLabel(i, tabs[i]))
 		if tabs[i].Unread {
-			content += accent.Render(unreadMark)
+			content += theme.Style(p.TabUnread).Bold(true).Render(unreadMark)
 		}
 		if selected {
 			content += dim.Render(closeLabel)

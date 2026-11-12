@@ -60,7 +60,8 @@ type Model struct {
 	lastGeneration int
 	width          int
 	height         int
-	theme          int
+	themes         []theme.Theme // built in first, then the user's own
+	theme          int           // index in themes
 	form           *form.Form
 	preview        *viewport.Model
 	title          string
@@ -80,13 +81,14 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 	for _, session := range sessions {
 		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
 	}
-	m.theme = theme.Index(name)
+	m.themes = theme.BuiltIn()
+	m.theme = m.themeIndex(theme.CurrentName(name))
 	return m, nil
 }
 
 func (m *Model) Init() tea.Cmd {
 	m.launchFrame = 1
-	if theme.Get(m.theme).Colored() {
+	if m.currentTheme().FollowsBackground() {
 		return tea.Batch(nextLaunchFrame(), tea.RequestBackgroundColor)
 	}
 	return nextLaunchFrame()

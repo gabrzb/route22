@@ -25,7 +25,7 @@ func SessionPanel(p theme.Palette, rect image.Rectangle, title, status, detail s
 	muted := theme.Style(p.Muted)
 	lines := []string{Heading(p, title, focused), muted.Render(status), muted.Render(SafeLine(detail)), ""}
 	if tunnel {
-		lines[1] += theme.Style(p.Accent).Bold(true).Render(" · Tunnel active")
+		lines[1] += theme.Style(p.Success).Bold(true).Render(" · Tunnel active")
 	}
 	rows := SessionActionRows(rect)
 	start := WindowStart(selected, rows)

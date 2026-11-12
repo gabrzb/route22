@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"image"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -12,7 +13,25 @@ import (
 	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
-func (m *Model) colors() theme.Palette { return theme.Get(m.theme).Palette(m.lightTerminal) }
+func (m *Model) colors() theme.Palette { return m.currentTheme().Palette(m.lightTerminal) }
+
+// currentTheme is the theme in use, or the default one before any is loaded.
+func (m *Model) currentTheme() theme.Theme {
+	if m.theme < len(m.themes) {
+		return m.themes[m.theme]
+	}
+	return theme.BuiltIn()[0]
+}
+
+// themeIndex finds a theme by name, ignoring case, or returns 0, the default.
+func (m *Model) themeIndex(name string) int {
+	for i, t := range m.themes {
+		if strings.EqualFold(t.Name, name) {
+			return i
+		}
+	}
+	return 0
+}
 
 func (m *Model) View() tea.View {
 	if m.launchFrame != 0 {

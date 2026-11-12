@@ -9,7 +9,6 @@ import (
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/form"
-	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
@@ -123,13 +122,13 @@ func (m *Model) key(key string) tea.Cmd {
 	case "q":
 		return m.confirmQuit()
 	case "t":
-		m.theme = (m.theme + 1) % theme.Count()
-		err := m.store.SaveTheme(theme.Get(m.theme).Name)
+		m.theme = (m.theme + 1) % len(m.themes)
+		err := m.store.SaveTheme(m.currentTheme().Name)
 		m.reportSettings(err)
 		if err == nil {
-			m.settingsNotice = newNotice("Theme: "+theme.Get(m.theme).Name, nil)
+			m.settingsNotice = newNotice("Theme: "+m.currentTheme().Name, nil)
 		}
-		if theme.Get(m.theme).Colored() {
+		if m.currentTheme().FollowsBackground() {
 			return tea.RequestBackgroundColor
 		}
 	case "tab", "shift+tab", "[", "]":

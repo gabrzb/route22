@@ -53,7 +53,7 @@ func Launch(p theme.Palette, frame, width, height int, app string) string {
 	}
 	frame--
 
-	accent, muted := theme.Style(p.Accent).Bold(true), theme.Style(p.Muted)
+	accent, muted := theme.Style(p.LogoMark).Bold(true), theme.Style(p.LogoShadow)
 	shine := lipgloss.NewStyle().Bold(true)
 	artWidth := lipgloss.Width(art[0])
 	shineAt := (frame - decryptFrames) * (artWidth + shineWidth) / shineFrames

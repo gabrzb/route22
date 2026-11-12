@@ -10,7 +10,7 @@ import (
 )
 
 func TestTerminalTabBarDrawsTabsOnABaseLine(t *testing.T) {
-	p := theme.Get(1).Palette(false)
+	p := theme.BuiltIn()[1].Palette(false)
 	tabs := []TerminalTab{{Label: "bash"}, {Label: "bash", Unread: true}}
 	bar, hits := TerminalTabBar(p, tabs, 0, 40, true, "↑ 3/9")
 	want := []string{
@@ -43,7 +43,7 @@ func TestTerminalTabBarDrawsTabsOnABaseLine(t *testing.T) {
 }
 
 func TestTerminalTabBarKeepsActiveTabAndButtonVisible(t *testing.T) {
-	p := theme.Get(1).Palette(false)
+	p := theme.BuiltIn()[1].Palette(false)
 	many := make([]TerminalTab, 9)
 	for i := range many {
 		many[i].Label = "bash"
@@ -70,7 +70,7 @@ func TestTerminalTabBarKeepsActiveTabAndButtonVisible(t *testing.T) {
 }
 
 func TestTerminalTabBarShortensLongLabels(t *testing.T) {
-	p := theme.Get(1).Palette(false)
+	p := theme.BuiltIn()[1].Palette(false)
 	tabs := []TerminalTab{{Label: "deploy@web-01.example.com: ~/releases/current"}}
 	bar, _ := TerminalTabBar(p, tabs, 0, 60, true, "")
 	if got := strings.Split(ansi.Strip(bar), "\n")[1]; !strings.HasPrefix(got, "│ 1 deploy@web-01.example.c… × │ + ") {
@@ -79,7 +79,7 @@ func TestTerminalTabBarShortensLongLabels(t *testing.T) {
 }
 
 func TestBackgroundTabsAreDimmedAboveTheBaseLine(t *testing.T) {
-	p := theme.Get(1).Palette(false)
+	p := theme.BuiltIn()[1].Palette(false)
 	tabs := []TerminalTab{{Label: "bash"}, {Label: "bash"}, {Label: "bash"}}
 	bar, _ := TerminalTabBar(p, tabs, 1, 40, true, "")
 	base := strings.Split(bar, "\n")[2]
