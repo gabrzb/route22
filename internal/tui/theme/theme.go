@@ -59,6 +59,9 @@ type Theme struct {
 	Colors map[string]Color // by token name
 	// BuiltIn themes ship with the app and cannot be changed or deleted.
 	BuiltIn bool
+	// File is the name of the user's theme file in the themes folder, or ""
+	// for a theme not saved yet.
+	File string
 }
 
 // FollowsBackground reports whether the theme's colors change with the
@@ -95,7 +98,7 @@ func (t Theme) Inherited(name string) string {
 }
 
 // Clone returns a copy of the theme named name, sharing no map with it. The
-// copy is never built in.
+// copy is never built in and has no file yet.
 func (t Theme) Clone(name string) Theme {
 	colors := maps.Clone(t.Colors)
 	if colors == nil {
