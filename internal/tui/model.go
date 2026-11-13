@@ -62,6 +62,8 @@ type Model struct {
 	height         int
 	themes         []theme.Theme // built in first, then the user's own
 	theme          int           // index in themes
+	themesDir      string        // where the user's themes are saved; "" keeps them in memory
+	themeProblems  []error       // theme files left out when loading
 	form           *form.Form
 	preview        *viewport.Model
 	title          string
@@ -81,7 +83,8 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 	for _, session := range sessions {
 		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
 	}
-	m.themes = theme.BuiltIn()
+	m.themesDir = store.ThemesDir()
+	m.loadThemes()
 	m.theme = m.themeIndex(theme.CurrentName(name))
 	return m, nil
 }

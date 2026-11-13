@@ -23,6 +23,19 @@ func (m *Model) currentTheme() theme.Theme {
 	return theme.BuiltIn()[0]
 }
 
+// loadThemes reads the built-in themes and the user's, keeping the problems
+// with the files left out to show in the theme manager.
+func (m *Model) loadThemes() {
+	m.themes = theme.BuiltIn()
+	if m.themesDir == "" {
+		m.themeProblems = nil
+		return
+	}
+	own, problems := theme.Load(m.themesDir)
+	m.themes = append(m.themes, own...)
+	m.themeProblems = problems
+}
+
 // themeIndex finds a theme by name, ignoring case, or returns 0, the default.
 func (m *Model) themeIndex(name string) int {
 	for i, t := range m.themes {

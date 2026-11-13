@@ -99,6 +99,32 @@ Server keys are checked against `~/.ssh/known_hosts` and `/etc/ssh/ssh_known_hos
 
 The app keeps the terminal background in every theme. Themes color the text, borders and indicators. A stronger border marks the focused pane, and the activity indicator animates only while an operation is running. The footer centers the shortcuts for the focused area. Notices and errors appear in the bottom-right corner of the main pane and disappear after three seconds, except while an operation is running. Press `?` for the full help, or `F1` while editing a form. When you change the theme with `t`, a notice shows its name, and the choice is remembered on later runs.
 
+Your own themes are TOML files in `route22/themes/`, next to the settings database, and appear after the built-in ones. Each sets any of the colors below; a color left out takes the one it inherits from, so a theme can be as short as a name and an accent. A value is `#RRGGBB`, `#RGB`, an ANSI index from 0 to 255, which follows your terminal's palette for 0 to 15, or `default` for the terminal's own color. `{ dark = "...", light = "..." }` picks a value for each terminal background. A file with an invalid value, or whose name is already taken, is left out. Keys that name no color are ignored.
+
+```toml
+name = "Dusk"
+accent = { dark = "#BD93F9", light = "#6C3FC4" }
+muted = "#6272A4"
+
+[tab]
+unread = "#F1FA8C"
+```
+
+| Color | Inherits from | Used for |
+| --- | --- | --- |
+| `text` | the terminal | regular text |
+| `muted` | a gray for each background | details, footer descriptions |
+| `accent` | the terminal | headings, keys, focus |
+| `error` | a red for each background | errors and failed notices |
+| `border.normal`, `border.focused` | `muted`, `accent` | pane borders |
+| `selection.text`, `selection.background` | `accent`, none | the selected row of a focused list |
+| `status.connected`, `status.connecting`, `status.disconnected` | `text` | session states |
+| `status.success` | `accent` | notices and the active tunnel |
+| `tab.active`, `tab.inactive`, `tab.unread` | `border.focused`, `muted`, `accent` | terminal tabs |
+| `button.normal`, `button.danger` | `accent`, `error` | the submit button and Cancel or No |
+| `file.directory`, `file.special` | `text` | folders, links and other special files |
+| `logo.mark`, `logo.shadow` | `accent`, `muted` | the logo |
+
 The `route22/settings.sqlite` file lives in the user's configuration directory (`os.UserConfigDir`). Settings that earlier versions kept in `ssh-client/` move there on the first start. It stores the theme, the session tabs and the saved profiles with alias, host, port, user and key path. The first time you open the app after updating, previously saved servers appear as inactive tabs. Passwords, passphrases and private key contents stay out of the database. With **Save password** checked, which is the default, the password or passphrase you type goes to the system keychain once the connection succeeds. Unchecking it deletes that server's saved password. The keychain entries live under the `Route22` service: the Keychain on macOS, the Secret Service on Linux through `secret-tool`, or the Credential Manager on Windows, with entries named `Route22:user@host:port`. Press `Space` to check or uncheck the option. The app asks again only when the server or the key rejects the saved password, which is then deleted. Forgetting the server, deleting the session or changing its host, port or user also deletes the saved password. Without `secret-tool` on Linux, the app asks for the password on every connection.
 
 ## Structure and checks
