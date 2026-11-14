@@ -3,6 +3,7 @@ package tui
 
 import (
 	"context"
+	"image/color"
 	"time"
 
 	"charm.land/bubbles/v2/spinner"
@@ -42,6 +43,7 @@ type Model struct {
 	shellCommand   bool // Ctrl+] was pressed in a terminal; the next key is a command
 	shellScrolling bool // Ctrl+] [ scrolls the terminal history with the keyboard
 	lightTerminal  bool
+	background     color.Color // the terminal's background, once it answers
 	activity       *spinner.Model
 	actionKey      string
 	focus          focusArea
@@ -225,6 +227,7 @@ func (m *Model) resizeViewport(v *viewport.Model) {
 
 func (m *Model) setBackground(msg tea.BackgroundColorMsg) {
 	m.lightTerminal = !msg.IsDark()
+	m.background = msg.Color
 	if m.form != nil {
 		m.form.SetStyles(m.colors())
 	}

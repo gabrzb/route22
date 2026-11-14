@@ -87,7 +87,9 @@ func Row(p theme.Palette, label string, width int, selected, focused bool) strin
 	if focused {
 		style := theme.Style(p.Selection)
 		if p.SelectionBackground != nil {
+			// The background spans the row, not only the label.
 			style = style.Background(p.SelectionBackground)
+			label += strings.Repeat(" ", max(0, width-ansi.StringWidth(label)))
 		}
 		return style.Render(label)
 	}

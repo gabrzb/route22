@@ -93,7 +93,14 @@ func (m *Model) sessionIcon(t *tab) string {
 func (m *Model) sidebarView(rect image.Rectangle) string {
 	items := make([]components.SidebarItem, len(m.tabs))
 	for i, t := range m.tabs {
-		items[i] = components.SidebarItem{Icon: m.sessionIcon(t), Name: t.name, Tunnel: t.tunnel != nil}
+		state := components.Disconnected
+		switch {
+		case t.conn != nil:
+			state = components.Connected
+		case t.busy:
+			state = components.Connecting
+		}
+		items[i] = components.SidebarItem{Icon: m.sessionIcon(t), State: state, Name: t.name, Tunnel: t.tunnel != nil}
 	}
 	return components.Sidebar(m.colors(), rect, items, m.active, m.focus == sessionPane && !m.hasOverlay())
 }

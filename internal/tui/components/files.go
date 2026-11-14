@@ -4,6 +4,8 @@ import (
 	"image"
 	"time"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/gabrzb/route22/internal/tui/filelist"
 	"github.com/gabrzb/route22/internal/tui/theme"
 )
@@ -31,7 +33,12 @@ func FilePane(p theme.Palette, rect image.Rectangle, title, dir string, count, c
 	start := WindowStart(cursor, rows)
 	for i := start; i < min(count, start+rows); i++ {
 		e := entry(i)
-		lines = append(lines, fileRow(p, entryLabel(e.Name, e.Dir, e.Regular), e.Metadata, width, i == cursor, focused))
+		label := entryLabel(e.Name, e.Dir, e.Regular)
+		// The selected row of a focused list takes the selection color whole.
+		if i != cursor || !focused {
+			label = entryStyle(p, e.Dir, e.Regular).Render(label)
+		}
+		lines = append(lines, fileRow(p, label, e.Metadata, width, i == cursor, focused))
 	}
 	return Box(p, rect, lines, focused)
 }
@@ -45,6 +52,17 @@ func entryLabel(name string, dir, regular bool) string {
 	default:
 		return "· " + SafeLine(name)
 	}
+}
+
+// entryStyle colors folders and special files, such as links, by the theme.
+func entryStyle(p theme.Palette, dir, regular bool) lipgloss.Style {
+	switch {
+	case dir:
+		return theme.Style(p.FileDirectory)
+	case regular:
+		return theme.Style(p.Text)
+	}
+	return theme.Style(p.FileSpecial)
 }
 
 func fileHeader(p theme.Palette, title, dir string, count, width int, focused bool, selected filelist.Metadata) []string {

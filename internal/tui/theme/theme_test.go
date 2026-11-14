@@ -94,3 +94,23 @@ func TestCloneSharesNoColors(t *testing.T) {
 		t.Fatal("changing a copy should not change the built-in themes")
 	}
 }
+
+func TestContrast(t *testing.T) {
+	black, white := lipgloss.Color("#000000"), lipgloss.Color("#FFFFFF")
+	if ratio, ok := Contrast(white, black); !ok || ratio < 20.9 || ratio > 21.1 {
+		t.Fatalf("white on black = %.2f, %v", ratio, ok)
+	}
+	if ratio, ok := Contrast(lipgloss.Color("#7F8E96"), lipgloss.Color("#0D0D0D")); !ok || ratio < MinContrast {
+		t.Fatalf("the default muted gray should read on a dark background: %.2f", ratio)
+	}
+	if ratio, _ := Contrast(lipgloss.Color("#333333"), black); ratio >= MinContrast {
+		t.Fatalf("dark gray on black should be low contrast: %.2f", ratio)
+	}
+	for _, unknown := range [][2]any{{nil, black}, {white, nil}, {lipgloss.Color("1"), black}} {
+		fg, _ := unknown[0].(interface{ RGBA() (r, g, b, a uint32) })
+		bg, _ := unknown[1].(interface{ RGBA() (r, g, b, a uint32) })
+		if _, ok := Contrast(fg, bg); ok {
+			t.Fatalf("contrast with an unknown color should not be measured: %v", unknown)
+		}
+	}
+}

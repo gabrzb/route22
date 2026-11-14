@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"strings"
 
@@ -162,9 +163,27 @@ func (m *Model) themeEditorRows() (rows []components.EditorRow, selected int) {
 		if i == e.cursor {
 			selected = len(rows)
 		}
-		rows = append(rows, components.EditorRow{Token: token.Name, Value: editorValue(e.draft, token), Swatch: p.Get(token.Name)})
+		rows = append(rows, components.EditorRow{Token: token.Name, Value: editorValue(e.draft, token),
+			Swatch: p.Get(token.Name), Warning: m.contrastWarning(p, token.Name)})
 	}
 	return rows, selected
+}
+
+// contrastWarning warns when a token's color is hard to read on the
+// background it is drawn on: the selection's, for the selected text, or the
+// terminal's. Colors the app cannot measure get no warning.
+func (m *Model) contrastWarning(p theme.Palette, token string) string {
+	if token == "selection.background" {
+		return ""
+	}
+	bg := m.background
+	if token == "selection.text" && p.SelectionBackground != nil {
+		bg = p.SelectionBackground
+	}
+	if ratio, ok := theme.Contrast(p.Get(token), bg); ok && ratio < theme.MinContrast {
+		return fmt.Sprintf("contrast %.1f:1", ratio)
+	}
+	return ""
 }
 
 func (m *Model) themeEditorView(rect image.Rectangle) string {

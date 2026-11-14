@@ -196,3 +196,28 @@ func TestThemeEditorChangesSavesAndDiscards(t *testing.T) {
 		t.Fatal("discarding should go back to the manager with the saved colors")
 	}
 }
+
+func TestThemeEditorWarnsAboutLowContrast(t *testing.T) {
+	m, _ := themeModel(t)
+	m.Update(tea.BackgroundColorMsg{Color: lipgloss.Color("#000000")})
+	typeKeys(m, "e")
+	typeKeys(m, tea.KeyEnter)
+	m.themeEditor.draft.Colors["accent"] = theme.Same("#222222")
+	m.themeEditor.draft.Colors["tab.unread"] = theme.Same("#F1FA8C")
+	m.themeEditor.draft.Colors["error"] = theme.Same("1")
+	warned := map[string]string{}
+	rows, _ := m.themeEditorRows()
+	for _, row := range rows {
+		if row.Warning != "" {
+			warned[row.Token] = row.Warning
+		}
+	}
+	if warned["accent"] != "contrast 1.3:1" || warned["border.focused"] == "" {
+		t.Fatalf("a dark accent on black, and what inherits it, should warn: %v", warned)
+	}
+	for _, token := range []string{"tab.unread", "error", "text", "selection.background"} {
+		if warned[token] != "" {
+			t.Fatalf("%s should not warn: %v", token, warned)
+		}
+	}
+}
