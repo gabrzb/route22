@@ -57,12 +57,6 @@ func TestUnsetTokensInheritFromTheirParents(t *testing.T) {
 		t.Fatal("tokens without a value or fallback should keep the terminal's colors")
 	}
 
-	if got := th.Inherited("tab.active"); got != "accent" {
-		t.Fatalf("tab.active inherits from %q, want accent", got)
-	}
-	if got := th.Inherited("file.directory"); got != "" {
-		t.Fatalf("file.directory inherits from %q, want the fallback", got)
-	}
 }
 
 func TestEveryTokenHasAKnownGroupAndAnEarlierParent(t *testing.T) {

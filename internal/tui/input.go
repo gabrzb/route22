@@ -56,6 +56,8 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		var cmd tea.Cmd
 		*m.preview, cmd = m.preview.Update(msg)
 		return cmd
+	case themeEditorOverlay:
+		return m.themeEditorKey(msg.String())
 	case themesOverlay:
 		return m.themeKey(msg.String())
 	case profilesOverlay:
@@ -105,7 +107,7 @@ func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
 			if cmd, handled := m.form.Paste(msg); handled {
 				return cmd
 			}
-		case previewOverlay, themesOverlay:
+		case previewOverlay, themeEditorOverlay, themesOverlay:
 			return nil
 		case profilesOverlay:
 			return m.updateProfileSearch(msg)

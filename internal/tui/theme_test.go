@@ -146,3 +146,53 @@ func TestThemeManagerCreatesRenamesAndDeletes(t *testing.T) {
 		t.Fatal("built-in themes should not be deleted")
 	}
 }
+
+func TestThemeEditorChangesSavesAndDiscards(t *testing.T) {
+	m, store := themeModel(t)
+	typeKeys(m, tea.KeyDown, "e")
+	if m.form == nil || m.themeEditor != nil {
+		t.Fatal("editing a built-in theme should first ask for the copy's name")
+	}
+	m.form.Fields[0].SetValue("Tide")
+	typeKeys(m, tea.KeyEnter)
+	if m.themeEditor == nil || m.themeEditor.draft.Name != "Tide" || m.currentTheme().Name != "Tide" {
+		t.Fatal("the copy should open in the editor")
+	}
+
+	// accent is the third token.
+	typeKeys(m, tea.KeyDown, tea.KeyDown, tea.KeyEnter)
+	m.form.Fields[0].SetValue("blue")
+	typeKeys(m, tea.KeyEnter)
+	if m.form == nil || m.form.Err == nil {
+		t.Fatal("a value that is not a color should be refused")
+	}
+	m.form.Fields[0].SetValue("#BD93F9")
+	m.form.Fields[1].SetValue("#6C3FC4")
+	typeKeys(m, tea.KeyEnter)
+	if !m.themeEditor.modified || m.colors().BorderFocused != lipgloss.Color("#BD93F9") {
+		t.Fatal("the new color should preview at once, inherited by the focused border")
+	}
+	if m.themes[m.themeEditor.index].Colors["accent"] == m.themeEditor.draft.Colors["accent"] {
+		t.Fatal("the change should stay in the draft until saved")
+	}
+
+	typeKeys(m, "s")
+	path := filepath.Join(store.ThemesDir(), m.currentTheme().File)
+	saved, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(saved), `accent = { dark = "#BD93F9", light = "#6C3FC4" }`) || m.themeEditor.modified {
+		t.Fatalf("s should save the theme:\n%s", saved)
+	}
+
+	typeKeys(m, tea.KeyBackspace)
+	if _, set := m.themeEditor.draft.Colors["accent"]; set || !m.themeEditor.modified {
+		t.Fatal("Backspace should make the color inherit again")
+	}
+	typeKeys(m, tea.KeyEscape)
+	if m.form == nil {
+		t.Fatal("leaving with changes should ask first")
+	}
+	clickModalButton(t, m, "Yes")
+	if m.themeEditor != nil || m.topOverlay() != themesOverlay || m.currentTheme().Colors["accent"] != (theme.Color{Dark: "#BD93F9", Light: "#6C3FC4"}) {
+		t.Fatal("discarding should go back to the manager with the saved colors")
+	}
+}

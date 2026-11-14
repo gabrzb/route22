@@ -12,7 +12,14 @@ import (
 	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
-func (m *Model) colors() theme.Palette { return m.currentTheme().Palette(m.lightTerminal) }
+// colors is the palette of the theme in use, or of the one being edited,
+// which the whole screen previews.
+func (m *Model) colors() theme.Palette {
+	if m.themeEditor != nil {
+		return m.themeEditor.draft.Palette(m.lightTerminal)
+	}
+	return m.currentTheme().Palette(m.lightTerminal)
+}
 
 func (m *Model) View() tea.View {
 	if m.launchFrame != 0 {
@@ -98,6 +105,8 @@ func (m *Model) mainView(l layout) string {
 		return components.ScrollPane(p, l.main, "Shortcuts", m.help, m.dialogWidth())
 	case previewOverlay:
 		return components.ScrollPane(p, l.main, components.SafeLine(m.title), m.preview, m.dialogWidth())
+	case themeEditorOverlay:
+		return m.themeEditorView(l.main)
 	case themesOverlay:
 		return m.themesView(l.main)
 	case profilesOverlay:

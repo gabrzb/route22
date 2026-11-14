@@ -62,3 +62,12 @@ func Find(name string) (Token, bool) {
 	}
 	return Token{}, false
 }
+
+// Get returns the palette's color for the named token, or nil for a name
+// that is not a token.
+func (p Palette) Get(name string) color.Color {
+	if t := find(name); t != nil {
+		return *t.field(&p)
+	}
+	return nil
+}

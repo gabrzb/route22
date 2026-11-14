@@ -86,17 +86,6 @@ func (t Theme) Palette(lightTerminal bool) Palette {
 	return p
 }
 
-// Inherited reports where an unset token's color comes from: the name of the
-// nearest ancestor the theme sets, or "" when it comes from a fallback.
-func (t Theme) Inherited(name string) string {
-	for token := find(name); token != nil && token.Parent != ""; token = find(token.Parent) {
-		if t.Colors[token.Parent].IsSet() {
-			return token.Parent
-		}
-	}
-	return ""
-}
-
 // Clone returns a copy of the theme named name, sharing no map with it. The
 // copy is never built in and has no file yet.
 func (t Theme) Clone(name string) Theme {

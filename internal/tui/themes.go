@@ -119,6 +119,8 @@ func (m *Model) themeKey(key string) tea.Cmd {
 		return m.themeNameForm("New theme", "Create", selected.Name+" copy", -1, func(name string) error {
 			return m.addTheme(selected.Clone(name))
 		})
+	case "e":
+		return m.editTheme()
 	case "r":
 		if selected.BuiltIn {
 			m.settingsNotice = newNotice("", errors.New("built-in themes cannot be renamed; press n to copy it"))
