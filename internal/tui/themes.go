@@ -230,7 +230,8 @@ func (m *Model) themesView(rect image.Rectangle) string {
 		if strings.EqualFold(t.Name, m.themeManager.original) {
 			tags = append(tags, "in use")
 		}
-		items[i] = components.ThemeItem{Name: t.Name, Tag: strings.Join(tags, " · ")}
+		items[i] = components.ThemeItem{Name: t.Name, Description: t.Description, Tag: strings.Join(tags, " · "),
+			Palette: t.Palette(m.lightTerminal)}
 	}
 	problems := make([]string, len(m.themeProblems))
 	for i, err := range m.themeProblems {
