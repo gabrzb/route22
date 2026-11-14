@@ -70,6 +70,10 @@ func Parse(data []byte) (Theme, error) {
 	if name, ok := raw["name"].(string); ok {
 		t.Name = name
 	}
+	if description, ok := raw["description"].(string); ok {
+		// One line: control characters, newlines included, become spaces.
+		t.Description = strings.Join(strings.FieldsFunc(description, unicode.IsControl), " ")
+	}
 	for _, token := range Tokens {
 		table, key := groupKey(token.Name)
 		values := raw
@@ -119,6 +123,9 @@ func parseColor(value any) (Color, error) {
 func Format(t Theme) []byte {
 	var b strings.Builder
 	b.WriteString("name = " + quote(t.Name) + "\n")
+	if t.Description != "" {
+		b.WriteString("description = " + quote(t.Description) + "\n")
+	}
 	table := ""
 	for _, token := range Tokens {
 		c := t.Colors[token.Name]

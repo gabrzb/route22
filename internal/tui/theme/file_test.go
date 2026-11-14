@@ -64,7 +64,7 @@ func TestParseRejectsValuesThatAreNotColors(t *testing.T) {
 }
 
 func TestFormatRoundTrips(t *testing.T) {
-	original := Theme{Name: `Quote "and" back\slash`, Colors: map[string]Color{
+	original := Theme{Name: `Quote "and" back\slash`, Description: "Calm, with a \"quote\".", Colors: map[string]Color{
 		"accent":               {"#BD93F9", "#6C3FC4"},
 		"muted":                Same(Default),
 		"selection.background": Same("236"),
@@ -76,7 +76,7 @@ func TestFormatRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v in\n%s", err, text)
 	}
-	if parsed.Name != original.Name || len(parsed.Colors) != len(original.Colors) {
+	if parsed.Name != original.Name || parsed.Description != original.Description || len(parsed.Colors) != len(original.Colors) {
 		t.Fatalf("parsed %+v from\n%s", parsed, text)
 	}
 	for name, c := range original.Colors {

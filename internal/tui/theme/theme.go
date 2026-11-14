@@ -55,8 +55,9 @@ func (c Color) Value(light bool) string {
 }
 
 type Theme struct {
-	Name   string
-	Colors map[string]Color // by token name
+	Name        string
+	Description string           // one sentence for the theme manager
+	Colors      map[string]Color // by token name
 	// BuiltIn themes ship with the app and cannot be changed or deleted.
 	BuiltIn bool
 	// File is the name of the user's theme file in the themes folder, or ""
@@ -93,7 +94,7 @@ func (t Theme) Clone(name string) Theme {
 	if colors == nil {
 		colors = map[string]Color{}
 	}
-	return Theme{Name: name, Colors: colors}
+	return Theme{Name: name, Description: t.Description, Colors: colors}
 }
 
 // parse turns a valid value into a color: nil for Default or an empty value.
@@ -102,16 +103,6 @@ func parse(value string) color.Color {
 		return nil
 	}
 	return lipgloss.Color(value)
-}
-
-// builtIn lists the themes that ship with the app, in the order the manager
-// shows them before the user's own. It is unexported so no other package can
-// change it.
-var builtIn = []Theme{
-	{Name: "No theme", Colors: map[string]Color{"muted": Same(Default), "error": Same("1")}},
-	{Name: "Ocean", Colors: map[string]Color{"accent": {"#70DFDC", "#09615D"}}},
-	{Name: "Amber", Colors: map[string]Color{"accent": {"#FFD184", "#805000"}}},
-	{Name: "Light", Colors: map[string]Color{"accent": {"#8BCCFF", "#074775"}}},
 }
 
 // legacyNames maps the Portuguese names that earlier versions saved.

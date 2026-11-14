@@ -55,7 +55,7 @@ func TestSelectionBackgroundSpansTheRow(t *testing.T) {
 	if ansi.StringWidth(row) != 20 || !strings.Contains(row, "48;2;51;51;51") {
 		t.Fatalf("the selected row should fill its width with the background: %q", row)
 	}
-	if plain := Row(theme.BuiltIn()[1].Palette(false), "name", 20, true, true); ansi.StringWidth(plain) != ansi.StringWidth("› name") {
+	if plain := Row(theme.BuiltIn()[0].Palette(false), "name", 20, true, true); ansi.StringWidth(plain) != ansi.StringWidth("› name") {
 		t.Fatal("without a selection background the row should not be padded")
 	}
 }

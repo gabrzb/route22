@@ -114,3 +114,35 @@ func TestContrast(t *testing.T) {
 		}
 	}
 }
+
+func TestBuiltInThemesAreReadable(t *testing.T) {
+	backgrounds := map[bool][]string{
+		false: {"#000000", "#1E1E1E", "#282C34"},
+		true:  {"#FFFFFF", "#FAFAFA", "#F0F0F0"},
+	}
+	names := map[string]bool{}
+	for _, th := range BuiltIn() {
+		if th.Description == "" || names[th.Name] {
+			t.Fatalf("%q needs a description and a name of its own", th.Name)
+		}
+		names[th.Name] = true
+		for light, bgs := range backgrounds {
+			p := th.Palette(light)
+			for _, token := range Tokens {
+				// Selected text is measured on its own background, below.
+				if token.Name == "selection.background" || (token.Name == "selection.text" && p.SelectionBackground != nil) {
+					continue
+				}
+				fg := p.Get(token.Name)
+				for _, bg := range bgs {
+					if ratio, ok := Contrast(fg, lipgloss.Color(bg)); ok && ratio < MinContrast {
+						t.Errorf("%s light=%v: %s has contrast %.2f on %s", th.Name, light, token.Name, ratio, bg)
+					}
+				}
+			}
+			if ratio, ok := Contrast(p.Selection, p.SelectionBackground); ok && ratio < 4.5 {
+				t.Errorf("%s light=%v: selected text has contrast %.2f", th.Name, light, ratio)
+			}
+		}
+	}
+}
