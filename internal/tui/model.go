@@ -64,6 +64,7 @@ type Model struct {
 	theme          int           // index in themes
 	themesDir      string        // where the user's themes are saved; "" keeps them in memory
 	themeProblems  []error       // theme files left out when loading
+	themeManager   *themeManager // nil while the theme manager is closed
 	form           *form.Form
 	preview        *viewport.Model
 	title          string

@@ -32,6 +32,9 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 		return []key.Binding{components.Shortcut("Tab", "Move focus"), components.Shortcut("Enter", "OK"), components.Shortcut("Esc", "Cancel")}, "F1"
 	case previewOverlay:
 		return []key.Binding{scrollContent, back}, "?"
+	case themesOverlay:
+		return []key.Binding{components.Shortcut("↑ ↓", "Preview"), components.Shortcut("Enter", "Use"), components.Shortcut("n", "New"),
+			components.Shortcut("r", "Rename"), components.Shortcut("Delete", "Delete"), components.Shortcut("Esc", "Cancel")}, "?"
 	case profilesOverlay:
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Connect"), components.Shortcut("Esc", "Clear/Back"), components.Shortcut("Delete", "Forget")}, "?"
 	}

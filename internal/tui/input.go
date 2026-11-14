@@ -56,6 +56,8 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		var cmd tea.Cmd
 		*m.preview, cmd = m.preview.Update(msg)
 		return cmd
+	case themesOverlay:
+		return m.themeKey(msg.String())
 	case profilesOverlay:
 		return m.profileKey(msg)
 	}
@@ -103,7 +105,7 @@ func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
 			if cmd, handled := m.form.Paste(msg); handled {
 				return cmd
 			}
-		case previewOverlay:
+		case previewOverlay, themesOverlay:
 			return nil
 		case profilesOverlay:
 			return m.updateProfileSearch(msg)
@@ -122,15 +124,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "q":
 		return m.confirmQuit()
 	case "t":
-		m.theme = (m.theme + 1) % len(m.themes)
-		err := m.store.SaveTheme(m.currentTheme().Name)
-		m.reportSettings(err)
-		if err == nil {
-			m.settingsNotice = newNotice("Theme: "+m.currentTheme().Name, nil)
-		}
-		if m.currentTheme().FollowsBackground() {
-			return tea.RequestBackgroundColor
-		}
+		return m.openThemes()
 	case "tab", "shift+tab", "[", "]":
 		if t != nil {
 			delta := 1
