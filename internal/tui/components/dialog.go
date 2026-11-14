@@ -85,12 +85,12 @@ func FormBody(p theme.Palette, f *form.Form, width, rows int) (lines []string, f
 // Button draws a dialog button. Cancel is always red so it is never mistaken
 // for the action.
 func Button(p theme.Palette, id, label string, highlighted bool) *lipgloss.Layer {
-	border, buttonColor := lipgloss.RoundedBorder(), p.Muted
+	border, buttonColor := lipgloss.RoundedBorder(), p.Border
 	if highlighted {
-		border, buttonColor = lipgloss.ThickBorder(), p.Accent
+		border, buttonColor = lipgloss.ThickBorder(), p.Button
 	}
 	if id == ButtonCancel {
-		buttonColor = p.Error
+		buttonColor = p.ButtonDanger
 	}
 	style := theme.Style(buttonColor).Bold(highlighted).Border(border).Padding(0, 2)
 	if buttonColor != nil {

@@ -26,7 +26,7 @@ func TestSubmitErrorKeepsFormOpenAndSuccessClearsPasswords(t *testing.T) {
 			return nil, nil
 		},
 	}
-	f.Start(60, theme.Get(0).Palette(false))
+	f.Start(60, theme.BuiltIn()[0].Palette(false))
 	if f.SubmitLabel != "Confirm" || f.Focus() != 0 {
 		t.Fatalf("Start should default the label and focus the first field: %q %d", f.SubmitLabel, f.Focus())
 	}

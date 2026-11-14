@@ -1,20 +1,22 @@
 package tui
 
 // overlayKind is a screen open over the session screen. Help, the preview and
-// the saved servers replace the main pane; the form opens as a dialog over it.
+// the theme manager and editor and the saved servers replace the main pane; the form opens as a dialog over it.
 type overlayKind int
 
 const (
 	noOverlay overlayKind = iota
 	profilesOverlay
 	previewOverlay
+	themeEditorOverlay
+	themesOverlay
 	formOverlay
 	helpOverlay
 )
 
 // overlayOrder stacks the overlays from top to bottom. It is the only place
 // that decides which open overlay draws on top and receives input.
-var overlayOrder = [...]overlayKind{helpOverlay, formOverlay, previewOverlay, profilesOverlay}
+var overlayOrder = [...]overlayKind{helpOverlay, formOverlay, previewOverlay, themeEditorOverlay, themesOverlay, profilesOverlay}
 
 func (m *Model) overlayOpen(o overlayKind) bool {
 	switch o {
@@ -24,6 +26,10 @@ func (m *Model) overlayOpen(o overlayKind) bool {
 		return m.form != nil
 	case previewOverlay:
 		return m.preview != nil
+	case themeEditorOverlay:
+		return m.themeEditor != nil
+	case themesOverlay:
+		return m.themeManager != nil
 	case profilesOverlay:
 		return m.showProfiles
 	}

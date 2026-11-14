@@ -9,7 +9,6 @@ import (
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/form"
-	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
@@ -57,6 +56,10 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		var cmd tea.Cmd
 		*m.preview, cmd = m.preview.Update(msg)
 		return cmd
+	case themeEditorOverlay:
+		return m.themeEditorKey(msg.String())
+	case themesOverlay:
+		return m.themeKey(msg.String())
 	case profilesOverlay:
 		return m.profileKey(msg)
 	}
@@ -104,7 +107,7 @@ func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
 			if cmd, handled := m.form.Paste(msg); handled {
 				return cmd
 			}
-		case previewOverlay:
+		case previewOverlay, themeEditorOverlay, themesOverlay:
 			return nil
 		case profilesOverlay:
 			return m.updateProfileSearch(msg)
@@ -123,15 +126,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "q":
 		return m.confirmQuit()
 	case "t":
-		m.theme = (m.theme + 1) % theme.Count()
-		err := m.store.SaveTheme(theme.Get(m.theme).Name)
-		m.reportSettings(err)
-		if err == nil {
-			m.settingsNotice = newNotice("Theme: "+theme.Get(m.theme).Name, nil)
-		}
-		if theme.Get(m.theme).Colored() {
-			return tea.RequestBackgroundColor
-		}
+		return m.openThemes()
 	case "tab", "shift+tab", "[", "]":
 		if t != nil {
 			delta := 1

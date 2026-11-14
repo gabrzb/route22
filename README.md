@@ -47,7 +47,7 @@ To install it from source, run `go install github.com/gabrzb/route22/cmd/route22
 | `m` | Create a folder |
 | `d` / `u` | Download / upload a file |
 | `F2` / `Delete` | Rename / delete an item |
-| `t` | Cycle through No theme, Ocean, Amber and Light |
+| `t` | Open the theme manager |
 | `?` / `q` | Show shortcuts / quit, after confirming. `Ctrl+C` quits at once |
 
 In the sidebar, `●` marks a connected session, `◌` a connection in progress and `○` a disconnected session. Use `↑` and `↓` or click to select a session. Tabs are restored disconnected when the app reopens. Press `Enter` or select **Reconnect** to use an inactive tab's saved details. If needed, the app asks only for the password or passphrase. On a connected tab, `Enter` opens or resumes the SSH terminal over the already authenticated channel. On the session screen, press `→` to focus the actions, use `↑` and `↓`, and press `Enter` to run the selected action. The **Alias** field comes first when creating or editing. Changing only the alias keeps the connection open. Changing the host, port, user or key closes the current connection on save. In the file panes, the mouse selects items and the wheel scrolls the list. Size, modification date and octal permissions appear in columns as the pane width allows, in that order of priority. Dates follow `ls`: the time for the last six months and the year for older dates. In narrow panes, the selected item's size and permissions appear on the details line. A folder's size is the directory entry size reported by the file system.
@@ -97,7 +97,34 @@ Route22 reads `~/.ssh/config`, so **Host** can be an alias from it. For each con
 
 Server keys are checked against `~/.ssh/known_hosts` and `/etc/ssh/ssh_known_hosts` (`%ProgramData%\ssh\ssh_known_hosts` on Windows). The first time you connect to a server, Route22 shows its key fingerprint and asks whether to trust it. Compare it through a trusted channel, such as the provider's console or the administrator, before choosing **Yes**, which saves the key to `~/.ssh/known_hosts` the way OpenSSH does and connects. **No**, the default, cancels the connection. Like OpenSSH, a server on a port other than 22 is also checked against its host's entry without a port when it has no entry for that port. A changed or revoked key is always refused, with no option to accept it.
 
-The app keeps the terminal background in every theme. Themes color the text, borders and indicators. A stronger border marks the focused pane, and the activity indicator animates only while an operation is running. The footer centers the shortcuts for the focused area. Notices and errors appear in the bottom-right corner of the main pane and disappear after three seconds, except while an operation is running. Press `?` for the full help, or `F1` while editing a form. When you change the theme with `t`, a notice shows its name, and the choice is remembered on later runs.
+The app keeps the terminal background in every theme. Themes color the text, borders and indicators. A stronger border marks the focused pane, and the activity indicator animates only while an operation is running. The footer centers the shortcuts for the focused area. Notices and errors appear in the bottom-right corner of the main pane and disappear after three seconds, except while an operation is running. Press `?` for the full help, or `F1` while editing a form. Press `t` to open the theme manager, which lists the built-in themes, then your own. No theme keeps your terminal's colors; Ocean, Amber, Light, Forest, Ember, Orchid and Graphite each color every part of the interface, and Contrast uses bright, saturated colors for high contrast. Every built-in color keeps a contrast of at least 3:1 on common dark and light backgrounds. Each row shows a strip of the theme's main colors: accent, success, pending, error, folders and special files. Moving through the list with `↑` and `↓` previews each theme on the whole screen. When the pane is wide enough, a card beside the list describes the selected theme and shows it on a sample of the parts the screen may not be showing: terminal tabs, session states, a selected row, files, notices and buttons; in a narrower pane, the description appears above the list. `Enter` uses the selected one, shows a notice with its name and remembers it on later runs; `Esc` goes back to the theme in use. `n` creates a theme as a copy of the selected one, after asking its name. `e` opens the selected theme in the editor; for a built-in theme, it first asks a name for an editable copy. The editor lists every color by group, with a swatch and its value, or the color it inherits from. `Enter` changes a color, with one value for dark terminals and, optionally, another for light ones; `Backspace` makes it inherit again. A color whose contrast with the terminal's background falls below 3:1 shows the ratio as a warning; the 16 ANSI colors and the terminal's own are not measured, since each terminal paints them its own way. Changes preview on the whole screen at once, `s` saves them to the theme's file and `Esc` goes back to the manager, asking first when there are unsaved changes. `r` renames and `Delete` deletes one of your themes, after confirming; the built-in ones cannot be changed. Deleting the theme in use goes back to No theme. Theme files that could not be loaded are listed at the bottom of the manager.
+
+Your own themes are TOML files in `route22/themes/`, next to the settings database, and appear after the built-in ones. Each sets any of the colors below; a color left out takes the one it inherits from, so a theme can be as short as a name and an accent. A value is `#RRGGBB`, `#RGB`, an ANSI index from 0 to 255, which follows your terminal's palette for 0 to 15, or `default` for the terminal's own color. `{ dark = "...", light = "..." }` picks a value for each terminal background. A file with an invalid value, or whose name is already taken, is left out. Keys that name no color are ignored. An optional `description` shows in the theme manager.
+
+```toml
+name = "Dusk"
+description = "Purple evening light."
+accent = { dark = "#BD93F9", light = "#6C3FC4" }
+muted = "#6272A4"
+
+[tab]
+unread = "#F1FA8C"
+```
+
+| Color | Inherits from | Used for |
+| --- | --- | --- |
+| `text` | the terminal | regular text |
+| `muted` | a gray for each background | details, footer descriptions |
+| `accent` | the terminal | headings, keys, focus |
+| `error` | a red for each background | errors and failed notices |
+| `border.normal`, `border.focused` | `muted`, `accent` | pane borders |
+| `selection.text`, `selection.background` | `accent`, none | the selected row of a focused list |
+| `status.connected`, `status.connecting`, `status.disconnected` | `text` | session states |
+| `status.success` | `accent` | notices and the active tunnel |
+| `tab.active`, `tab.inactive`, `tab.unread` | `border.focused`, `muted`, `accent` | terminal tabs |
+| `button.normal`, `button.danger` | `accent`, `error` | the submit button and Cancel or No |
+| `file.directory`, `file.special` | `text` | folders, links and other special files |
+| `logo.mark`, `logo.shadow` | `accent`, `muted` | the logo |
 
 The `route22/settings.sqlite` file lives in the user's configuration directory (`os.UserConfigDir`). Settings that earlier versions kept in `ssh-client/` move there on the first start. It stores the theme, the session tabs and the saved profiles with alias, host, port, user and key path. The first time you open the app after updating, previously saved servers appear as inactive tabs. Passwords, passphrases and private key contents stay out of the database. With **Save password** checked, which is the default, the password or passphrase you type goes to the system keychain once the connection succeeds. Unchecking it deletes that server's saved password. The keychain entries live under the `Route22` service: the Keychain on macOS, the Secret Service on Linux through `secret-tool`, or the Credential Manager on Windows, with entries named `Route22:user@host:port`. Press `Space` to check or uncheck the option. The app asks again only when the server or the key rejects the saved password, which is then deleted. Forgetting the server, deleting the session or changing its host, port or user also deletes the saved password. Without `secret-tool` on Linux, the app asks for the password on every connection.
 

@@ -91,7 +91,7 @@ func Toast(p theme.Palette, text string, failed bool, textWidth int) string {
 		lines = lines[:maxLines]
 		lines[maxLines-1] = Clip(lines[maxLines-1]+" …", textWidth)
 	}
-	c := p.Accent
+	c := p.Success
 	if failed {
 		c = p.Error
 	}

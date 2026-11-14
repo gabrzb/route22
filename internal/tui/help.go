@@ -50,7 +50,16 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("↑ ↓ / Esc", "Scroll the preview or help / close"),
 		components.Shortcut("Space", "Check or uncheck Save password"),
 		components.Shortcut("F1", "Open help while editing"),
-		components.Shortcut("t / q", "Change theme / quit, after confirming"),
+		components.Shortcut("t / q", "Themes / quit, after confirming"),
+	}},
+	{Title: "Themes", Bindings: []key.Binding{
+		components.Shortcut("↑ ↓", "Preview the theme on the whole screen"),
+		components.Shortcut("Enter / Esc", "Use the theme / go back to the one in use"),
+		components.Shortcut("n", "New theme, copying the selected one"),
+		components.Shortcut("e", "Edit the theme, or a copy of a built-in one"),
+		components.Shortcut("r / Delete", "Rename / delete one of your themes"),
+		components.Shortcut("Enter / Backspace", "Editor: change a color / inherit it again"),
+		components.Shortcut("s / Esc", "Editor: save / back, after confirming changes"),
 	}},
 }
 

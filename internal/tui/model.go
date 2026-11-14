@@ -3,6 +3,7 @@ package tui
 
 import (
 	"context"
+	"image/color"
 	"time"
 
 	"charm.land/bubbles/v2/spinner"
@@ -42,6 +43,7 @@ type Model struct {
 	shellCommand   bool // Ctrl+] was pressed in a terminal; the next key is a command
 	shellScrolling bool // Ctrl+] [ scrolls the terminal history with the keyboard
 	lightTerminal  bool
+	background     color.Color // the terminal's background, once it answers
 	activity       *spinner.Model
 	actionKey      string
 	focus          focusArea
@@ -60,7 +62,12 @@ type Model struct {
 	lastGeneration int
 	width          int
 	height         int
-	theme          int
+	themes         []theme.Theme // built in first, then the user's own
+	theme          int           // index in themes
+	themesDir      string        // where the user's themes are saved; "" keeps them in memory
+	themeProblems  []error       // theme files left out when loading
+	themeManager   *themeManager // nil while the theme manager is closed
+	themeEditor    *themeEditor  // nil while no theme is being edited
 	form           *form.Form
 	preview        *viewport.Model
 	title          string
@@ -80,13 +87,15 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 	for _, session := range sessions {
 		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
 	}
-	m.theme = theme.Index(name)
+	m.themesDir = store.ThemesDir()
+	m.loadThemes()
+	m.theme = m.themeIndex(theme.CurrentName(name))
 	return m, nil
 }
 
 func (m *Model) Init() tea.Cmd {
 	m.launchFrame = 1
-	if theme.Get(m.theme).Colored() {
+	if m.currentTheme().FollowsBackground() {
 		return tea.Batch(nextLaunchFrame(), tea.RequestBackgroundColor)
 	}
 	return nextLaunchFrame()
@@ -218,6 +227,7 @@ func (m *Model) resizeViewport(v *viewport.Model) {
 
 func (m *Model) setBackground(msg tea.BackgroundColorMsg) {
 	m.lightTerminal = !msg.IsDark()
+	m.background = msg.Color
 	if m.form != nil {
 		m.form.SetStyles(m.colors())
 	}

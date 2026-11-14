@@ -20,7 +20,18 @@ type Session struct {
 	Profile
 }
 
-type Store struct{ db *sql.DB }
+type Store struct {
+	db  *sql.DB
+	dir string // the settings folder; empty for a store opened by path alone
+}
+
+// ThemesDir is the folder of the user's theme files, next to the database.
+func (s *Store) ThemesDir() string {
+	if s.dir == "" {
+		return ""
+	}
+	return filepath.Join(s.dir, "themes")
+}
 
 func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -36,7 +47,12 @@ func Open(dir string) (*Store, error) {
 	if err := os.Chmod(dir, 0700); err != nil {
 		return nil, err
 	}
-	return open(filepath.Join(dir, "settings.sqlite"))
+	s, err := open(filepath.Join(dir, "settings.sqlite"))
+	if err != nil {
+		return nil, err
+	}
+	s.dir = dir
+	return s, nil
 }
 
 func open(path string) (*Store, error) {
@@ -76,7 +92,7 @@ func open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	return &Store{db}, nil
+	return &Store{db: db}, nil
 }
 
 func initialize(db *sql.DB) error {

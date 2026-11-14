@@ -37,10 +37,10 @@ func box(p theme.Palette, rect image.Rectangle, lines []string, focused, top boo
 	if !top {
 		height++
 	}
-	border, borderColor := lipgloss.RoundedBorder(), p.Muted
+	border, borderColor := lipgloss.RoundedBorder(), p.Border
 	if focused {
-		borderColor = p.Accent
-		if p.Accent == nil {
+		borderColor = p.BorderFocused
+		if p.BorderFocused == nil {
 			border = lipgloss.ThickBorder()
 		}
 	}
@@ -85,7 +85,13 @@ func Row(p theme.Palette, label string, width int, selected, focused bool) strin
 	}
 	label = Clip("› "+label, width)
 	if focused {
-		return theme.Style(p.Accent).Render(label)
+		style := theme.Style(p.Selection)
+		if p.SelectionBackground != nil {
+			// The background spans the row, not only the label.
+			style = style.Background(p.SelectionBackground)
+			label += strings.Repeat(" ", max(0, width-ansi.StringWidth(label)))
+		}
+		return style.Render(label)
 	}
 	return label
 }

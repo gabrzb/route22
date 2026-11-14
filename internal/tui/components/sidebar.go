@@ -12,7 +12,7 @@ import (
 // Header is the app title, with the current session's name when there is one,
 // above a rule across the width.
 func Header(p theme.Palette, width int, app, session string) string {
-	title := " " + ActionStyle(p, false).Render(">_") + " " + lipgloss.NewStyle().Bold(true).Render(app)
+	title := " " + theme.Style(p.LogoMark).Bold(true).Render(">_") + " " + lipgloss.NewStyle().Bold(true).Render(app)
 	if session != "" {
 		title += "  /  " + SafeLine(session)
 	}
@@ -35,10 +35,30 @@ func SidebarWindow(active, count, rows int) (start, end int) {
 	return start, min(count, start+rows)
 }
 
+// SessionState is a session's connection state, which colors its icon.
+type SessionState int
+
+const (
+	Disconnected SessionState = iota
+	Connecting
+	Connected
+)
+
 type SidebarItem struct {
 	Icon   string // the connection state
+	State  SessionState
 	Name   string
 	Tunnel bool
+}
+
+func stateColor(p theme.Palette, state SessionState) lipgloss.Style {
+	switch state {
+	case Connected:
+		return theme.Style(p.Connected)
+	case Connecting:
+		return theme.Style(p.Connecting)
+	}
+	return theme.Style(p.Disconnected)
 }
 
 // Sidebar lists the sessions, followed by NewSessionLabel once there is one.
@@ -52,6 +72,10 @@ func Sidebar(p theme.Palette, rect image.Rectangle, items []SidebarItem, active 
 	for i := start; i < end; i++ {
 		item := items[i]
 		icon := item.Icon
+		// The selected row of a focused list takes the selection color whole.
+		if i != active || !focused {
+			icon = stateColor(p, item.State).Render(icon)
+		}
 		if item.Tunnel {
 			icon += " ⇢"
 		}
