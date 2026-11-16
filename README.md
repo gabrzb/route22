@@ -54,7 +54,7 @@ In the sidebar, `●` marks a connected session, `◌` a connection in progress 
 
 The shell runs a remote PTY inside the interface and follows the pane as it resizes. The sidebar stays available while the shell is open. The pane interprets common terminal sequences. Full-screen remote applications may need features it does not support.
 
-Downloads suggest the folder open in the Local pane and let you edit the destination before confirming. Uploads keep the local file name, in the folder open in the Remote pane. Transfers copy single files and never overwrite an existing destination. Previews show up to 64 KiB of text. Deleting asks for confirmation and removes only empty folders.
+Downloads suggest the folder open in the Local pane and let you edit the destination before confirming. Uploads keep the local file name, in the folder open in the Remote pane. Transfers copy single files and never overwrite an existing destination. A transfer that takes longer than half a second shows its progress in the bottom-right corner: the file, a bar with the percentage, the amount copied, the average speed and the time left. Previews show up to 64 KiB of text. Deleting asks for confirmation and removes only empty folders.
 
 In confirmation dialogs, **No** starts selected. Use `←`, `→` or `Tab` to choose a button and `Enter` to run it. You can also click the buttons, or press `Esc` to cancel.
 

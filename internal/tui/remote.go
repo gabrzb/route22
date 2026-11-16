@@ -100,7 +100,13 @@ func (m *Model) upload(t *tab, source string) (tea.Cmd, error) {
 		return nil, err
 	}
 	dir := t.browser.dir
-	return t.change("Upload complete", func(c *remote.Connection) error { return c.Upload(source, dir) }), nil
+	return t.startTransfer(filepath.Base(source), true, 0, func(c *remote.Connection, progress *remote.Progress) result {
+		if err := c.Upload(source, dir, progress); err != nil {
+			return result{err: err}
+		}
+		files, err := c.Files.ReadDir(dir)
+		return result{dir: dir, entries: files, label: "Upload complete", refreshErr: err}
+	}), nil
 }
 
 func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
@@ -136,8 +142,12 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 				if err := remoteReady(t); err != nil {
 					return nil, err
 				}
-				return t.operation(func(c *remote.Connection) result {
-					err := c.Download(target, dest)
+				var total int64
+				if e.HasSize {
+					total = int64(e.Size)
+				}
+				return t.startTransfer(e.Name, false, total, func(c *remote.Connection, progress *remote.Progress) result {
+					err := c.Download(target, dest, progress)
 					return result{label: "Download complete", err: err, refreshLocal: err == nil}
 				}), nil
 			})})
@@ -215,7 +225,7 @@ func (m *Model) finishOperation(msg result) tea.Cmd {
 	if t == nil || t.conn == nil {
 		return refresh
 	}
-	t.busy = false
+	t.busy, t.transfer = false, nil
 	t.report(msg.label, msg.err)
 	if msg.refreshErr != nil {
 		t.report("", fmt.Errorf("%s. Could not refresh the list: %w", msg.label, msg.refreshErr))

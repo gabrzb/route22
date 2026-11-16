@@ -176,7 +176,7 @@ func (t *tab) disconnect() {
 		t.cancel()
 	}
 	t.shells, t.activeShell, t.showShell = nil, 0, false
-	t.generation, t.conn, t.busy, t.showSFTP = 0, nil, false, false
+	t.generation, t.conn, t.busy, t.showSFTP, t.transfer = 0, nil, false, false, nil
 	t.browser.reset()
 }
 

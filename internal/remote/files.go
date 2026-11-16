@@ -9,8 +9,40 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sync/atomic"
 	"unicode/utf8"
 )
+
+// Progress counts the bytes of a transfer while it runs, so the interface can
+// read it from another goroutine. Total is 0 while the size is unknown.
+type Progress struct {
+	Done, Total atomic.Int64
+}
+
+// counter adds the bytes that pass through it to a Progress, which may be nil.
+type counter struct {
+	progress *Progress
+	r        io.Reader
+	w        io.Writer
+}
+
+func (c counter) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.add(n)
+	return n, err
+}
+
+func (c counter) Write(p []byte) (int, error) {
+	n, err := c.w.Write(p)
+	c.add(n)
+	return n, err
+}
+
+func (c counter) add(n int) {
+	if c.progress != nil {
+		c.progress.Done.Add(int64(n))
+	}
+}
 
 const PreviewLimit = 64 << 10
 
@@ -55,7 +87,9 @@ func decodePreview(data []byte) (string, bool, error) {
 	return string(data), truncated, nil
 }
 
-func (c *Connection) Download(remotePath, localPath string) (err error) {
+// Download copies a remote file to a new local path, counting the bytes in
+// progress, which may be nil.
+func (c *Connection) Download(remotePath, localPath string, progress *Progress) (err error) {
 	dest, err := ExpandHome(localPath)
 	if err != nil {
 		return err
@@ -78,13 +112,15 @@ func (c *Connection) Download(remotePath, localPath string) (err error) {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if err := errors.Join(c.Files.Read(remotePath, tmp, -1), tmp.Close()); err != nil {
+	if err := errors.Join(c.Files.Read(remotePath, counter{progress: progress, w: tmp}, -1), tmp.Close()); err != nil {
 		return err
 	}
 	return os.Rename(tmp.Name(), dest)
 }
 
-func (c *Connection) Upload(localPath, remoteDir string) error {
+// Upload copies a local file into a remote folder, counting the bytes in
+// progress, which may be nil and learns the file's size once it is open.
+func (c *Connection) Upload(localPath, remoteDir string, progress *Progress) error {
 	src, err := ExpandHome(localPath)
 	if err != nil {
 		return err
@@ -99,7 +135,10 @@ func (c *Connection) Upload(localPath, remoteDir string) error {
 	tmp := path.Join(remoteDir, ".route22-upload-"+hex.EncodeToString(suffix[:]))
 	dest := path.Join(remoteDir, filepath.Base(src))
 	// Copy the size seen at open, even if another process appends to the source.
-	if err := c.Files.WriteNew(tmp, file, info.Size()); err != nil {
+	if progress != nil {
+		progress.Total.Store(info.Size())
+	}
+	if err := c.Files.WriteNew(tmp, counter{progress: progress, r: file}, info.Size()); err != nil {
 		return err
 	}
 	if err := c.Files.Rename(tmp, dest); err != nil {

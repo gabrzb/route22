@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"image"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -39,7 +40,10 @@ func (m *Model) View() tea.View {
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
 	shortcuts, _, _ := m.footerShortcuts()
 	screen := header + "\n" + content + "\n" + shortcuts
-	toast := m.noticeLayer(l)
+	toast := m.transferLayer(l, time.Now())
+	if toast == nil {
+		toast = m.noticeLayer(l)
+	}
 	modal := m.topOverlay() == formOverlay
 	if toast != nil || modal {
 		canvas := lipgloss.NewCanvas(m.width, m.height).Compose(lipgloss.NewLayer(screen))
