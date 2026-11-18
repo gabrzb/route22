@@ -150,6 +150,24 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	if _, err := os.Lstat(missing); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a failed download left its destination behind: %v", err)
 	}
+
+	// A canceled transfer leaves nothing behind on either side.
+	var stop Progress
+	stop.Cancel()
+	canceled := filepath.Join(local, "cancelado.txt")
+	if err := c.Download(remotePath, canceled, &stop); !errors.Is(err, ErrCanceled) {
+		t.Fatalf("canceled download = %v", err)
+	}
+	if _, err := os.Lstat(canceled); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a canceled download left its destination behind: %v", err)
+	}
+	if err := c.Upload(src, remoteDir, &stop); !errors.Is(err, ErrCanceled) {
+		t.Fatalf("canceled upload = %v", err)
+	}
+	if entries, err := c.Files.ReadDir(remoteDir); err != nil || len(entries) != 1 || entries[0].Name != "renomeado.txt" {
+		t.Fatalf("a canceled upload left files behind: %+v, %v", entries, err)
+	}
+
 	if err := c.Files.Remove(remoteDir, true); err == nil {
 		t.Fatal("nonempty directory was removed")
 	}

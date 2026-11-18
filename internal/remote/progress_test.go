@@ -2,6 +2,7 @@ package remote
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -19,5 +20,16 @@ func TestCounterAddsWhatPassesThrough(t *testing.T) {
 	}
 	if _, err := (counter{w: io.Discard}).Write([]byte("no progress")); err != nil {
 		t.Fatal("a counter without progress should still write")
+	}
+}
+
+func TestCanceledCounterStopsTheCopy(t *testing.T) {
+	var p Progress
+	p.Cancel()
+	if _, err := (counter{progress: &p, r: strings.NewReader("x")}).Read(make([]byte, 1)); !errors.Is(err, ErrCanceled) {
+		t.Fatalf("read after cancel = %v", err)
+	}
+	if _, err := (counter{progress: &p, w: io.Discard}).Write([]byte("x")); !errors.Is(err, ErrCanceled) {
+		t.Fatalf("write after cancel = %v", err)
 	}
 }
