@@ -90,10 +90,14 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	if err := os.WriteFile(src, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Upload(src, remoteDir); err != nil {
+	var sent Progress
+	if err := c.Upload(src, remoteDir, &sent); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Upload(src, remoteDir); err == nil {
+	if sent.Done.Load() != int64(len(content)) || sent.Total.Load() != int64(len(content)) {
+		t.Fatalf("upload progress = %d of %d, want %d", sent.Done.Load(), sent.Total.Load(), len(content))
+	}
+	if err := c.Upload(src, remoteDir, nil); err == nil {
 		t.Fatal("upload replaced an existing destination")
 	}
 	entries, err := c.Files.ReadDir(remoteDir)
@@ -117,8 +121,12 @@ func TestSFTPFileWorkflow(t *testing.T) {
 		t.Fatalf("unexpected preview: %d bytes, truncated=%v, error=%v", len(preview), truncated, err)
 	}
 	dest := filepath.Join(local, "download.txt")
-	if err := c.Download(remotePath, dest); err != nil {
+	var received Progress
+	if err := c.Download(remotePath, dest, &received); err != nil {
 		t.Fatal(err)
+	}
+	if received.Done.Load() != int64(len(content)) {
+		t.Fatalf("download progress = %d, want %d", received.Done.Load(), len(content))
 	}
 	got, err := os.ReadFile(dest)
 	if err != nil || !bytes.Equal(got, []byte(content)) {
@@ -128,7 +136,7 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	if err := os.WriteFile(dest, original, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Download(remotePath, dest); err == nil {
+	if err := c.Download(remotePath, dest, nil); err == nil {
 		t.Fatal("download replaced an existing destination")
 	}
 	got, err = os.ReadFile(dest)
@@ -136,12 +144,30 @@ func TestSFTPFileWorkflow(t *testing.T) {
 		t.Fatalf("existing file changed: %q, error=%v", got, err)
 	}
 	missing := filepath.Join(local, "ausente.txt")
-	if err := c.Download(filepath.Join(remoteDir, "inexistente"), missing); err == nil {
+	if err := c.Download(filepath.Join(remoteDir, "inexistente"), missing, nil); err == nil {
 		t.Fatal("downloading a missing remote file succeeded")
 	}
 	if _, err := os.Lstat(missing); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a failed download left its destination behind: %v", err)
 	}
+
+	// A canceled transfer leaves nothing behind on either side.
+	var stop Progress
+	stop.Cancel()
+	canceled := filepath.Join(local, "cancelado.txt")
+	if err := c.Download(remotePath, canceled, &stop); !errors.Is(err, ErrCanceled) {
+		t.Fatalf("canceled download = %v", err)
+	}
+	if _, err := os.Lstat(canceled); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a canceled download left its destination behind: %v", err)
+	}
+	if err := c.Upload(src, remoteDir, &stop); !errors.Is(err, ErrCanceled) {
+		t.Fatalf("canceled upload = %v", err)
+	}
+	if entries, err := c.Files.ReadDir(remoteDir); err != nil || len(entries) != 1 || entries[0].Name != "renomeado.txt" {
+		t.Fatalf("a canceled upload left files behind: %+v, %v", entries, err)
+	}
+
 	if err := c.Files.Remove(remoteDir, true); err == nil {
 		t.Fatal("nonempty directory was removed")
 	}

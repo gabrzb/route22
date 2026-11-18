@@ -95,12 +95,34 @@ func (m *Model) fileKey(t *tab, key string) tea.Cmd {
 	return nil
 }
 
+// upload sends a local file to the remote folder open now, or queues it
+// behind the transfer running.
+// queueKey handles the remote pane while files transfer: moving through the
+// listing and queuing downloads and uploads.
+func (m *Model) queueKey(t *tab, key string) tea.Cmd {
+	switch key {
+	case "d", "f5", "u":
+		return m.fileKey(t, key)
+	}
+	if cursor, ok := moveCursor(key, t.browser.cursor, len(t.browser.entries), components.ListRows(m.layout().remote, components.FileListTop)); ok {
+		t.browser.cursor = cursor
+	}
+	return nil
+}
+
 func (m *Model) upload(t *tab, source string) (tea.Cmd, error) {
-	if err := remoteReady(t); err != nil {
+	if err := transferReady(t); err != nil {
 		return nil, err
 	}
 	dir := t.browser.dir
-	return t.change("Upload complete", func(c *remote.Connection) error { return c.Upload(source, dir) }), nil
+	return m.queueTransfer(t, transferJob{name: filepath.Base(source), upload: true,
+		work: func(c *remote.Connection, progress *remote.Progress) result {
+			if err := c.Upload(source, dir, progress); err != nil {
+				return result{err: err}
+			}
+			files, err := c.Files.ReadDir(dir)
+			return result{dir: dir, entries: files, label: "Upload complete", refreshErr: err}
+		}})
 }
 
 func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
@@ -133,13 +155,15 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 		}
 		return m.start(&form.Form{Title: "Download file", Fields: []form.Field{form.Input("Save as (local path)", dest, false)},
 			OnSubmit: form.OneValue(func(dest string) (tea.Cmd, error) {
-				if err := remoteReady(t); err != nil {
-					return nil, err
+				var total int64
+				if e.HasSize {
+					total = int64(e.Size)
 				}
-				return t.operation(func(c *remote.Connection) result {
-					err := c.Download(target, dest)
-					return result{label: "Download complete", err: err, refreshLocal: err == nil}
-				}), nil
+				return m.queueTransfer(t, transferJob{name: e.Name, total: total,
+					work: func(c *remote.Connection, progress *remote.Progress) result {
+						err := c.Download(target, dest, progress)
+						return result{label: "Download complete", err: err, refreshLocal: err == nil}
+					}})
 			})})
 	case "f2":
 		name := e.Name
@@ -194,6 +218,7 @@ func (t *tab) change(label string, work func(*remote.Connection) error) tea.Cmd 
 
 // closeSFTP forgets a channel that failed, keeping SSH open so SFTP can be reopened.
 func (m *Model) closeSFTP(t *tab) {
+	t.dropQueue()
 	t.conn.Files = nil
 	t.browser.reset()
 	if t.showSFTP && m.current() == t {
@@ -215,8 +240,12 @@ func (m *Model) finishOperation(msg result) tea.Cmd {
 	if t == nil || t.conn == nil {
 		return refresh
 	}
-	t.busy = false
+	finished := t.transfer
+	t.busy, t.transfer = false, nil
 	t.report(msg.label, msg.err)
+	if finished != nil && errors.Is(msg.err, remote.ErrCanceled) {
+		t.report("Canceled "+finished.name, nil)
+	}
 	if msg.refreshErr != nil {
 		t.report("", fmt.Errorf("%s. Could not refresh the list: %w", msg.label, msg.refreshErr))
 	}
@@ -224,13 +253,22 @@ func (m *Model) finishOperation(msg result) tea.Cmd {
 		m.closeSFTP(t)
 		return refresh
 	}
+	var next tea.Cmd
+	if finished != nil {
+		failed := t.notice
+		if next = t.nextTransfer(); next != nil && failed.failed {
+			// The next transfer's notice replaces the tab's, so the failure
+			// shows as the app's.
+			m.settingsNotice = newNotice("", fmt.Errorf("%s: %s", finished.name, failed.text))
+		}
+	}
 	if msg.dir != "" && msg.err == nil && msg.refreshErr == nil {
 		t.browser.show(msg.dir, msg.entries)
 	}
 	if msg.preview != nil && msg.err == nil && m.current() == t && t.showSFTP && m.focus == remotePane {
 		m.openPreview(msg.label, msg.preview.content, msg.preview.truncated)
 	}
-	return refresh
+	return tea.Batch(refresh, next)
 }
 
 // result reports a finished remote operation. A listing sets dir and entries.

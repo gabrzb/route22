@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"image"
 	"time"
 
 	"charm.land/bubbles/v2/key"
@@ -87,9 +88,20 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 
 func (m *Model) footerShortcuts() (text string, helpStart, helpEnd int) {
 	bindings, helpKey := m.footerBindings()
+	// Ctrl+X cancels a transfer anywhere but in overlays and terminals, where
+	// it belongs to the remote program. It comes first, so a narrow footer
+	// keeps it.
+	if t := m.current(); t != nil && t.transfer != nil && !m.hasOverlay() && !m.shellFocused() {
+		bindings = append([]key.Binding{components.Shortcut("Ctrl+X", "Cancel transfer")}, bindings...)
+	}
 	// Without a help key, the remote shell owns ? and the function keys, so the
 	// button only works with the mouse.
-	return components.Footer(m.colors(), bindings, helpKey, m.shellFocused(), m.width)
+	// A column of margin on each side keeps a full row off the window's edges.
+	text, helpStart, helpEnd = components.Footer(m.colors(), bindings, helpKey, m.shellFocused(), max(1, m.width-2))
+	if helpEnd > 0 {
+		helpStart, helpEnd = helpStart+1, helpEnd+1
+	}
+	return " " + text, helpStart, helpEnd
 }
 
 func (m *Model) footerHelpClicked(mouse tea.Mouse) bool {
@@ -107,7 +119,25 @@ func (m *Model) noticeLayer(l layout) *lipgloss.Layer {
 	if n.text == "" {
 		return nil
 	}
-	// The text fits inside the panel border, with the toast border and padding.
-	toast := components.Toast(m.colors(), n.text, n.failed, l.main.Dx()-6)
-	return lipgloss.NewLayer(toast).X(l.main.Max.X - 1 - lipgloss.Width(toast)).Y(l.main.Max.Y - 1 - lipgloss.Height(toast)).Z(1)
+	area := m.toastArea(l)
+	return placeToast(area, components.Toast(m.colors(), n.text, n.failed, toastTextWidth(area)))
+}
+
+// toastArea is the pane toasts sit over: Remote while browsing files, so they
+// stay off the Local pane, or else the whole main pane.
+func (m *Model) toastArea(l layout) image.Rectangle {
+	if m.browsing() {
+		return l.remote
+	}
+	return l.main
+}
+
+// toastTextWidth is the widest text a toast over area can have: the panel's
+// border, a column of margin on each side, and the toast's border and padding.
+func toastTextWidth(area image.Rectangle) int { return area.Dx() - 8 }
+
+// placeToast puts a toast in the bottom-right corner of area, a column and a
+// row clear of its border.
+func placeToast(area image.Rectangle, toast string) *lipgloss.Layer {
+	return lipgloss.NewLayer(toast).X(area.Max.X - 2 - lipgloss.Width(toast)).Y(area.Max.Y - 2 - lipgloss.Height(toast)).Z(1)
 }

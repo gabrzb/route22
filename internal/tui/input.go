@@ -187,6 +187,8 @@ func (m *Model) key(key string) tea.Cmd {
 		return m.newShell(t)
 	case "l":
 		return m.toggleForward(t)
+	case "ctrl+x":
+		return m.cancelTransfer(t)
 	default:
 		if !m.browsing() {
 			return m.sessionScreenKey(t, key)
@@ -197,8 +199,14 @@ func (m *Model) key(key string) tea.Cmd {
 		case localPane:
 			return m.localKey(key)
 		case remotePane:
-			if t != nil && t.conn != nil && t.conn.Files != nil && !t.busy {
+			switch {
+			case t == nil || t.conn == nil || t.conn.Files == nil:
+			case !t.busy:
 				return m.fileKey(t, key)
+			case t.transfer != nil:
+				// The listing stays in place while files transfer, so files
+				// can be selected and queued; anything else waits.
+				return m.queueKey(t, key)
 			}
 		}
 	}

@@ -32,6 +32,7 @@ To install it from source, run `go install github.com/gabrzb/route22/cmd/route22
 | `1` / `2` / `3` | Focus Connections, Local or Remote |
 | `[` / `]` | Select the previous or next session |
 | `F5` | Upload the file selected in the Local pane or download the one selected in Remote |
+| `Ctrl+X` | Cancel the file transfer running |
 | `s` | Open the first terminal, or resume the open ones, in the main pane |
 | `c` | Open another terminal on the session (see [Terminals](#terminals)) |
 | `Ctrl+]` | In a terminal, start a terminal command (see [Terminals](#terminals)). `Ctrl+]` `Esc` returns to the session and keeps the terminals open; press `s` to resume them |
@@ -54,7 +55,7 @@ In the sidebar, `●` marks a connected session, `◌` a connection in progress 
 
 The shell runs a remote PTY inside the interface and follows the pane as it resizes. The sidebar stays available while the shell is open. The pane interprets common terminal sequences. Full-screen remote applications may need features it does not support.
 
-Downloads suggest the folder open in the Local pane and let you edit the destination before confirming. Uploads keep the local file name, in the folder open in the Remote pane. Transfers copy single files and never overwrite an existing destination. Previews show up to 64 KiB of text. Deleting asks for confirmation and removes only empty folders.
+Downloads suggest the folder open in the Local pane and let you edit the destination before confirming. Uploads keep the local file name, in the folder open in the Remote pane. Transfers copy single files and never overwrite an existing destination. A transfer that takes longer than half a second shows its progress in the bottom-right corner: the file, a bar with the percentage, the amount copied, the average speed and the time left. You don't have to wait for it to order the next one: while a transfer runs, the Remote pane still moves through its listing, and downloads and uploads join a queue of up to five per session, which runs them in order. Other remote actions, such as opening a folder, wait until the queue is done, since the SFTP channel serves one request at a time. A failed transfer is reported and the queue goes on. `Ctrl+X`, outside the terminal, cancels the transfer running after confirming; a canceled download removes its partial file, a canceled upload its temporary remote file, and the queue goes on with the next one. Closing SFTP or the connection drops the queue. Previews show up to 64 KiB of text. Deleting asks for confirmation and removes only empty folders.
 
 In confirmation dialogs, **No** starts selected. Use `←`, `→` or `Tab` to choose a button and `Enter` to run it. You can also click the buttons, or press `Esc` to cancel.
 
