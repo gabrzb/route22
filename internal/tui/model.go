@@ -36,7 +36,8 @@ type tab struct {
 	browser    remoteBrowser
 	busy       bool
 	notice     notice
-	transfer   *transfer // the download or upload running, if any
+	transfer   *transfer     // the download or upload running, if any
+	queue      []transferJob // transfers waiting for the one running
 }
 
 type Model struct {

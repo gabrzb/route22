@@ -20,6 +20,8 @@ type TransferStatus struct {
 	Upload      bool
 	Done, Total int64
 	Elapsed     time.Duration
+	Waiting     int    // transfers queued behind this one
+	Hint        string // how to cancel, when the keyboard can
 }
 
 // TransferToast draws a transfer's progress in textWidth columns: the file,
@@ -31,7 +33,13 @@ func TransferToast(p theme.Palette, s TransferStatus, textWidth int) string {
 	if s.Upload {
 		verb = "Uploading "
 	}
-	lines := []string{Clip(s.Activity+" "+verb+SafeLine(s.Name), textWidth)}
+	muted := theme.Style(p.Muted)
+	title := Clip(s.Activity+" "+verb+SafeLine(s.Name), textWidth)
+	if s.Waiting > 0 {
+		queued := fmt.Sprintf("+%d queued", s.Waiting)
+		title = Align(Clip(s.Activity+" "+verb+SafeLine(s.Name), textWidth-len(queued)-1), muted.Render(queued), textWidth)
+	}
+	lines := []string{title}
 
 	done := max(0, s.Done)
 	amount := filelist.Size(uint64(done))
@@ -41,7 +49,7 @@ func TransferToast(p theme.Palette, s TransferStatus, textWidth int) string {
 		barWidth := textWidth - len(percent)
 		filled := int(int64(barWidth) * done / s.Total)
 		bar := theme.Style(p.Accent).Render(strings.Repeat("█", filled)) +
-			theme.Style(p.Muted).Render(strings.Repeat("░", barWidth-filled))
+			muted.Render(strings.Repeat("░", barWidth-filled))
 		lines = append(lines, bar+percent)
 		amount += " of " + filelist.Size(uint64(s.Total))
 	}
@@ -56,7 +64,10 @@ func TransferToast(p theme.Palette, s TransferStatus, textWidth int) string {
 			details = append(details, Duration(left)+" left")
 		}
 	}
-	lines = append(lines, theme.Style(p.Muted).Render(Clip(strings.Join(details, " · "), textWidth)))
+	lines = append(lines, muted.Render(Clip(strings.Join(details, " · "), textWidth)))
+	if s.Hint != "" {
+		lines = append(lines, muted.Faint(true).Render(Clip(s.Hint, textWidth)))
+	}
 
 	// A fixed width keeps the toast still while the numbers change.
 	for i, line := range lines {

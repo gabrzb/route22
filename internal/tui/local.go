@@ -163,7 +163,7 @@ func (m *Model) localKey(key string) tea.Cmd {
 			}
 		}
 		t := m.current()
-		if !filesReady(t) {
+		if transferReady(t) != nil {
 			l.notice = newNotice("", errors.New("open an available remote folder to upload the file"))
 			return nil
 		}

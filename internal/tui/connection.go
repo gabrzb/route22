@@ -176,7 +176,10 @@ func (t *tab) disconnect() {
 		t.cancel()
 	}
 	t.shells, t.activeShell, t.showShell = nil, 0, false
-	t.generation, t.conn, t.busy, t.showSFTP, t.transfer = 0, nil, false, false, nil
+	if t.transfer != nil {
+		t.transfer.progress.Cancel()
+	}
+	t.generation, t.conn, t.busy, t.showSFTP, t.transfer, t.queue = 0, nil, false, false, nil, nil
 	t.browser.reset()
 }
 
