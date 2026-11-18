@@ -137,11 +137,6 @@ func (m *Model) transferLayer(l layout, now time.Time) *lipgloss.Layer {
 		Elapsed:  now.Sub(tr.started),
 		Waiting:  len(t.queue),
 	}
-	// In a terminal, Ctrl+X belongs to the remote program.
-	if !m.shellFocused() {
-		status.Hint = "Ctrl+X cancels"
-	}
-	// The text fits inside the panel border, with the toast border and padding.
-	toast := components.TransferToast(m.colors(), status, min(transferToastWidth, l.main.Dx()-6))
-	return lipgloss.NewLayer(toast).X(l.main.Max.X - 1 - lipgloss.Width(toast)).Y(l.main.Max.Y - 1 - lipgloss.Height(toast)).Z(1)
+	area := m.toastArea(l)
+	return placeToast(area, components.TransferToast(m.colors(), status, min(transferToastWidth, toastTextWidth(area))))
 }

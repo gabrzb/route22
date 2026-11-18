@@ -20,8 +20,7 @@ type TransferStatus struct {
 	Upload      bool
 	Done, Total int64
 	Elapsed     time.Duration
-	Waiting     int    // transfers queued behind this one
-	Hint        string // how to cancel, when the keyboard can
+	Waiting     int // transfers queued behind this one
 }
 
 // TransferToast draws a transfer's progress in textWidth columns: the file,
@@ -34,12 +33,7 @@ func TransferToast(p theme.Palette, s TransferStatus, textWidth int) string {
 		verb = "Uploading "
 	}
 	muted := theme.Style(p.Muted)
-	title := Clip(s.Activity+" "+verb+SafeLine(s.Name), textWidth)
-	if s.Waiting > 0 {
-		queued := fmt.Sprintf("+%d queued", s.Waiting)
-		title = Align(Clip(s.Activity+" "+verb+SafeLine(s.Name), textWidth-len(queued)-1), muted.Render(queued), textWidth)
-	}
-	lines := []string{title}
+	lines := []string{Clip(s.Activity+" "+verb+SafeLine(s.Name), textWidth)}
 
 	done := max(0, s.Done)
 	amount := filelist.Size(uint64(done))
@@ -64,9 +58,25 @@ func TransferToast(p theme.Palette, s TransferStatus, textWidth int) string {
 			details = append(details, Duration(left)+" left")
 		}
 	}
-	lines = append(lines, muted.Render(Clip(strings.Join(details, " · "), textWidth)))
-	if s.Hint != "" {
-		lines = append(lines, muted.Faint(true).Render(Clip(s.Hint, textWidth)))
+	// The count of waiting transfers ends the first line of details, leaving
+	// the title to the file's name.
+	queued, room := "", textWidth
+	if s.Waiting > 0 {
+		queued = fmt.Sprintf("+%d queued", s.Waiting)
+		room -= len(queued) + 2
+	}
+	// When they do not fit, the speed and the time left go below the amount.
+	first, rest := strings.Join(details, " · "), ""
+	if ansi.StringWidth(first) > room && len(details) > 1 {
+		first, rest = details[0], strings.Join(details[1:], " · ")
+	}
+	line := muted.Render(Clip(first, max(1, room)))
+	if queued != "" {
+		line = Align(line, muted.Render(queued), textWidth)
+	}
+	lines = append(lines, line)
+	if rest != "" {
+		lines = append(lines, muted.Render(Clip(rest, textWidth)))
 	}
 
 	// A fixed width keeps the toast still while the numbers change.

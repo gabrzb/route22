@@ -45,13 +45,14 @@ func TestTransferProgressShowsOnceItTakesAWhile(t *testing.T) {
 	session.transfer.started = time.Now().Add(-2 * time.Second)
 	screen = ansi.Strip(m.View().Content)
 	if !strings.Contains(screen, "Downloading backup.tar.gz ") || !strings.Contains(screen, " 25%") ||
-		!strings.Contains(screen, "1.0 KiB of 4.0 KiB") || !strings.Contains(screen, "Ctrl+X cancels") {
+		!strings.Contains(screen, "1.0 KiB of 4.0 KiB") || !strings.Contains(screen, "Ctrl+X Cancel transfer") {
 		t.Fatalf("a transfer that takes a while should show its progress:\n%s", screen)
 	}
 
 	m.Update(cmd())
-	if session.busy || session.transfer != nil || strings.Contains(ansi.Strip(m.View().Content), "25%") {
-		t.Fatal("the progress should go away when the transfer ends")
+	screen = ansi.Strip(m.View().Content)
+	if session.busy || session.transfer != nil || strings.Contains(screen, "25%") || strings.Contains(screen, "Ctrl+X") {
+		t.Fatal("the progress and its shortcut should go away when the transfer ends")
 	}
 }
 
