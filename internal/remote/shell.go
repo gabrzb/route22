@@ -21,8 +21,8 @@ type Shell struct {
 }
 
 func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, error) {
-	c.Deadline(time.Now().Add(15 * time.Second))
-	defer c.Deadline(time.Time{})
+	c.deadline(time.Now().Add(openTimeout))
+	defer c.deadline(time.Time{})
 
 	session, err := c.ssh.NewSession()
 	var refused *ssh.OpenChannelError

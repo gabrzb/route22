@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -206,8 +205,6 @@ func (m *Model) openSFTP(t *tab) tea.Cmd {
 		t.report("Opening SFTP…", nil)
 		id, conn := t.generation, t.conn
 		return func() tea.Msg {
-			conn.Deadline(time.Now().Add(15 * time.Second))
-			defer conn.Deadline(time.Time{})
 			files, home, err := conn.OpenSFTP()
 			return sftpOpened{id, files, home, err}
 		}
