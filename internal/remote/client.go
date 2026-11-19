@@ -88,16 +88,49 @@ func parsePort(value string) (string, error) {
 	return strconv.FormatUint(port, 10), nil
 }
 
+// ExpandHome replaces a leading ~ with the user's home folder.
 func ExpandHome(p string) (string, error) {
-	rest, ok := strings.CutPrefix(p, "~")
-	if ok && (rest == "" || rest[0] == '/' || rest[0] == filepath.Separator) {
-		home, err := userHome()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, rest), nil
+	if !strings.HasPrefix(p, "~") {
+		return p, nil
 	}
-	return p, nil
+	home, err := userHome()
+	if err != nil {
+		return "", err
+	}
+	return expandTilde(p, home), nil
+}
+
+// maxKeySize bounds a private key file; real keys take a few KiB.
+const maxKeySize = 1 << 20
+
+// readKey reads a private key file. The caller clears the bytes once parsed.
+func readKey(p string) ([]byte, error) {
+	file, _, err := openRegular(p)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	key, err := io.ReadAll(io.LimitReader(file, maxKeySize+1))
+	if err == nil && len(key) > maxKeySize {
+		err = errors.New("private key file is larger than 1 MiB")
+	}
+	if err != nil {
+		clear(key)
+		return nil, err
+	}
+	return key, nil
+}
+
+// clientConfig is the SSH configuration of a hop: the target or a jump host.
+func clientConfig(verify ssh.HostKeyCallback, address string, conn net.Conn, user string, auth []ssh.AuthMethod) *ssh.ClientConfig {
+	algorithms := ssh.SupportedAlgorithms()
+	return &ssh.ClientConfig{
+		Config:            ssh.Config{KeyExchanges: algorithms.KeyExchanges, Ciphers: algorithms.Ciphers, MACs: algorithms.MACs},
+		HostKeyAlgorithms: preferredHostKeys(verify, address, conn.RemoteAddr(), algorithms.HostKeys),
+		User:              user,
+		HostKeyCallback:   verify,
+		Auth:              auth,
+	}
 }
 
 var errNoAgent = errors.New("ssh-agent unavailable")
@@ -195,20 +228,11 @@ func authMethod(ctx context.Context, o Options, l *login) (ssh.AuthMethod, io.Cl
 		if err != nil {
 			return nil, nil, err
 		}
-		file, _, err := openRegular(p)
+		key, err := readKey(p)
 		if err != nil {
 			return nil, nil, err
 		}
-		defer file.Close()
-		const limit = 1 << 20
-		key, err := io.ReadAll(io.LimitReader(file, limit+1))
 		defer clear(key)
-		if err != nil {
-			return nil, nil, err
-		}
-		if len(key) > limit {
-			return nil, nil, errors.New("private key file is larger than 1 MiB")
-		}
 		signer, err := ssh.ParsePrivateKey(key)
 		var locked *ssh.PassphraseMissingError
 		if errors.As(err, &locked) {
@@ -278,7 +302,6 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	if err != nil {
 		return nil, err
 	}
-	address := t.address
 	verify, err := hostVerifier()
 	if err != nil {
 		return nil, err
@@ -297,9 +320,9 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	var socket net.Conn
 	closeJumps := func() {}
 	if len(t.jumps) == 0 {
-		socket, err = (&net.Dialer{}).DialContext(connect, "tcp", address)
+		socket, err = (&net.Dialer{}).DialContext(connect, "tcp", t.address)
 	} else {
-		socket, closeJumps, err = dialJumps(connect, cfg, home, verify, t.jumps, address)
+		socket, closeJumps, err = dialJumps(connect, cfg, home, verify, t.jumps, t.address)
 	}
 	if err != nil {
 		return nil, err
@@ -317,19 +340,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 
 	deadline, _ := connect.Deadline()
 	_ = socket.SetDeadline(deadline)
-	algorithms := ssh.SupportedAlgorithms()
-	config := &ssh.ClientConfig{
-		Config: ssh.Config{
-			KeyExchanges: algorithms.KeyExchanges,
-			Ciphers:      algorithms.Ciphers,
-			MACs:         algorithms.MACs,
-		},
-		HostKeyAlgorithms: preferredHostKeys(verify, address, socket.RemoteAddr(), algorithms.HostKeys),
-		User:              t.user,
-		HostKeyCallback:   verify,
-		Auth:              auth,
-	}
-	transport, channels, requests, err := ssh.NewClientConn(socket, address, config)
+	transport, channels, requests, err := ssh.NewClientConn(socket, t.address, clientConfig(verify, t.address, socket, t.user, auth))
 	if err != nil && offered {
 		return nil, fmt.Errorf("%w: %v", ErrSecretRejected, err)
 	}
@@ -338,7 +349,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	}
 	c := &Connection{socket: socket, ssh: ssh.NewClient(transport, channels, requests)}
 	if !o.SkipSFTP {
-		c.Files, c.Home, err = c.OpenSFTP()
+		c.Files, c.Home, err = c.openSFTP()
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -352,7 +363,17 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	return c, err
 }
 
+// openTimeout bounds opening a channel on a connection that is already up.
+const openTimeout = 15 * time.Second
+
+// OpenSFTP opens another SFTP channel, as after the last one failed.
 func (c *Connection) OpenSFTP() (*sftp.Client, string, error) {
+	c.deadline(time.Now().Add(openTimeout))
+	defer c.deadline(time.Time{})
+	return c.openSFTP()
+}
+
+func (c *Connection) openSFTP() (*sftp.Client, string, error) {
 	session, err := c.ssh.NewSession()
 	if err != nil {
 		return nil, "", err
@@ -386,6 +407,6 @@ func (c *Connection) OpenSFTP() (*sftp.Client, string, error) {
 	return files, home, nil
 }
 
-func (c *Connection) Deadline(t time.Time) { _ = c.socket.SetDeadline(t) }
+func (c *Connection) deadline(t time.Time) { _ = c.socket.SetDeadline(t) }
 
 func (c *Connection) Wait() error { return c.ssh.Wait() }

@@ -9,6 +9,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"unicode/utf8"
 )
@@ -182,4 +184,32 @@ func openRegular(p string) (*os.File, os.FileInfo, error) {
 		return nil, nil, errors.New("select a regular local file")
 	}
 	return file, info, nil
+}
+
+// ReadLocalDir lists a local folder, folders first, up to 20,000 entries.
+func ReadLocalDir(dir string) ([]os.DirEntry, error) {
+	f, err := os.OpenFile(dir, os.O_RDONLY|dirFlags, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	const maxEntries = 20_000
+	entries, err := f.ReadDir(maxEntries + 1)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	if len(entries) > maxEntries {
+		return nil, errors.New("listing has more than 20,000 entries")
+	}
+	slices.SortFunc(entries, func(a, b os.DirEntry) int {
+		if a.IsDir() != b.IsDir() {
+			if a.IsDir() {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.Name(), b.Name())
+	})
+	return entries, nil
 }

@@ -2,11 +2,8 @@ package tui
 
 import (
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -37,33 +34,6 @@ type localResult struct {
 	truncated bool
 }
 
-func readLocal(dir string) ([]os.DirEntry, error) {
-	f, err := os.OpenFile(dir, os.O_RDONLY|dirFlags, 0)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-
-	const maxEntries = 20_000
-	entries, err := f.ReadDir(maxEntries + 1)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
-	}
-	if len(entries) > maxEntries {
-		return nil, errors.New("listing has more than 20,000 entries")
-	}
-	slices.SortFunc(entries, func(a, b os.DirEntry) int {
-		if a.IsDir() != b.IsDir() {
-			if a.IsDir() {
-				return -1
-			}
-			return 1
-		}
-		return strings.Compare(a.Name(), b.Name())
-	})
-	return entries, nil
-}
-
 func (m *Model) loadLocalHome() tea.Cmd {
 	dir, err := os.UserHomeDir()
 	if err != nil {
@@ -80,7 +50,7 @@ func (m *Model) loadLocal(dir string) tea.Cmd {
 		if err != nil {
 			return localResult{err: err}
 		}
-		entries, err := readLocal(absolute)
+		entries, err := remote.ReadLocalDir(absolute)
 		return localResult{dir: absolute, entries: entries, err: err}
 	}
 }

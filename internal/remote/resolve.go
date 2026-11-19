@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -47,12 +48,11 @@ func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
 			return target{}, fmt.Errorf("~/.ssh/config sets an invalid HostName for %s", alias)
 		}
 	}
-	port := firstNonEmpty(strings.TrimSpace(o.Port), h.Port, "22")
-	port, err := parsePort(port)
+	port, err := parsePort(cmp.Or(strings.TrimSpace(o.Port), h.Port, "22"))
 	if err != nil {
 		return target{}, err
 	}
-	user := firstNonEmpty(strings.TrimSpace(o.User), h.User, localUser())
+	user := cmp.Or(strings.TrimSpace(o.User), h.User, localUser())
 	if user == "" {
 		return target{}, errors.New("enter a user")
 	}
@@ -80,15 +80,6 @@ func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
 	return t, nil
 }
 
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
 // parseJump reads a ProxyJump host: [user@]host[:port], with IPv6 in brackets.
 func parseJump(spec string) Options {
 	var o Options
@@ -110,13 +101,8 @@ func parseJump(spec string) Options {
 func fileSigners(paths []string) []ssh.Signer {
 	var signers []ssh.Signer
 	for _, p := range paths {
-		file, info, err := openRegular(p)
+		data, err := readKey(p)
 		if err != nil {
-			continue
-		}
-		data, err := io.ReadAll(io.LimitReader(file, 1<<20))
-		_ = file.Close()
-		if err != nil || info.Size() > 1<<20 {
 			continue
 		}
 		if signer, err := ssh.ParsePrivateKey(data); err == nil {
@@ -157,13 +143,18 @@ func keysAndAgent(ctx context.Context, keys []string) (ssh.AuthMethod, io.Closer
 // to address from the last one. Jump hosts sign in with the agent or their
 // identity files; their keys are checked like any server's.
 func dialJumps(connect context.Context, cfg *sshConfig, home string, verify ssh.HostKeyCallback,
-	jumps []string, address string) (net.Conn, func(), error) {
+	jumps []string, address string) (_ net.Conn, _ func(), err error) {
 	var clients []*ssh.Client
 	closeAll := func() {
 		for i := len(clients) - 1; i >= 0; i-- {
 			_ = clients[i].Close()
 		}
 	}
+	defer func() {
+		if err != nil {
+			closeAll()
+		}
+	}()
 	next := func(addr string) (net.Conn, error) {
 		if len(clients) == 0 {
 			return (&net.Dialer{}).DialContext(connect, "tcp", addr)
@@ -175,49 +166,44 @@ func dialJumps(connect context.Context, cfg *sshConfig, home string, verify ssh.
 		return &timedConn{Conn: conn}, nil
 	}
 	deadline, _ := connect.Deadline()
-	for _, spec := range jumps {
+	hop := func(spec string) (*ssh.Client, error) {
 		jump, err := resolveTarget(parseJump(spec), cfg, home)
 		if err != nil {
-			closeAll()
-			return nil, nil, fmt.Errorf("jump host %s: %w", spec, err)
+			return nil, err
 		}
-		conn, err := next(jump.address)
-		if err != nil {
-			closeAll()
-			return nil, nil, fmt.Errorf("jump host %s: %w", spec, err)
-		}
-		_ = conn.SetDeadline(deadline)
 		auth, agentConn, err := keysAndAgent(connect, jump.keys)
 		if err == nil && auth == nil {
 			err = errors.New("no SSH key found; jump hosts sign in with ssh-agent or a key in ~/.ssh")
 		}
 		if err != nil {
-			_ = conn.Close()
-			closeAll()
-			return nil, nil, fmt.Errorf("jump host %s: %w", spec, err)
+			return nil, err
 		}
-		algorithms := ssh.SupportedAlgorithms()
-		transport, channels, requests, err := ssh.NewClientConn(conn, jump.address, &ssh.ClientConfig{
-			Config:            ssh.Config{KeyExchanges: algorithms.KeyExchanges, Ciphers: algorithms.Ciphers, MACs: algorithms.MACs},
-			HostKeyAlgorithms: preferredHostKeys(verify, jump.address, conn.RemoteAddr(), algorithms.HostKeys),
-			User:              jump.user,
-			HostKeyCallback:   verify,
-			Auth:              []ssh.AuthMethod{auth},
-		})
 		if agentConn != nil {
-			_ = agentConn.Close()
+			defer agentConn.Close()
 		}
+		conn, err := next(jump.address)
+		if err != nil {
+			return nil, err
+		}
+		_ = conn.SetDeadline(deadline)
+		transport, channels, requests, err := ssh.NewClientConn(conn, jump.address,
+			clientConfig(verify, jump.address, conn, jump.user, []ssh.AuthMethod{auth}))
 		if err != nil {
 			_ = conn.Close()
-			closeAll()
-			return nil, nil, fmt.Errorf("jump host %s: %w", spec, err)
+			return nil, err
 		}
 		_ = conn.SetDeadline(time.Time{})
-		clients = append(clients, ssh.NewClient(transport, channels, requests))
+		return ssh.NewClient(transport, channels, requests), nil
+	}
+	for _, spec := range jumps {
+		client, err := hop(spec)
+		if err != nil {
+			return nil, nil, fmt.Errorf("jump host %s: %w", spec, err)
+		}
+		clients = append(clients, client)
 	}
 	conn, err := next(address)
 	if err != nil {
-		closeAll()
 		return nil, nil, fmt.Errorf("open %s through the jump host: %w", address, err)
 	}
 	return conn, closeAll, nil

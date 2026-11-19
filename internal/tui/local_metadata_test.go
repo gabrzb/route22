@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/tui/components"
 )
 
@@ -31,7 +32,7 @@ func TestLocalMetadataLoadsOnlyVisibleEntriesAndReusesThem(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	entries, err := readLocal(dir)
+	entries, err := remote.ReadLocalDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

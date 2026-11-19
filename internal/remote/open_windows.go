@@ -1,3 +1,3 @@
 package remote
 
-const openFlags = 0
+const openFlags, dirFlags = 0, 0
