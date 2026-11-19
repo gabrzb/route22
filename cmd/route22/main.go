@@ -8,7 +8,7 @@ import (
 	"syscall"
 
 	tea "charm.land/bubbletea/v2"
-	"golang.org/x/term"
+	"github.com/charmbracelet/x/term"
 
 	"github.com/gabrzb/route22/internal/keychain"
 	"github.com/gabrzb/route22/internal/settings"
@@ -19,7 +19,7 @@ func run() error {
 	if handled, err := command(os.Args[1:], os.Stdout); handled {
 		return err
 	}
-	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
+	if !term.IsTerminal(os.Stdin.Fd()) || !term.IsTerminal(os.Stdout.Fd()) {
 		return fmt.Errorf("run it in an interactive terminal")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
