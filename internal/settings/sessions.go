@@ -33,40 +33,25 @@ func (s *Store) AddSession(p Profile) (int64, error) {
 
 // UpdateSession saves the tab and its saved server profile atomically.
 func (s *Store) UpdateSession(session Session, previous Profile) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	result, err := tx.Exec("UPDATE sessions SET host = ?, port = ?, username = ?, key_path = ?, alias = ? WHERE id = ?",
-		session.Host, session.Port, session.User, session.KeyPath, session.Alias, session.ID)
-	if err := requireSession(result, err); err != nil {
-		return err
-	}
-	if err := updateProfile(tx, previous, session.Profile); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return inTx(s.db, func(tx *sql.Tx) error {
+		result, err := tx.Exec("UPDATE sessions SET host = ?, port = ?, username = ?, key_path = ?, alias = ? WHERE id = ?",
+			session.Host, session.Port, session.User, session.KeyPath, session.Alias, session.ID)
+		if err := requireSession(result, err); err != nil {
+			return err
+		}
+		return updateProfile(tx, previous, session.Profile)
+	})
 }
 
+// DeleteSession removes the tab and its saved server profile atomically.
 func (s *Store) DeleteSession(session Session) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	result, err := tx.Exec("DELETE FROM sessions WHERE id = ?", session.ID)
-	if err := requireSession(result, err); err != nil {
-		return err
-	}
-	_, err = tx.Exec("DELETE FROM profiles WHERE host = ? AND port = ? AND username = ?",
-		session.Host, session.Port, session.User)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
+	return inTx(s.db, func(tx *sql.Tx) error {
+		result, err := tx.Exec("DELETE FROM sessions WHERE id = ?", session.ID)
+		if err := requireSession(result, err); err != nil {
+			return err
+		}
+		return deleteProfile(tx, session.Profile)
+	})
 }
 
 func requireSession(result sql.Result, err error) error {
