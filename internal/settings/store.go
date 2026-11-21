@@ -95,13 +95,23 @@ func open(path string) (*Store, error) {
 	return &Store{db: db}, nil
 }
 
-func initialize(db *sql.DB) error {
+// inTx runs f in a transaction, committing only when it succeeds.
+func inTx(db *sql.DB, f func(*sql.Tx) error) error {
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec(`
+	if err := f(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func initialize(db *sql.DB) error { return inTx(db, migrate) }
+
+func migrate(tx *sql.Tx) error {
+	_, err := tx.Exec(`
 		CREATE TABLE IF NOT EXISTS settings (
 			key TEXT PRIMARY KEY,
 			value TEXT NOT NULL
@@ -151,7 +161,7 @@ func initialize(db *sql.DB) error {
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -206,8 +216,13 @@ func updateProfile(tx *sql.Tx, previous, next Profile) error {
 	return nil
 }
 
-func (s *Store) DeleteProfile(p Profile) error {
-	_, err := s.db.Exec("DELETE FROM profiles WHERE host = ? AND port = ? AND username = ?", p.Host, p.Port, p.User)
+func (s *Store) DeleteProfile(p Profile) error { return deleteProfile(s.db, p) }
+
+// deleteProfile runs on the database or inside a transaction.
+func deleteProfile(db interface {
+	Exec(string, ...any) (sql.Result, error)
+}, p Profile) error {
+	_, err := db.Exec("DELETE FROM profiles WHERE host = ? AND port = ? AND username = ?", p.Host, p.Port, p.User)
 	return err
 }
 

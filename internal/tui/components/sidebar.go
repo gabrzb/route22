@@ -44,6 +44,10 @@ const (
 	Connected
 )
 
+func (s SessionState) String() string {
+	return [...]string{"Disconnected", "Connecting", "Connected"}[s]
+}
+
 type SidebarItem struct {
 	Icon   string // the connection state
 	State  SessionState

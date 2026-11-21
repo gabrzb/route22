@@ -32,8 +32,9 @@ func (b *remoteBrowser) show(dir string, entries []sftp.Entry) {
 	b.cursor = min(b.cursor, max(0, len(b.entries)-1))
 }
 
+// remoteReady reports whether the remote folder can take an operation now.
 func remoteReady(t *tab) error {
-	if !filesReady(t) {
+	if t == nil || t.conn == nil || t.conn.Files == nil || t.busy || t.browser.dir == "" {
 		return errors.New("the remote folder is no longer available")
 	}
 	return nil
@@ -95,8 +96,6 @@ func (m *Model) fileKey(t *tab, key string) tea.Cmd {
 	return nil
 }
 
-// upload sends a local file to the remote folder open now, or queues it
-// behind the transfer running.
 // queueKey handles the remote pane while files transfer: moving through the
 // listing and queuing downloads and uploads.
 func (m *Model) queueKey(t *tab, key string) tea.Cmd {
@@ -110,6 +109,8 @@ func (m *Model) queueKey(t *tab, key string) tea.Cmd {
 	return nil
 }
 
+// upload sends a local file to the remote folder open now, or queues it
+// behind the transfer running.
 func (m *Model) upload(t *tab, source string) (tea.Cmd, error) {
 	if err := transferReady(t); err != nil {
 		return nil, err
@@ -225,10 +226,6 @@ func (m *Model) closeSFTP(t *tab) {
 		m.focus = sessionPane
 	}
 	t.showSFTP = false
-}
-
-func filesReady(t *tab) bool {
-	return t != nil && t.conn != nil && t.conn.Files != nil && !t.busy && t.browser.dir != ""
 }
 
 func (m *Model) finishOperation(msg result) tea.Cmd {

@@ -47,8 +47,6 @@ func (f Field) WithPlaceholder(placeholder string) Field {
 	return f
 }
 
-func (f Field) IsCheckbox() bool { return f.checkbox }
-
 func (f Field) Checked() bool { return f.checked }
 
 func (f *Field) SetValue(value string) { f.input.SetValue(value) }

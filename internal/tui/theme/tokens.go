@@ -11,9 +11,6 @@ type Token struct {
 	field               func(*Palette) *color.Color
 }
 
-// Groups lists the token groups in the order the editor shows them.
-var Groups = []string{"Base", "Borders", "Selection", "Status", "Tabs", "Buttons", "Files", "Logo"}
-
 // Tokens lists every token, parents before the tokens that inherit from them.
 var Tokens = []Token{
 	{Name: "text", Group: "Base", field: func(p *Palette) *color.Color { return &p.Text }},
@@ -53,14 +50,6 @@ func find(name string) *Token {
 		}
 	}
 	return nil
-}
-
-// Find returns the token with the given name.
-func Find(name string) (Token, bool) {
-	if t := find(name); t != nil {
-		return *t, true
-	}
-	return Token{}, false
 }
 
 // Get returns the palette's color for the named token, or nil for a name

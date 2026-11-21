@@ -29,8 +29,9 @@ func (m *Model) addSession(profile settings.Profile) (*tab, error) {
 	return t, nil
 }
 
+// connectionOptions reconnects a saved profile, asking for a password if one is needed.
 func connectionOptions(p settings.Profile) remote.Options {
-	return remote.Options{Host: p.Host, Port: p.Port, User: p.User, KeyPath: p.KeyPath}
+	return remote.Options{Host: p.Host, Port: p.Port, User: p.User, KeyPath: p.KeyPath, PromptForPassword: true}
 }
 
 func (m *Model) resumeSession(t *tab) tea.Cmd {
@@ -44,9 +45,7 @@ func (m *Model) resumeSession(t *tab) tea.Cmd {
 	if t.busy {
 		return nil
 	}
-	o := connectionOptions(t.profile)
-	o.PromptForPassword = true
-	return m.connect(o, t.profile, t, nil, false)
+	return m.connect(connectionOptions(t.profile), t.profile, t, nil, false)
 }
 
 func (m *Model) sessionActions() []sessionAction {
@@ -136,15 +135,7 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	title, status, detail := "SSH sessions", "No open sessions", ""
 	if t != nil {
 		title = "SSH session"
-		switch {
-		case t.conn != nil:
-			status = "Connected"
-		case t.busy:
-			status = "Connecting"
-		default:
-			status = "Disconnected"
-		}
-		status = m.sessionIcon(t) + " " + status
+		status = m.sessionIcon(t) + " " + t.state().String()
 		detail = profileEndpoint(t.profile)
 		if t.tunnel != nil {
 			detail = t.tunnel.String()
