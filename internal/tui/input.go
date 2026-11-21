@@ -127,6 +127,8 @@ func (m *Model) key(key string) tea.Cmd {
 		return m.confirmQuit()
 	case "t":
 		return m.openThemes()
+	case "o":
+		return m.preferencesForm()
 	case "tab", "shift+tab", "[", "]":
 		if t != nil {
 			delta := 1

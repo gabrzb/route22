@@ -166,18 +166,23 @@ func migrate(tx *sql.Tx) error {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-func (s *Store) Theme() (string, error) {
-	var theme string
-	err := s.db.QueryRow("SELECT value FROM settings WHERE key = 'theme'").Scan(&theme)
+func (s *Store) Theme() (string, error) { return s.Setting("theme") }
+
+func (s *Store) SaveTheme(theme string) error { return s.SaveSetting("theme", theme) }
+
+// Setting returns a preference, or "" when it was never saved.
+func (s *Store) Setting(key string) (string, error) {
+	var value string
+	err := s.db.QueryRow("SELECT value FROM settings WHERE key = ?", key).Scan(&value)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
-	return theme, err
+	return value, err
 }
 
-func (s *Store) SaveTheme(theme string) error {
-	_, err := s.db.Exec(`INSERT INTO settings (key, value) VALUES ('theme', ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, theme)
+func (s *Store) SaveSetting(key, value string) error {
+	_, err := s.db.Exec(`INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
 	return err
 }
 
