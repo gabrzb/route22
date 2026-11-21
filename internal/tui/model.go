@@ -38,6 +38,7 @@ type tab struct {
 	notice     notice
 	transfer   *transfer     // the download or upload running, if any
 	queue      []transferJob // transfers waiting for the one running
+	reconnect  reconnection
 }
 
 type Model struct {
@@ -74,6 +75,7 @@ type Model struct {
 	preview        *viewport.Model
 	title          string
 	help           *viewport.Model
+	prefs          preferences
 }
 
 func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Model, error) {
@@ -85,7 +87,7 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 	if err != nil {
 		return nil, err
 	}
-	m := &Model{ctx: ctx, store: store, secrets: secrets, width: 80, height: 24}
+	m := &Model{ctx: ctx, store: store, secrets: secrets, width: 80, height: 24, prefs: defaultPreferences}
 	for _, session := range sessions {
 		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
 	}
@@ -185,7 +187,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case sftpOpened:
 		return m.finishSFTPOpen(msg)
 	case disconnected:
-		m.finishDisconnect(msg)
+		return m.finishDisconnect(msg)
+	case reconnectTick:
+		return m.retryConnect(msg)
 	case result:
 		return m.finishOperation(msg)
 	case shellOpened:
