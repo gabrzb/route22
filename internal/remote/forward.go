@@ -51,6 +51,9 @@ func (c *Connection) ListenForward(ctx context.Context, forward Forward) (*Tunne
 	return t, nil
 }
 
+// Forward is what the tunnel forwards, to open it again on a new connection.
+func (t *Tunnel) Forward() Forward { return t.forward }
+
 // String shows the address the tunnel listens on and its destination. Before it
 // listens, it shows the local address it was configured with.
 func (t *Tunnel) String() string {

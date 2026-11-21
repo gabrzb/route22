@@ -33,6 +33,24 @@ type hostConfig struct {
 	IdentityFiles        []string
 	ProxyJump            string
 	ProxyCommand         string
+	// values holds the first arguments of every other keyword, and lists every
+	// occurrence of the keywords that add up, such as LocalForward.
+	values map[string][]string
+	lists  map[string][][]string
+}
+
+// additive keywords add a value each time they appear instead of keeping the first.
+var additive = map[string]bool{
+	"identityfile": true, "certificatefile": true, "sendenv": true, "setenv": true,
+	"localforward": true, "remoteforward": true, "dynamicforward": true,
+}
+
+// value is the first argument of keyword, or "".
+func (h hostConfig) value(keyword string) string {
+	if args := h.values[keyword]; len(args) > 0 {
+		return args[0]
+	}
+	return ""
 }
 
 const maxIncludeDepth = 16
@@ -167,20 +185,22 @@ func matchesHost(patterns []string, host string) bool {
 
 // lookup returns what the configuration says about host.
 func (c *sshConfig) lookup(host string) hostConfig {
-	var h hostConfig
-	set := map[string]bool{}
+	h := hostConfig{values: map[string][]string{}, lists: map[string][][]string{}}
 	for _, e := range c.entries {
 		if len(e.args) == 0 || !matchesHost(e.patterns, host) {
 			continue
 		}
-		if e.keyword == "identityfile" {
-			h.IdentityFiles = append(h.IdentityFiles, e.args[0])
+		if additive[e.keyword] {
+			h.lists[e.keyword] = append(h.lists[e.keyword], e.args)
+			if e.keyword == "identityfile" {
+				h.IdentityFiles = append(h.IdentityFiles, e.args[0])
+			}
 			continue
 		}
-		if set[e.keyword] {
+		if _, set := h.values[e.keyword]; set {
 			continue
 		}
-		set[e.keyword] = true
+		h.values[e.keyword] = e.args
 		switch e.keyword {
 		case "hostname":
 			h.HostName = e.args[0]

@@ -22,12 +22,18 @@ func (m *Model) finishConnect(msg connected) tea.Cmd {
 	}
 	t.busy = false
 	t.conn = msg.conn
+	attempt := t.reconnect.attempt
+	t.reconnect.attempt = 0
 	t.report("Connected", msg.err)
 	if msg.keychainErr != nil && msg.err == nil {
 		t.report("", fmt.Errorf("connected, but the password was not saved: %w", msg.keychainErr))
 	}
 	if t.conn == nil {
+		restore := t.reconnect.restore
 		t.disconnect()
+		if attempt > 0 {
+			return m.reconnectFailed(t, attempt, restore, msg.err)
+		}
 		var unknown *remote.UnknownHostError
 		if errors.As(msg.err, &unknown) && msg.retry != nil && t == m.current() && !m.hasOverlay() {
 			t.report("", nil) // the dialog explains it
@@ -58,6 +64,9 @@ func (m *Model) finishConnect(msg connected) tea.Cmd {
 	}
 	id, conn := t.generation, t.conn
 	wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
+	if attempt > 0 {
+		return tea.Batch(wait, m.restoreSession(t))
+	}
 	if msg.forward != nil {
 		serve, err := t.startForward(*msg.forward)
 		if err != nil {
@@ -84,15 +93,22 @@ func (m *Model) finishSFTPOpen(msg sftpOpened) tea.Cmd {
 	return nil
 }
 
-func (m *Model) finishDisconnect(msg disconnected) {
-	if t := m.find(msg.id); t != nil {
-		t.disconnect()
-		if msg.err != nil {
-			t.report("", fmt.Errorf("connection closed: %w", msg.err))
-		} else {
-			t.report("Connection closed", nil)
-		}
+func (m *Model) finishDisconnect(msg disconnected) tea.Cmd {
+	t := m.find(msg.id)
+	if t == nil {
+		return nil
 	}
+	restore := t.restoreState()
+	t.disconnect()
+	if msg.err == nil {
+		t.report("Connection closed", nil)
+		return nil
+	}
+	t.report("", fmt.Errorf("connection closed: %w", msg.err))
+	if !m.prefs.reconnect {
+		return nil
+	}
+	return t.scheduleReconnect(0, restore, msg.err)
 }
 
 type connected struct {
@@ -126,6 +142,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	id := m.lastGeneration
 	t.generation, t.profile, t.name = id, profile, profileName(profile)
 	t.ctx, t.cancel, t.busy = ctx, cancel, true
+	t.reconnect = reconnection{} // an attempt of the user's ends any automatic one
 	t.report("Connecting…", nil)
 	// The attempt shows on the session screen. Started from the sidebar, the
 	// focus stays there; from anywhere else, such as the session actions or a
@@ -135,6 +152,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 		m.focus = sessionActionsFocus
 	}
 	options.SkipSFTP = forward != nil
+	options.Keepalive = m.prefs.keepalive
 	secrets, account := m.secrets, profileEndpoint(profile)
 	original := options // the attempt below may fill in a saved secret
 	retry := func() tea.Cmd { return m.connect(original, profile, t, forward, remember) }
@@ -179,6 +197,7 @@ func (t *tab) disconnect() {
 		t.transfer.progress.Cancel()
 	}
 	t.generation, t.conn, t.busy, t.showSFTP, t.transfer, t.queue = 0, nil, false, false, nil, nil
+	t.reconnect = reconnection{}
 	t.browser.reset()
 }
 

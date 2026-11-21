@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,7 +28,15 @@ type target struct {
 	user    string   // the account on the server
 	keys    []string // identity files to offer when the user named no key
 	jumps   []string // ProxyJump hosts, in order
+	// keepalive is ServerAliveInterval, 0 when off, and keepaliveMax ServerAliveCountMax.
+	keepalive    time.Duration
+	keepaliveMax int
 }
+
+const (
+	defaultKeepalive    = 15 * time.Second
+	defaultKeepaliveMax = 3
+)
 
 func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
 	alias, ok := parseHost(o.Host)
@@ -56,7 +65,21 @@ func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
 	if user == "" {
 		return target{}, errors.New("enter a user")
 	}
-	t := target{address: net.JoinHostPort(host, port), user: user}
+	t := target{address: net.JoinHostPort(host, port), user: user, keepalive: defaultKeepalive, keepaliveMax: defaultKeepaliveMax}
+	if v := h.value("serveraliveinterval"); v != "" {
+		seconds, err := strconv.Atoi(v)
+		if err != nil || seconds < 0 {
+			return target{}, fmt.Errorf("~/.ssh/config sets an invalid ServerAliveInterval for %s", alias)
+		}
+		t.keepalive = time.Duration(seconds) * time.Second
+	}
+	if v := h.value("serveralivecountmax"); v != "" {
+		count, err := strconv.Atoi(v)
+		if err != nil || count < 1 {
+			return target{}, fmt.Errorf("~/.ssh/config sets an invalid ServerAliveCountMax for %s", alias)
+		}
+		t.keepaliveMax = count
+	}
 	tokens := map[byte]string{'h': host, 'p': port, 'r': user, 'u': localUser(), 'd': home}
 	for _, file := range h.IdentityFiles {
 		expanded, err := expandTokens(file, tokens, home)

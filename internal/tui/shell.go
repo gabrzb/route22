@@ -84,12 +84,18 @@ func (m *Model) newShell(t *tab) tea.Cmd {
 		t.report("", errors.New("a session can have up to 9 terminals"))
 		return nil
 	}
-	pane := &shellPane{}
-	t.shells = append(t.shells, pane)
+	cmd := m.addShell(t)
 	t.activeShell = len(t.shells) - 1
 	t.showShell = true
 	m.focus = shellFocus
 	t.report("Opening SSH terminal…", nil)
+	return cmd
+}
+
+// addShell opens another terminal on the session without showing it.
+func (m *Model) addShell(t *tab) tea.Cmd {
+	pane := &shellPane{}
+	t.shells = append(t.shells, pane)
 	id, conn, ctx := t.generation, t.conn, t.ctx
 	width, height := m.shellSize()
 	return func() tea.Msg {

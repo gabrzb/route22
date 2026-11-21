@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode"
@@ -30,6 +31,9 @@ type Options struct {
 	Host, Port, User, KeyPath, Secret string
 	PromptForPassword                 bool
 	SkipSFTP                          bool
+	// Keepalive overrides ServerAliveInterval: 0 keeps the configuration's or
+	// the default, and a negative value turns keepalives off.
+	Keepalive time.Duration
 	// Prompt answers keyboard-interactive rounds beyond the password. Without
 	// it, servers that ask for more, such as a one-time code, cannot be used.
 	Prompt Prompter
@@ -46,7 +50,12 @@ type Connection struct {
 	ssh    *ssh.Client
 	Files  *sftp.Client
 	Home   string
+	// stalled is set when keepalives went unanswered and closed the connection.
+	stalled atomic.Bool
 }
+
+// ErrServerStopped is what Wait returns when the server stopped answering keepalives.
+var ErrServerStopped = errors.New("the server stopped responding")
 
 // Normalize checks what the user typed and returns the host and port to save.
 // The port and the user may be empty: ~/.ssh/config or the defaults fill them in.
@@ -348,8 +357,45 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 		}
 	}
 	_ = socket.SetDeadline(time.Time{})
+	interval := t.keepalive
+	if o.Keepalive != 0 {
+		interval = o.Keepalive
+	}
+	if interval > 0 {
+		go c.keepalive(interval, t.keepaliveMax)
+	}
 	ok = true
 	return c, err
+}
+
+// keepalive asks the server for a reply every interval, as OpenSSH's
+// ServerAliveInterval does, and closes the connection after max intervals
+// in a row without one. It ends with the connection.
+func (c *Connection) keepalive(interval time.Duration, max int) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	replies := make(chan error, max+1)
+	missed := 0
+	for range ticker.C {
+		go func() {
+			// Servers answer an unknown request with a failure, which still proves they are alive.
+			_, _, err := c.ssh.SendRequest("keepalive@openssh.com", true, nil)
+			replies <- err
+		}()
+		select {
+		case err := <-replies:
+			if err != nil {
+				return
+			}
+			missed = 0
+		case <-time.After(interval):
+			if missed++; missed >= max {
+				c.stalled.Store(true)
+				_ = c.ssh.Close()
+				return
+			}
+		}
+	}
 }
 
 // openTimeout bounds opening a channel on a connection that is already up.
@@ -398,4 +444,11 @@ func (c *Connection) openSFTP() (*sftp.Client, string, error) {
 
 func (c *Connection) deadline(t time.Time) { _ = c.socket.SetDeadline(t) }
 
-func (c *Connection) Wait() error { return c.ssh.Wait() }
+// Wait blocks until the connection ends and says why.
+func (c *Connection) Wait() error {
+	err := c.ssh.Wait()
+	if c.stalled.Load() {
+		return ErrServerStopped
+	}
+	return err
+}
