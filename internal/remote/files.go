@@ -9,10 +9,9 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
-	"strings"
 	"sync/atomic"
-	"unicode/utf8"
+
+	"github.com/gabrzb/route22/internal/localfs"
 )
 
 // ErrCanceled is the error of a transfer stopped with Progress.Cancel.
@@ -66,53 +65,18 @@ func (c counter) add(n int) {
 	}
 }
 
-const PreviewLimit = 64 << 10
-
 func (c *Connection) Preview(p string) (string, bool, error) {
 	var out bytes.Buffer
-	if err := c.Files.Read(p, &out, PreviewLimit+1); err != nil {
+	if err := c.Files.Read(p, &out, localfs.PreviewLimit+1); err != nil {
 		return "", false, err
 	}
-	return decodePreview(out.Bytes())
-}
-
-func PreviewLocal(p string) (string, bool, error) {
-	file, _, err := openRegular(p)
-	if err != nil {
-		return "", false, err
-	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, PreviewLimit+1))
-	if err != nil {
-		return "", false, err
-	}
-	return decodePreview(data)
-}
-
-func decodePreview(data []byte) (string, bool, error) {
-	truncated := len(data) > PreviewLimit
-	if truncated {
-		data = data[:PreviewLimit]
-		// A preview may end in the middle of a UTF-8 sequence.
-		for i := len(data) - 1; i >= max(0, len(data)-utf8.UTFMax); i-- {
-			if utf8.RuneStart(data[i]) {
-				if !utf8.FullRune(data[i:]) {
-					data = data[:i]
-				}
-				break
-			}
-		}
-	}
-	if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
-		return "", false, errors.New("preview is only available for UTF-8 text")
-	}
-	return string(data), truncated, nil
+	return localfs.DecodePreview(out.Bytes())
 }
 
 // Download copies a remote file to a new local path, counting the bytes in
 // progress, which may be nil.
 func (c *Connection) Download(remotePath, localPath string, progress *Progress) (err error) {
-	dest, err := ExpandHome(localPath)
+	dest, err := localfs.ExpandHome(localPath)
 	if err != nil {
 		return err
 	}
@@ -143,11 +107,11 @@ func (c *Connection) Download(remotePath, localPath string, progress *Progress) 
 // Upload copies a local file into a remote folder, counting the bytes in
 // progress, which may be nil and learns the file's size once it is open.
 func (c *Connection) Upload(localPath, remoteDir string, progress *Progress) error {
-	src, err := ExpandHome(localPath)
+	src, err := localfs.ExpandHome(localPath)
 	if err != nil {
 		return err
 	}
-	file, info, err := openRegular(src)
+	file, info, err := localfs.OpenRegular(src)
 	if err != nil {
 		return err
 	}
@@ -167,49 +131,4 @@ func (c *Connection) Upload(localPath, remoteDir string, progress *Progress) err
 		return errors.Join(err, c.Files.Remove(tmp, false))
 	}
 	return nil
-}
-
-func openRegular(p string) (*os.File, os.FileInfo, error) {
-	file, err := os.OpenFile(p, os.O_RDONLY|openFlags, 0)
-	if err != nil {
-		return nil, nil, err
-	}
-	info, err := file.Stat()
-	if err != nil {
-		_ = file.Close()
-		return nil, nil, err
-	}
-	if !info.Mode().IsRegular() {
-		_ = file.Close()
-		return nil, nil, errors.New("select a regular local file")
-	}
-	return file, info, nil
-}
-
-// ReadLocalDir lists a local folder, folders first, up to 20,000 entries.
-func ReadLocalDir(dir string) ([]os.DirEntry, error) {
-	f, err := os.OpenFile(dir, os.O_RDONLY|dirFlags, 0)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-
-	const maxEntries = 20_000
-	entries, err := f.ReadDir(maxEntries + 1)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
-	}
-	if len(entries) > maxEntries {
-		return nil, errors.New("listing has more than 20,000 entries")
-	}
-	slices.SortFunc(entries, func(a, b os.DirEntry) int {
-		if a.IsDir() != b.IsDir() {
-			if a.IsDir() {
-				return -1
-			}
-			return 1
-		}
-		return strings.Compare(a.Name(), b.Name())
-	})
-	return entries, nil
 }

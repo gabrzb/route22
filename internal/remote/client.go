@@ -22,6 +22,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
+	"github.com/gabrzb/route22/internal/localfs"
 	"github.com/gabrzb/route22/internal/sftp"
 )
 
@@ -88,24 +89,12 @@ func parsePort(value string) (string, error) {
 	return strconv.FormatUint(port, 10), nil
 }
 
-// ExpandHome replaces a leading ~ with the user's home folder.
-func ExpandHome(p string) (string, error) {
-	if !strings.HasPrefix(p, "~") {
-		return p, nil
-	}
-	home, err := userHome()
-	if err != nil {
-		return "", err
-	}
-	return expandTilde(p, home), nil
-}
-
 // maxKeySize bounds a private key file; real keys take a few KiB.
 const maxKeySize = 1 << 20
 
 // readKey reads a private key file. The caller clears the bytes once parsed.
 func readKey(p string) ([]byte, error) {
-	file, _, err := openRegular(p)
+	file, _, err := localfs.OpenRegular(p)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +213,7 @@ func authMethod(ctx context.Context, o Options, l *login) (ssh.AuthMethod, io.Cl
 	offered := l.offered
 	switch {
 	case o.KeyPath != "":
-		p, err := ExpandHome(o.KeyPath)
+		p, err := localfs.ExpandHome(o.KeyPath)
 		if err != nil {
 			return nil, nil, err
 		}

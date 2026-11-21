@@ -7,7 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/localfs"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/filelist"
 	"github.com/gabrzb/route22/internal/tui/form"
@@ -50,7 +50,7 @@ func (m *Model) loadLocal(dir string) tea.Cmd {
 		if err != nil {
 			return localResult{err: err}
 		}
-		entries, err := remote.ReadLocalDir(absolute)
+		entries, err := localfs.ReadDir(absolute)
 		return localResult{dir: absolute, entries: entries, err: err}
 	}
 }
@@ -128,7 +128,7 @@ func (m *Model) localKey(key string) tea.Cmd {
 			l.busy = true
 			l.notice = notice{}
 			return func() tea.Msg {
-				content, truncated, err := remote.PreviewLocal(target)
+				content, truncated, err := localfs.Preview(target)
 				return localResult{title: entry.Name(), content: content, truncated: truncated, err: err}
 			}
 		}
@@ -147,7 +147,7 @@ func (m *Model) localKey(key string) tea.Cmd {
 func (m *Model) localGotoForm(value string) tea.Cmd {
 	return m.start(&form.Form{Title: "Go to local folder", Fields: []form.Field{form.Input("Local path", value, false)},
 		OnSubmit: form.OneValue(func(target string) (tea.Cmd, error) {
-			target, err := remote.ExpandHome(target)
+			target, err := localfs.ExpandHome(target)
 			if err != nil {
 				return nil, err
 			}

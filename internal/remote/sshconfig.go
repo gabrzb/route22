@@ -10,6 +10,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/gabrzb/route22/internal/localfs"
 )
 
 // sshConfig holds the parts of an OpenSSH client configuration that Route22
@@ -93,7 +95,7 @@ func (c *sshConfig) parse(r io.Reader, home string, patterns []string, depth int
 }
 
 func (c *sshConfig) include(pattern, home string, patterns []string, depth int) error {
-	pattern = expandTilde(pattern, home)
+	pattern = localfs.ExpandTilde(pattern, home)
 	if !filepath.IsAbs(pattern) {
 		pattern = filepath.Join(home, ".ssh", pattern)
 	}
@@ -218,14 +220,7 @@ func expandTokens(s string, tokens map[byte]string, home string) (string, error)
 		}
 		b.WriteString(value)
 	}
-	return expandTilde(b.String(), home), nil
-}
-
-func expandTilde(p, home string) string {
-	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
-		return filepath.Join(home, p[1:])
-	}
-	return p
+	return localfs.ExpandTilde(b.String(), home), nil
 }
 
 // localUser is the account name OpenSSH uses when nothing names a user.
