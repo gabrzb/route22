@@ -27,6 +27,10 @@ type shellPane struct {
 	screen *terminal.Screen // nil until the shell opens
 	unread bool             // output arrived while another terminal was shown
 	scroll int              // rows scrolled back into the history; 0 shows the live screen
+	// selection is the text selected with the mouse, shown until the next key or click.
+	selection *terminal.Selection
+	selecting bool   // the mouse button is still down
+	copied    string // text a remote program copied with OSC 52, not yet sent on
 }
 
 type shellOpened struct {
@@ -131,6 +135,7 @@ func (m *Model) finishShellOpen(msg shellOpened) tea.Cmd {
 	pane.screen = terminal.New(width, height, func(text string) {
 		_ = msg.stream.Send(text)
 	})
+	pane.screen.Clipboard = func(text string) { pane.copied = text }
 	msg.stream.Resize(width, height)
 	t.report("", nil)
 	return readShell(msg.id, pane, msg.stream)
@@ -150,11 +155,15 @@ func (m *Model) updateShell(msg shellOutput) tea.Cmd {
 	if len(msg.data) > 0 && (!t.showShell || msg.pane != t.shell()) {
 		msg.pane.unread = true
 	}
+	var copy tea.Cmd
+	if msg.pane.copied != "" {
+		copy, msg.pane.copied = tea.SetClipboard(msg.pane.copied), ""
+	}
 	if msg.err != nil {
 		m.finishShell(t, msg.pane, msg.err)
-		return nil
+		return copy
 	}
-	return readShell(msg.id, msg.pane, msg.stream)
+	return tea.Batch(copy, readShell(msg.id, msg.pane, msg.stream))
 }
 
 // finishShell removes a terminal that ended. The session keeps showing its
@@ -222,6 +231,7 @@ func (m *Model) shellKey(key tea.KeyPressMsg) tea.Cmd {
 	}
 	if screen := t.shell().screen; screen != nil && m.fitsTerminal() {
 		t.shell().scroll = 0 // typing returns to the live screen, as in any terminal
+		t.shell().selection = nil
 		m.sendShell(shellkeys.Encode(key.Key(), screen.ApplicationCursor))
 	}
 	return nil
@@ -320,7 +330,7 @@ func (m *Model) shellView(t *tab, rect image.Rectangle) string {
 	pane := t.shell()
 	screen, ready := "", pane.screen != nil
 	if ready {
-		screen = pane.screen.RenderScrolled(pane.scroll)
+		screen = pane.screen.RenderView(pane.scroll, pane.selection)
 	}
 	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, shellStatus(pane), screen, ready, m.activityIcon(), m.shellFocused())
 }

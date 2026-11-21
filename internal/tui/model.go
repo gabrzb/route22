@@ -3,6 +3,7 @@ package tui
 
 import (
 	"context"
+	"image"
 	"image/color"
 	"time"
 
@@ -76,6 +77,8 @@ type Model struct {
 	title          string
 	help           *viewport.Model
 	prefs          preferences
+	lastClick      time.Time   // when the terminal was last clicked, to tell double clicks
+	lastClickCell  image.Point // and where
 }
 
 func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Model, error) {
@@ -199,6 +202,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case tea.MouseClickMsg:
 		return m.mouseEvent(msg)
 	case tea.MouseWheelMsg:
+		return m.mouseEvent(msg)
+	case tea.MouseMotionMsg:
+		return m.mouseEvent(msg)
+	case tea.MouseReleaseMsg:
 		return m.mouseEvent(msg)
 	case tea.PasteMsg:
 		return m.paste(msg)
