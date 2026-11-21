@@ -131,6 +131,8 @@ The `route22/settings.sqlite` file lives in the user's configuration directory (
 
 ## Structure and checks
 
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how the packages fit together and how events flow.
+
 - `cmd/route22` starts the app.
 - `internal/tui` holds the app state, the screen layout and the keyboard and mouse handling.
   - `internal/tui/components` draws what appears on screen: panels, the sidebar, file panes, the session panel, dialogs, the footer, toasts and the launch animation. It receives plain data and never imports `internal/tui`.
@@ -139,6 +141,7 @@ The `route22/settings.sqlite` file lives in the user's configuration directory (
   - `internal/tui/filelist` formats size, date and permissions in the file pane columns.
   - `internal/tui/form` holds the state and keyboard handling of forms and confirmations. `internal/tui/components` draws them.
 - `internal/remote` handles the SSH transport, the shell and transfers.
+- `internal/localfs` reads local folders and files: listings, previews and `~` expansion.
 - `internal/sftp` implements the SFTP v3 operations the browser uses.
 - `internal/settings` stores profiles and preferences in SQLite.
 - `internal/keychain` keeps passwords and passphrases in the system keychain.
