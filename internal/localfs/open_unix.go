@@ -1,6 +1,6 @@
 //go:build !windows
 
-package remote
+package localfs
 
 import "golang.org/x/sys/unix"
 

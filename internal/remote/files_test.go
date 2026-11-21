@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/gabrzb/route22/internal/sftp"
+
+	"github.com/gabrzb/route22/internal/localfs"
 )
 
 func openSSHFiles(t *testing.T, dir string) *Connection {
@@ -117,7 +119,7 @@ func TestSFTPFileWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	preview, truncated, err := c.Preview(remotePath)
-	if err != nil || !truncated || len(preview) > PreviewLimit || !strings.HasPrefix(content, preview) {
+	if err != nil || !truncated || len(preview) > localfs.PreviewLimit || !strings.HasPrefix(content, preview) {
 		t.Fatalf("unexpected preview: %d bytes, truncated=%v, error=%v", len(preview), truncated, err)
 	}
 	dest := filepath.Join(local, "download.txt")
