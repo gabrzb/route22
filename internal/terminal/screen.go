@@ -25,6 +25,9 @@ type Screen struct {
 	wrap, hidden                      bool
 	ApplicationCursor, BracketedPaste bool
 	reply                             func(string)
+	// Clipboard receives text a remote program copies with OSC 52, such as a
+	// yank in vim or tmux. Reading the clipboard is never allowed.
+	Clipboard func(string)
 	// history holds the rows that scrolled off the top of the main screen,
 	// oldest first. pushed counts every row ever added, including dropped ones.
 	history []uv.Line
@@ -168,6 +171,10 @@ func (s *Screen) escape(cmd ansi.Cmd) {
 }
 
 func (s *Screen) osc(cmd int, data []byte) {
+	if cmd == 52 {
+		s.copyRequest(data)
+		return
+	}
 	if cmd != 0 && cmd != 2 {
 		return
 	}
@@ -365,22 +372,40 @@ func (s *Screen) Pushed() int { return s.pushed }
 
 // RenderScrolled renders the screen moved back by offset rows into the
 // history. An offset of 0 renders the live screen.
-func (s *Screen) RenderScrolled(offset int) string {
+func (s *Screen) RenderScrolled(offset int) string { return s.RenderView(offset, nil) }
+
+// RenderView renders the screen moved back by offset rows, with the cells of
+// sel, when set, in reverse video.
+func (s *Screen) RenderView(offset int, sel *Selection) string {
 	offset = min(max(0, offset), s.History())
-	if offset == 0 {
+	if offset == 0 && sel == nil {
 		return s.Render()
 	}
 	width, height := s.grid.Width(), s.grid.Height()
 	view := uv.NewBuffer(width, height)
 	for y := range height {
-		var row uv.Line
-		if i := len(s.history) - offset + y; i < len(s.history) {
-			row = s.history[i]
-		} else {
-			row = s.grid.Lines[i-len(s.history)]
-		}
+		row := s.viewLine(offset, y)
 		// Rows kept before a resize may be narrower or wider than the screen.
 		copy(view.Lines[y], row[:min(len(row), width)])
+		if sel == nil {
+			continue
+		}
+		for x := range view.Lines[y] {
+			if sel.Contains(x, y) {
+				view.Lines[y][x].Style.Attrs ^= uv.AttrReverse
+			}
+		}
 	}
 	return view.Render()
+}
+
+// viewLine is row y of the screen moved back by offset rows into the history.
+func (s *Screen) viewLine(offset, y int) uv.Line {
+	offset = min(max(0, offset), s.History())
+	if i := len(s.history) - offset + y; i < len(s.history) {
+		return s.history[i]
+	} else if y := i - len(s.history); y >= 0 && y < s.grid.Height() {
+		return s.grid.Lines[y]
+	}
+	return nil
 }
