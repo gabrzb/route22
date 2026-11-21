@@ -1,11 +1,129 @@
 package tui
 
-import "time"
+import (
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/gabrzb/route22/internal/settings"
+	"github.com/gabrzb/route22/internal/terminal"
+	"github.com/gabrzb/route22/internal/tui/form"
+)
 
 // preferences are the app's own settings, the same for every server.
 type preferences struct {
 	reconnect bool          // reconnect by itself when a connection drops
 	keepalive time.Duration // overrides ServerAliveInterval when not 0; negative turns it off
+	history   int           // rows each terminal keeps after they scroll off
 }
 
-var defaultPreferences = preferences{reconnect: true}
+var defaultPreferences = preferences{reconnect: true, history: terminal.HistoryLimit}
+
+const (
+	minHistory = 100
+	maxHistory = 100_000
+)
+
+// loadPreferences reads the saved preferences, keeping the default of any
+// that is missing or no longer valid.
+func loadPreferences(store *settings.Store) (preferences, error) {
+	p := defaultPreferences
+	values := map[string]string{}
+	for _, key := range []string{"reconnect", "keepalive", "history"} {
+		value, err := store.Setting(key)
+		if err != nil {
+			return p, err
+		}
+		values[key] = value
+	}
+	if v := values["reconnect"]; v != "" {
+		p.reconnect = v == "1"
+	}
+	if keepalive, err := parseKeepalive(values["keepalive"]); err == nil {
+		p.keepalive = keepalive
+	}
+	if rows, err := strconv.Atoi(values["history"]); err == nil && rows >= minHistory && rows <= maxHistory {
+		p.history = rows
+	}
+	return p, nil
+}
+
+func (p preferences) save(store *settings.Store) error {
+	reconnect := "0"
+	if p.reconnect {
+		reconnect = "1"
+	}
+	return errors.Join(
+		store.SaveSetting("reconnect", reconnect),
+		store.SaveSetting("keepalive", keepaliveField(p.keepalive)),
+		store.SaveSetting("history", strconv.Itoa(p.history)),
+	)
+}
+
+// keepaliveField shows the keepalive the way it is typed: empty to follow
+// ~/.ssh/config, 0 to turn it off, or seconds.
+func keepaliveField(d time.Duration) string {
+	switch {
+	case d == 0:
+		return ""
+	case d < 0:
+		return "0"
+	}
+	return strconv.Itoa(int(d / time.Second))
+}
+
+func parseKeepalive(value string) (time.Duration, error) {
+	if value == "" {
+		return 0, nil
+	}
+	seconds, err := strconv.Atoi(value)
+	if err != nil || seconds < 0 || seconds > 3600 {
+		return 0, errors.New("enter the keepalive in seconds, from 0 to 3600, or leave it empty")
+	}
+	if seconds == 0 {
+		return -1, nil
+	}
+	return time.Duration(seconds) * time.Second, nil
+}
+
+func (m *Model) preferencesForm() tea.Cmd {
+	p := m.prefs
+	return m.start(&form.Form{
+		Title:       "Preferences",
+		SubmitLabel: "Save",
+		Fields: []form.Field{
+			form.Input("Terminal history", strconv.Itoa(p.history), false).WithPlaceholder("Rows, 100 to 100000"),
+			form.Input("Keepalive (seconds)", keepaliveField(p.keepalive), false).WithPlaceholder("~/.ssh/config or 15; 0 turns it off"),
+			form.Checkbox("Reconnect automatically", p.reconnect),
+		},
+		OnSubmit: func(values []string) (tea.Cmd, error) {
+			rows, err := strconv.Atoi(strings.TrimSpace(values[0]))
+			if err != nil || rows < minHistory || rows > maxHistory {
+				return nil, errors.New("enter a terminal history from 100 to 100000 rows")
+			}
+			keepalive, err := parseKeepalive(strings.TrimSpace(values[1]))
+			if err != nil {
+				return nil, err
+			}
+			next := preferences{history: rows, keepalive: keepalive, reconnect: values[2] != ""}
+			if m.store != nil {
+				if err := next.save(m.store); err != nil {
+					return nil, err
+				}
+			}
+			m.prefs = next
+			for _, t := range m.tabs {
+				for _, pane := range t.shells {
+					if pane.screen != nil {
+						pane.screen.SetHistoryLimit(rows)
+					}
+				}
+			}
+			m.settingsNotice = newNotice("Preferences saved; the keepalive applies to new connections", nil)
+			return nil, nil
+		},
+	})
+}

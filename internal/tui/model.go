@@ -90,7 +90,11 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 	if err != nil {
 		return nil, err
 	}
-	m := &Model{ctx: ctx, store: store, secrets: secrets, width: 80, height: 24, prefs: defaultPreferences}
+	prefs, err := loadPreferences(store)
+	if err != nil {
+		return nil, err
+	}
+	m := &Model{ctx: ctx, store: store, secrets: secrets, width: 80, height: 24, prefs: prefs}
 	for _, session := range sessions {
 		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
 	}

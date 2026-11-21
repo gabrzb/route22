@@ -27,6 +27,7 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("Ctrl+] 1-9", "Go to a terminal by its number"),
 		components.Shortcut("Ctrl+] x", "Close the terminal, after confirming"),
 		components.Shortcut("Ctrl+] [", "Scroll back with ↑ ↓ PgUp PgDn Home; Esc returns"),
+		components.Shortcut("Ctrl+] /", "Search the history; n / N go to older / newer matches"),
 		components.Shortcut("Wheel", "Scroll back through the terminal's history"),
 		components.Shortcut("Drag / double click", "Copy the selected text / a word"),
 		components.Shortcut("Ctrl+] Ctrl+]", "Send Ctrl+] to the remote program"),
@@ -52,7 +53,7 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("↑ ↓ / Esc", "Scroll the preview or help / close"),
 		components.Shortcut("Space", "Check or uncheck Save password"),
 		components.Shortcut("F1", "Open help while editing"),
-		components.Shortcut("t / q", "Themes / quit, after confirming"),
+		components.Shortcut("t / o / q", "Themes / preferences / quit, after confirming"),
 	}},
 	{Title: "Themes", Bindings: []key.Binding{
 		components.Shortcut("↑ ↓", "Preview the theme on the whole screen"),

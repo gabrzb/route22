@@ -49,6 +49,7 @@ To install it from source, run `go install github.com/gabrzb/route22/cmd/route22
 | `d` / `u` | Download / upload a file |
 | `F2` / `Delete` | Rename / delete an item |
 | `t` | Open the theme manager |
+| `o` | Open the preferences: terminal history (100 to 100,000 rows), keepalive interval and automatic reconnection |
 | `?` / `q` | Show shortcuts / quit, after confirming. `Ctrl+C` quits at once |
 
 In the sidebar, `●` marks a connected session, `◌` a connection in progress and `○` a disconnected session. Use `↑` and `↓` or click to select a session. Tabs are restored disconnected when the app reopens. Press `Enter` or select **Reconnect** to use an inactive tab's saved details. If needed, the app asks only for the password or passphrase. On a connected tab, `Enter` opens or resumes the SSH terminal over the already authenticated channel. On the session screen, press `→` to focus the actions, use `↑` and `↓`, and press `Enter` to run the selected action. The **Alias** field comes first when creating or editing. Changing only the alias keeps the connection open. Changing the host, port, user or key closes the current connection on save. In the file panes, the mouse selects items and the wheel scrolls the list. Size, modification date and octal permissions appear in columns as the pane width allows, in that order of priority. Dates follow `ls`: the time for the last six months and the year for older dates. In narrow panes, the selected item's size and permissions appear on the details line. A folder's size is the directory entry size reported by the file system.
@@ -76,10 +77,11 @@ Inside a terminal, the remote program receives every key except `Ctrl+]`, which 
 | `Ctrl+]` `1`…`9` | Show a terminal by its number |
 | `Ctrl+]` `x` | Close the terminal, after confirming |
 | `Ctrl+]` `[` | Scroll back through the history with `↑ ↓ PgUp PgDn Home`; `Esc` returns to the live screen |
+| `Ctrl+]` `/` | Search the history and the screen, ignoring case; `n` / `N` show the older / newer match |
 | `Ctrl+]` `Esc` | Return to the session, keeping the terminals open |
 | `Ctrl+]` `Ctrl+]` | Send `Ctrl+]` to the remote program |
 
-Each terminal keeps the last 1,000 rows that scrolled off its screen. Scroll back with the mouse wheel or `Ctrl+]` `[`; the tab bar shows how far, the view stays still while new output arrives, and typing returns to the live screen. Full-screen programs such as `vim` and `htop` draw on the alternate screen, which keeps no history, as in any terminal.
+Each terminal keeps the last 1,000 rows that scrolled off its screen, or as many as **Terminal history** says in the preferences. Scroll back with the mouse wheel or `Ctrl+]` `[`; the tab bar shows how far, the view stays still while new output arrives, and typing returns to the live screen. Full-screen programs such as `vim` and `htop` draw on the alternate screen, which keeps no history, as in any terminal.
 
 Drag the mouse over a terminal to select text; releasing the button copies it, and a double click copies a word. Copying uses OSC 52, so it reaches the clipboard of the terminal Route22 runs in, even through tmux or another SSH session, as long as that terminal allows it (most do; some, such as tmux, need `set-clipboard on`). Remote programs can copy the same way, as `vim` and `tmux` do when they yank, but they can never read the clipboard.
 

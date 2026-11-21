@@ -45,12 +45,16 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 	if m.shellFocused() {
 		if m.shellCommand {
 			return []key.Binding{components.Shortcut("c", "New"), components.Shortcut("← →", "Switch"), components.Shortcut("1-9", "Go to"),
-				components.Shortcut("x", "Close"), components.Shortcut("[", "Scroll"), components.Shortcut("Esc", "Session"),
+				components.Shortcut("x", "Close"), components.Shortcut("[", "Scroll"), components.Shortcut("/", "Search"), components.Shortcut("Esc", "Session"),
 				components.Shortcut("Ctrl+]", "Send Ctrl+]")}, ""
 		}
 		if m.shellScrolling {
-			return []key.Binding{components.Shortcut("↑ ↓", "Scroll"), components.Shortcut("PgUp PgDn", "Page"),
-				components.Shortcut("Home", "Oldest"), components.Shortcut("Esc", "Live screen")}, ""
+			bindings := []key.Binding{components.Shortcut("↑ ↓", "Scroll"), components.Shortcut("PgUp PgDn", "Page"),
+				components.Shortcut("Home", "Oldest"), components.Shortcut("Esc", "Live screen")}
+			if m.current().shell().search != "" {
+				bindings = append([]key.Binding{components.Shortcut("n N", "Older / newer match")}, bindings...)
+			}
+			return bindings, ""
 		}
 		return []key.Binding{components.Shortcut("Ctrl+]", "Terminal commands")}, ""
 	}

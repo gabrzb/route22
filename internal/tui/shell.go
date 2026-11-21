@@ -6,6 +6,7 @@ import (
 	"image"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -31,6 +32,8 @@ type shellPane struct {
 	selection *terminal.Selection
 	selecting bool   // the mouse button is still down
 	copied    string // text a remote program copied with OSC 52, not yet sent on
+	search    string // what Ctrl+] / looks for, while its match is shown
+	match     terminal.Match
 }
 
 type shellOpened struct {
@@ -136,6 +139,9 @@ func (m *Model) finishShellOpen(msg shellOpened) tea.Cmd {
 		_ = msg.stream.Send(text)
 	})
 	pane.screen.Clipboard = func(text string) { pane.copied = text }
+	if m.prefs.history > 0 {
+		pane.screen.SetHistoryLimit(m.prefs.history)
+	}
 	msg.stream.Resize(width, height)
 	t.report("", nil)
 	return readShell(msg.id, pane, msg.stream)
@@ -252,6 +258,10 @@ func (m *Model) shellCommandKey(t *tab, key string) tea.Cmd {
 	case "[":
 		if pane := t.shell(); pane.screen != nil && pane.screen.History() > 0 {
 			m.shellScrolling = true
+		}
+	case "/":
+		if pane := t.shell(); pane.screen != nil {
+			return m.searchForm(pane)
 		}
 	case "x":
 		return m.confirmCloseShell(t, t.shell())
@@ -377,8 +387,15 @@ func (m *Model) scrollKey(pane *shellPane, key string) bool {
 		pane.scroll = max(0, pane.scroll-max(1, page-1))
 	case "home":
 		pane.scroll = history
+	case "n", "N":
+		if pane.search == "" {
+			m.shellScrolling = false
+			return false
+		}
+		m.findNext(pane, key == "n")
 	case "end", "esc", "q":
 		pane.scroll, m.shellScrolling = 0, false
+		pane.search, pane.selection = "", nil
 	default:
 		m.shellScrolling = false
 		return false
@@ -397,4 +414,33 @@ func (m *Model) scrollWheel(up bool) {
 	} else {
 		pane.scroll = max(0, pane.scroll-3)
 	}
+}
+
+// searchForm asks what to look for in the terminal's history and screen.
+func (m *Model) searchForm(pane *shellPane) tea.Cmd {
+	return m.start(&form.Form{Title: "Search the terminal", SubmitLabel: "Search",
+		Fields: []form.Field{form.Input("Text", pane.search, false)},
+		OnSubmit: form.OneValue(func(query string) (tea.Cmd, error) {
+			pane.search = query
+			pane.match = terminal.Match{Row: pane.screen.Rows()}
+			if !m.findNext(pane, true) {
+				pane.search = ""
+				return nil, fmt.Errorf("%q is not in the terminal", query)
+			}
+			return nil, nil
+		})})
+}
+
+// findNext shows the next match of the pane's search, older when backward,
+// and keeps the terminal scrolling so n and N move between matches.
+func (m *Model) findNext(pane *shellPane, backward bool) bool {
+	match, ok := pane.screen.Search(pane.search, pane.match.Row, backward)
+	if !ok {
+		m.settingsNotice = newNotice("No more matches for "+strconv.Quote(pane.search), nil)
+		return false
+	}
+	offset, sel := pane.screen.Reveal(match)
+	pane.match, pane.scroll, pane.selection = match, offset, &sel
+	m.shellScrolling = true
+	return true
 }

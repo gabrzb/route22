@@ -30,19 +30,21 @@ type Screen struct {
 	Clipboard func(string)
 	// history holds the rows that scrolled off the top of the main screen,
 	// oldest first. pushed counts every row ever added, including dropped ones.
-	history []uv.Line
-	pushed  int
-	title   string
+	history      []uv.Line
+	pushed       int
+	historyLimit int
+	title        string
 }
 
 // titleLimit is how many runes of a window title a screen keeps.
 const titleLimit = 256
 
-// HistoryLimit is how many rows a screen keeps after they scroll off.
+// HistoryLimit is how many rows a screen keeps after they scroll off, unless
+// SetHistoryLimit changes it.
 const HistoryLimit = 1000
 
 func New(width, height int, reply func(string)) *Screen {
-	s := &Screen{grid: uv.NewBuffer(width, height), bottom: height, parser: ansi.NewParser(), reply: reply}
+	s := &Screen{grid: uv.NewBuffer(width, height), bottom: height, parser: ansi.NewParser(), reply: reply, historyLimit: HistoryLimit}
 	s.parser.SetHandler(ansi.Handler{
 		Print: s.print, Execute: s.execute, HandleCsi: s.csi, HandleEsc: s.escape, HandleOsc: s.osc,
 	})
@@ -352,7 +354,16 @@ func (s *Screen) keep(rows []uv.Line) {
 		s.history = append(s.history, slices.Clone(row))
 	}
 	s.pushed += len(rows)
-	if extra := len(s.history) - HistoryLimit; extra > 0 {
+	if extra := len(s.history) - s.historyLimit; extra > 0 {
+		s.history = slices.Delete(s.history, 0, extra)
+	}
+}
+
+// SetHistoryLimit changes how many rows the history keeps, dropping the
+// oldest when it shrinks.
+func (s *Screen) SetHistoryLimit(rows int) {
+	s.historyLimit = max(0, rows)
+	if extra := len(s.history) - s.historyLimit; extra > 0 {
 		s.history = slices.Delete(s.history, 0, extra)
 	}
 }
