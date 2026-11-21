@@ -40,9 +40,6 @@ func (m *Model) editTheme() tea.Cmd {
 	})
 }
 
-// closeThemeEditor leaves the editor, back to the theme manager.
-func (m *Model) closeThemeEditor() { m.themeEditor = nil }
-
 func (m *Model) themeEditorKey(key string) tea.Cmd {
 	e := m.themeEditor
 	if cursor, ok := moveCursor(key, e.cursor, len(theme.Tokens), components.ListRows(m.layout().main, components.ShortListTop)); ok {
@@ -72,12 +69,12 @@ func (m *Model) themeEditorKey(key string) tea.Cmd {
 		m.settingsNotice = newNotice("Saved "+saved.Name, nil)
 	case "esc":
 		if !e.modified {
-			m.closeThemeEditor()
+			m.themeEditor = nil
 			return nil
 		}
 		return m.start(&form.Form{Title: "Discard the changes to " + e.draft.Name,
 			OnSubmit: func([]string) (tea.Cmd, error) {
-				m.closeThemeEditor()
+				m.themeEditor = nil
 				return nil, nil
 			}})
 	}

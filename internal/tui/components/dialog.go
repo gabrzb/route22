@@ -3,6 +3,7 @@ package components
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -32,7 +33,6 @@ func FormBody(p theme.Palette, f *form.Form, width, rows int) (lines []string, f
 	}
 	lines = []string{Heading(p, title, true)}
 	lines = append(lines, formDetails(f.Details, width, rows-len(lines))...)
-	owner := map[int]int{}
 	fieldHeight := 1
 	if !form.Inline(width) {
 		fieldHeight = 2
@@ -44,6 +44,7 @@ func FormBody(p theme.Palette, f *form.Form, width, rows int) (lines []string, f
 	if !f.IsConfirmation() && rows-len(lines)-errorRows-1 >= len(f.Fields)*fieldHeight {
 		lines = append(lines, "")
 	}
+	fieldAt = slices.Repeat([]int{-1}, len(lines))
 	if !f.IsConfirmation() {
 		visible := (rows - len(lines) - errorRows) / fieldHeight
 		fieldIndex := min(f.Focus(), len(f.Fields)-1)
@@ -61,23 +62,16 @@ func FormBody(p theme.Palette, f *form.Form, width, rows int) (lines []string, f
 			if fieldHeight == 1 {
 				pad := strings.Repeat(" ", max(1, form.LabelWidth-ansi.StringWidth(label)))
 				lines = append(lines, style.Render(label)+pad+field.View())
-				owner[len(lines)-1] = i
+				fieldAt = append(fieldAt, i)
 			} else {
 				lines = append(lines, style.Render(label), "  "+field.View())
-				owner[len(lines)-2], owner[len(lines)-1] = i, i
+				fieldAt = append(fieldAt, i, i)
 			}
 		}
 	}
 	if f.Err != nil {
 		lines = append(lines, theme.Style(p.Error).Bold(true).Render(SafeLine(f.Err.Error())))
-	}
-	fieldAt = make([]int, len(lines))
-	for line := range fieldAt {
-		if field, ok := owner[line]; ok {
-			fieldAt[line] = field
-		} else {
-			fieldAt[line] = -1
-		}
+		fieldAt = append(fieldAt, -1)
 	}
 	return lines, fieldAt
 }

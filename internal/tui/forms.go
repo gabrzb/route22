@@ -73,8 +73,7 @@ func (m *Model) credentialForm(t *tab, label string, forward *remote.Forward) te
 				return nil, errors.New("fill in the field")
 			}
 			o := connectionOptions(t.profile)
-			o.Secret = values[0]
-			o.PromptForPassword = true // ask again if this one is refused too
+			o.Secret = values[0] // PromptForPassword asks again if this one is refused too
 			remember := len(values) > 1 && values[1] != ""
 			return m.connect(o, t.profile, t, forward, remember), nil
 		},

@@ -83,28 +83,30 @@ func (m *Model) activityIcon() string {
 	return "◌"
 }
 
-func (m *Model) sessionIcon(t *tab) string {
+func (t *tab) state() components.SessionState {
 	switch {
 	case t.conn != nil:
-		return "●"
+		return components.Connected
 	case t.busy:
-		return m.activityIcon()
-	default:
-		return "○"
+		return components.Connecting
 	}
+	return components.Disconnected
+}
+
+func (m *Model) sessionIcon(t *tab) string {
+	switch t.state() {
+	case components.Connected:
+		return "●"
+	case components.Connecting:
+		return m.activityIcon()
+	}
+	return "○"
 }
 
 func (m *Model) sidebarView(rect image.Rectangle) string {
 	items := make([]components.SidebarItem, len(m.tabs))
 	for i, t := range m.tabs {
-		state := components.Disconnected
-		switch {
-		case t.conn != nil:
-			state = components.Connected
-		case t.busy:
-			state = components.Connecting
-		}
-		items[i] = components.SidebarItem{Icon: m.sessionIcon(t), State: state, Name: t.name, Tunnel: t.tunnel != nil}
+		items[i] = components.SidebarItem{Icon: m.sessionIcon(t), State: t.state(), Name: t.name, Tunnel: t.tunnel != nil}
 	}
 	return components.Sidebar(m.colors(), rect, items, m.active, m.focus == sessionPane && !m.hasOverlay())
 }

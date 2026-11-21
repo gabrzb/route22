@@ -59,17 +59,18 @@ func TestUnsetTokensInheritFromTheirParents(t *testing.T) {
 
 }
 
-func TestEveryTokenHasAKnownGroupAndAnEarlierParent(t *testing.T) {
+func TestGroupsAreContiguousAndParentsComeFirst(t *testing.T) {
 	seen := map[string]bool{}
-	groups := map[string]bool{}
-	for _, g := range Groups {
-		groups[g] = true
-	}
+	// The editor starts a heading whenever the group changes.
+	closed := map[string]bool{}
 	var p Palette
 	fields := map[any]string{}
-	for _, token := range Tokens {
-		if !groups[token.Group] {
-			t.Fatalf("%s has unknown group %q", token.Name, token.Group)
+	for i, token := range Tokens {
+		if token.Group == "" || closed[token.Group] {
+			t.Fatalf("%s has an empty group or one that already ended: %q", token.Name, token.Group)
+		}
+		if i > 0 && Tokens[i-1].Group != token.Group {
+			closed[Tokens[i-1].Group] = true
 		}
 		if token.Parent != "" && !seen[token.Parent] {
 			t.Fatalf("%s comes before its parent %s", token.Name, token.Parent)
