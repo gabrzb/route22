@@ -83,6 +83,13 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	}
 	point := image.Pt(mouse.X, mouse.Y)
 	l := m.layout()
+	switch msg.(type) {
+	case tea.MouseMotionMsg:
+		m.extendSelection(point)
+		return nil
+	case tea.MouseReleaseMsg:
+		return m.finishSelection()
+	}
 	var panel image.Rectangle
 	var cursor *int
 	count, first := 0, components.FileListTop
@@ -101,9 +108,15 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		if _, click := msg.(tea.MouseClickMsg); click && point.In(l.main) {
 			shown := m.shellFocused() // the bar as drawn before this click
 			m.focus = shellFocus
+			if cell, ok := m.terminalCell(point); ok {
+				return m.startSelection(cell)
+			}
 			return m.shellTabClick(l.main, point, shown)
 		}
 		if wheel, ok := msg.(tea.MouseWheelMsg); ok && point.In(l.main) {
+			if pane := m.current().shell(); pane != nil {
+				pane.selection = nil
+			}
 			m.scrollWheel(wheel.Button == tea.MouseWheelUp)
 		}
 	case !m.browsing() && point.In(l.main):

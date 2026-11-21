@@ -81,6 +81,8 @@ Inside a terminal, the remote program receives every key except `Ctrl+]`, which 
 
 Each terminal keeps the last 1,000 rows that scrolled off its screen. Scroll back with the mouse wheel or `Ctrl+]` `[`; the tab bar shows how far, the view stays still while new output arrives, and typing returns to the live screen. Full-screen programs such as `vim` and `htop` draw on the alternate screen, which keeps no history, as in any terminal.
 
+Drag the mouse over a terminal to select text; releasing the button copies it, and a double click copies a word. Copying uses OSC 52, so it reaches the clipboard of the terminal Route22 runs in, even through tmux or another SSH session, as long as that terminal allows it (most do; some, such as tmux, need `set-clipboard on`). Remote programs can copy the same way, as `vim` and `tmux` do when they yank, but they can never read the clipboard.
+
 Running `exit` closes only that terminal, and the next one is shown. After the last terminal closes, the session screen returns. Disconnecting closes every terminal. OpenSSH allows 10 sessions per connection by default (`MaxSessions`), and SFTP takes one; if the server refuses another terminal, the notice says so.
 
 ## Local TCP tunnel

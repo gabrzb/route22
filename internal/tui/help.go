@@ -28,6 +28,7 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("Ctrl+] x", "Close the terminal, after confirming"),
 		components.Shortcut("Ctrl+] [", "Scroll back with ↑ ↓ PgUp PgDn Home; Esc returns"),
 		components.Shortcut("Wheel", "Scroll back through the terminal's history"),
+		components.Shortcut("Drag / double click", "Copy the selected text / a word"),
 		components.Shortcut("Ctrl+] Ctrl+]", "Send Ctrl+] to the remote program"),
 		components.Shortcut("Click", "Switch tabs, or open a terminal with +"),
 	}},
