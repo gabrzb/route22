@@ -5,6 +5,7 @@ import (
 	"io"
 	"runtime/debug"
 
+	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui"
 )
 
@@ -44,23 +45,31 @@ func currentVersion() string {
 }
 
 const usage = `Usage: route22 [--version | --help]
+       route22 [-p port] [-l user] [-i key] [ssh://][user@]host[:port]
+       route22 <saved alias>
 
-A terminal SSH and SFTP client. Run it without arguments to open it.
+A terminal SSH and SFTP client. Run it without arguments to open it, or
+with a destination to open it and connect: a saved session with the same
+alias or destination is reused, and a new one is saved otherwise.
 `
 
 // command handles the command line. handled is true when it printed something
-// and the app should not open.
-func command(args []string, out io.Writer) (handled bool, err error) {
+// and the app should not open; otherwise dest, when set, is where to connect.
+func command(args []string, out io.Writer) (handled bool, dest *settings.Profile, err error) {
 	switch {
 	case len(args) == 0:
-		return false, nil
+		return false, nil, nil
 	case len(args) == 1 && (args[0] == "--version" || args[0] == "-v"):
 		fmt.Fprintln(out, tui.AppName, currentVersion())
-		return true, nil
+		return true, nil, nil
 	case len(args) == 1 && (args[0] == "--help" || args[0] == "-h"):
 		fmt.Fprint(out, usage)
-		return true, nil
+		return true, nil, nil
 	default:
-		return true, fmt.Errorf("unknown argument %q; run route22 --help", args[0])
+		p, err := parseDestination(args)
+		if err != nil {
+			return true, nil, err
+		}
+		return false, &p, nil
 	}
 }

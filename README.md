@@ -20,6 +20,17 @@ To install it from source, run `go install github.com/gabrzb/route22/cmd/route22
 
 `route22 --version` prints the version, and `route22 --help` lists the options.
 
+Give a destination to open the app and connect at once, as with `ssh`:
+
+```sh
+route22 deploy@example.com
+route22 ssh://deploy@example.com:2222
+route22 -p 2222 -l deploy -i ~/.ssh/id_deploy example.com
+route22 prod            # a saved session or server with the alias prod
+```
+
+A session with the same alias, or the same host, port and user, is reused. Otherwise the destination becomes a new saved session. Route22 does not run remote commands, so only one destination is accepted.
+
 ## Connections and files
 
 | Shortcut | Action |
