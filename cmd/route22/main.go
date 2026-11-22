@@ -16,7 +16,8 @@ import (
 )
 
 func run() error {
-	if handled, err := command(os.Args[1:], os.Stdout); handled {
+	handled, dest, err := command(os.Args[1:], os.Stdout)
+	if handled {
 		return err
 	}
 	if !term.IsTerminal(os.Stdin.Fd()) || !term.IsTerminal(os.Stdout.Fd()) {
@@ -36,6 +37,9 @@ func run() error {
 	model, err := tui.New(ctx, store, keychain.System{})
 	if err != nil {
 		return fmt.Errorf("load settings: %w", err)
+	}
+	if dest != nil {
+		model.OpenOnStart(*dest)
 	}
 	_, err = tea.NewProgram(model, tea.WithContext(ctx)).Run()
 	return err

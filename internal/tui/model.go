@@ -5,6 +5,7 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/spinner"
@@ -77,8 +78,9 @@ type Model struct {
 	title          string
 	help           *viewport.Model
 	prefs          preferences
-	lastClick      time.Time   // when the terminal was last clicked, to tell double clicks
-	lastClickCell  image.Point // and where
+	lastClick      time.Time         // when the terminal was last clicked, to tell double clicks
+	lastClickCell  image.Point       // and where
+	open           *settings.Profile // where to connect once the app starts
 }
 
 func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Model, error) {
@@ -106,10 +108,51 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 
 func (m *Model) Init() tea.Cmd {
 	m.launchFrame = 1
+	cmds := []tea.Cmd{nextLaunchFrame()}
 	if m.currentTheme().FollowsBackground() {
-		return tea.Batch(nextLaunchFrame(), tea.RequestBackgroundColor)
+		cmds = append(cmds, tea.RequestBackgroundColor)
 	}
-	return nextLaunchFrame()
+	if m.open != nil {
+		cmds = append(cmds, m.openDestination(*m.open))
+		m.open = nil
+	}
+	return tea.Batch(cmds...)
+}
+
+// OpenOnStart makes the app connect to dest as it starts, as the command line asks.
+func (m *Model) OpenOnStart(dest settings.Profile) { m.open = &dest }
+
+// openDestination connects to dest, reusing the session it names: by alias
+// when only a name was given, or by host, port and user. A saved server with
+// that alias gets a session; anything else becomes a new saved session.
+func (m *Model) openDestination(dest settings.Profile) tea.Cmd {
+	onlyName := dest.Port == "" && dest.User == "" && dest.KeyPath == ""
+	same := func(p settings.Profile) bool {
+		if onlyName && p.Alias != "" && strings.EqualFold(p.Alias, dest.Host) {
+			return true
+		}
+		return p.Host == dest.Host && p.Port == dest.Port && p.User == dest.User &&
+			(dest.KeyPath == "" || p.KeyPath == dest.KeyPath)
+	}
+	for i, t := range m.tabs {
+		if same(t.profile) {
+			m.active = i
+			return m.resumeSession(t)
+		}
+	}
+	m.loadProfiles()
+	for _, p := range m.profiles {
+		if same(p) {
+			dest = p
+			break
+		}
+	}
+	t, err := m.addSession(dest)
+	if err != nil {
+		m.reportSettings(err)
+		return nil
+	}
+	return m.resumeSession(t)
 }
 
 func (m *Model) current() *tab {
