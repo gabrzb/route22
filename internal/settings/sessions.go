@@ -6,7 +6,7 @@ import (
 )
 
 func (s *Store) Sessions() ([]Session, error) {
-	rows, err := s.db.Query("SELECT id, host, port, username, key_path, alias FROM sessions ORDER BY id")
+	rows, err := s.db.Query("SELECT id, " + profileColumns + " FROM sessions ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -14,7 +14,7 @@ func (s *Store) Sessions() ([]Session, error) {
 	var sessions []Session
 	for rows.Next() {
 		var session Session
-		if err := rows.Scan(&session.ID, &session.Host, &session.Port, &session.User, &session.KeyPath, &session.Alias); err != nil {
+		if err := rows.Scan(append([]any{&session.ID}, session.pointers()...)...); err != nil {
 			return nil, err
 		}
 		sessions = append(sessions, session)
@@ -23,8 +23,7 @@ func (s *Store) Sessions() ([]Session, error) {
 }
 
 func (s *Store) AddSession(p Profile) (int64, error) {
-	result, err := s.db.Exec(`INSERT INTO sessions (host, port, username, key_path, alias)
-		VALUES (?, ?, ?, ?, ?)`, p.Host, p.Port, p.User, p.KeyPath, p.Alias)
+	result, err := s.db.Exec("INSERT INTO sessions ("+profileColumns+") VALUES ("+profilePlaceholders+")", p.values()...)
 	if err != nil {
 		return 0, err
 	}
@@ -34,8 +33,7 @@ func (s *Store) AddSession(p Profile) (int64, error) {
 // UpdateSession saves the tab and its saved server profile atomically.
 func (s *Store) UpdateSession(session Session, previous Profile) error {
 	return inTx(s.db, func(tx *sql.Tx) error {
-		result, err := tx.Exec("UPDATE sessions SET host = ?, port = ?, username = ?, key_path = ?, alias = ? WHERE id = ?",
-			session.Host, session.Port, session.User, session.KeyPath, session.Alias, session.ID)
+		result, err := tx.Exec("UPDATE sessions SET "+profileAssignments+" WHERE id = ?", append(session.values(), session.ID)...)
 		if err := requireSession(result, err); err != nil {
 			return err
 		}

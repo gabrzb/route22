@@ -141,23 +141,25 @@ func TestDownArrowReachesTheSubmitButton(t *testing.T) {
 func TestClickingFormFields(t *testing.T) {
 	m := &Model{width: 80, height: 24, secrets: fakeSecrets{}}
 	m.connectForm(settings.Profile{Port: "22"})
-	click := func(text string) {
+	// clickIn clicks text on the first line that also has within, which may be "".
+	clickIn := func(within, text string) {
 		t.Helper()
 		for y, line := range strings.Split(ansi.Strip(m.View().Content), "\n") {
-			if before, _, found := strings.Cut(line, text); found {
+			if before, _, found := strings.Cut(line, text); found && strings.Contains(line, within) {
 				m.Update(tea.MouseClickMsg(tea.Mouse{X: ansi.StringWidth(before), Y: y, Button: tea.MouseLeft}))
 				return
 			}
 		}
 		t.Fatalf("%q is not on screen", text)
 	}
+	click := func(text string) { t.Helper(); clickIn("", text) }
 	save := len(m.form.Fields) - 1
 
 	click("Save password")
 	if m.form.Fields[save].Checked() || m.form.Focus() != save {
 		t.Fatal("clicking the checkbox should focus and uncheck it")
 	}
-	click("[ ]")
+	clickIn("Save password", "[ ]")
 	if !m.form.Fields[save].Checked() {
 		t.Fatal("clicking the box itself should check it again")
 	}
