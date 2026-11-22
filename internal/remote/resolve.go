@@ -31,6 +31,7 @@ type target struct {
 	// keepalive is ServerAliveInterval, 0 when off, and keepaliveMax ServerAliveCountMax.
 	keepalive    time.Duration
 	keepaliveMax int
+	forwardAgent bool // ForwardAgent yes
 }
 
 const (
@@ -66,6 +67,7 @@ func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
 		return target{}, errors.New("enter a user")
 	}
 	t := target{address: net.JoinHostPort(host, port), user: user, keepalive: defaultKeepalive, keepaliveMax: defaultKeepaliveMax}
+	t.forwardAgent = strings.EqualFold(h.value("forwardagent"), "yes")
 	if v := h.value("serveraliveinterval"); v != "" {
 		seconds, err := strconv.Atoi(v)
 		if err != nil || seconds < 0 {

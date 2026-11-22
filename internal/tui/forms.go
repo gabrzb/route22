@@ -17,6 +17,7 @@ const (
 	portField
 	userField
 	keyField
+	agentField
 	secretField
 	saveField
 )
@@ -30,6 +31,7 @@ func profileFields(p settings.Profile) []form.Field {
 		form.Input("Port", p.Port, false).WithPlaceholder("22 or from ~/.ssh/config"),
 		form.Input("User", p.User, false).WithPlaceholder("From ~/.ssh/config or yours"),
 		form.Input("Private key", p.KeyPath, false).WithPlaceholder("Optional: agent and ~/.ssh keys"),
+		form.Checkbox("Forward ssh-agent", p.ForwardAgent),
 	}
 }
 
@@ -98,8 +100,7 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 			if profileEndpoint(previous) != profileEndpoint(profile) {
 				forget = m.forgetSecret(previous)
 			}
-			previous.Alias = profile.Alias
-			if previous != profile {
+			if !sameDestination(previous, profile) {
 				t.disconnect()
 				m.focus = sessionPane
 			}
@@ -112,10 +113,11 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 
 func connection(values []string) (remote.Options, settings.Profile, error) {
 	o := remote.Options{
-		Host:    strings.TrimSpace(values[hostField]),
-		Port:    strings.TrimSpace(values[portField]),
-		User:    strings.TrimSpace(values[userField]),
-		KeyPath: values[keyField],
+		Host:         strings.TrimSpace(values[hostField]),
+		Port:         strings.TrimSpace(values[portField]),
+		User:         strings.TrimSpace(values[userField]),
+		KeyPath:      values[keyField],
+		ForwardAgent: values[agentField] != "",
 	}
 	// An empty port or user comes from ~/.ssh/config or the defaults when connecting,
 	// so the profile keeps them empty and follows later config changes.
@@ -124,7 +126,8 @@ func connection(values []string) (remote.Options, settings.Profile, error) {
 		return o, settings.Profile{}, err
 	}
 	o.Host, o.Port = host, port
-	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField])}, nil
+	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField]),
+		ForwardAgent: o.ForwardAgent}, nil
 }
 
 // start opens the form. Each form's submit handler captures the tab it acts
@@ -160,4 +163,11 @@ func (m *Model) closeForm(f *form.Form, done bool) {
 	if !f.Submitted() && f.OnCancel != nil {
 		f.OnCancel()
 	}
+}
+
+// sameDestination reports whether both profiles connect the same way. Other
+// options, such as the alias, change without closing the connection, and
+// take effect on the next connection or terminal.
+func sameDestination(a, b settings.Profile) bool {
+	return a.Host == b.Host && a.Port == b.Port && a.User == b.User && a.KeyPath == b.KeyPath
 }

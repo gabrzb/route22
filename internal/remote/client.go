@@ -34,6 +34,9 @@ type Options struct {
 	// Keepalive overrides ServerAliveInterval: 0 keeps the configuration's or
 	// the default, and a negative value turns keepalives off.
 	Keepalive time.Duration
+	// ForwardAgent passes the local ssh-agent on to every terminal, as
+	// ssh -A does. ForwardAgent yes in ~/.ssh/config turns it on too.
+	ForwardAgent bool
 	// Prompt answers keyboard-interactive rounds beyond the password. Without
 	// it, servers that ask for more, such as a one-time code, cannot be used.
 	Prompt Prompter
@@ -52,6 +55,8 @@ type Connection struct {
 	Home   string
 	// stalled is set when keepalives went unanswered and closed the connection.
 	stalled atomic.Bool
+	// forwardAgent asks each terminal for agent forwarding.
+	forwardAgent bool
 }
 
 // ErrServerStopped is what Wait returns when the server stopped answering keepalives.
@@ -357,6 +362,9 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 		}
 	}
 	_ = socket.SetDeadline(time.Time{})
+	if o.ForwardAgent || t.forwardAgent {
+		c.forwardAgent = c.serveAgent() == nil
+	}
 	interval := t.keepalive
 	if o.Keepalive != 0 {
 		interval = o.Keepalive

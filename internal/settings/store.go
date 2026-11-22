@@ -11,10 +11,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-type Profile struct {
-	Host, Port, User, KeyPath, Alias string
-}
-
 type Session struct {
 	ID int64
 	Profile
@@ -128,14 +124,8 @@ func migrate(tx *sql.Tx) error {
 	if err != nil {
 		return err
 	}
-	var hasAlias bool
-	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('profiles') WHERE name = 'alias')`).Scan(&hasAlias); err != nil {
+	if err := addMissingColumns(tx, "profiles"); err != nil {
 		return err
-	}
-	if !hasAlias {
-		if _, err := tx.Exec("ALTER TABLE profiles ADD COLUMN alias TEXT NOT NULL DEFAULT ''"); err != nil {
-			return err
-		}
 	}
 
 	var hasSessions bool
@@ -161,7 +151,7 @@ func migrate(tx *sql.Tx) error {
 			return err
 		}
 	}
-	return nil
+	return addMissingColumns(tx, "sessions")
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -187,16 +177,14 @@ func (s *Store) SaveSetting(key, value string) error {
 }
 
 func (s *Store) SaveProfile(p Profile) error {
-	_, err := s.db.Exec(`INSERT INTO profiles (host, port, username, key_path, alias) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (host, port, username) DO UPDATE SET key_path = excluded.key_path, alias = excluded.alias`,
-		p.Host, p.Port, p.User, p.KeyPath, p.Alias)
+	_, err := s.db.Exec("INSERT INTO profiles ("+profileColumns+") VALUES ("+profilePlaceholders+
+		") ON CONFLICT (host, port, username) DO UPDATE SET "+profileFromExcluded, p.values()...)
 	return err
 }
 
 func updateProfile(tx *sql.Tx, previous, next Profile) error {
-	result, err := tx.Exec(`UPDATE OR IGNORE profiles SET host = ?, port = ?, username = ?, key_path = ?, alias = ?
-		WHERE host = ? AND port = ? AND username = ?`,
-		next.Host, next.Port, next.User, next.KeyPath, next.Alias, previous.Host, previous.Port, previous.User)
+	result, err := tx.Exec("UPDATE OR IGNORE profiles SET "+profileAssignments+" WHERE host = ? AND port = ? AND username = ?",
+		append(next.values(), previous.Host, previous.Port, previous.User)...)
 	if err != nil {
 		return err
 	}
@@ -205,8 +193,7 @@ func updateProfile(tx *sql.Tx, previous, next Profile) error {
 		return err
 	}
 	if changed == 0 {
-		result, err = tx.Exec(`INSERT OR IGNORE INTO profiles (host, port, username, key_path, alias) VALUES (?, ?, ?, ?, ?)`,
-			next.Host, next.Port, next.User, next.KeyPath, next.Alias)
+		result, err = tx.Exec("INSERT OR IGNORE INTO profiles ("+profileColumns+") VALUES ("+profilePlaceholders+")", next.values()...)
 		if err != nil {
 			return err
 		}
@@ -232,7 +219,7 @@ func deleteProfile(db interface {
 }
 
 func (s *Store) Profiles() ([]Profile, error) {
-	rows, err := s.db.Query("SELECT host, port, username, key_path, alias FROM profiles ORDER BY host, username, port")
+	rows, err := s.db.Query("SELECT " + profileColumns + " FROM profiles ORDER BY host, username, port")
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +227,7 @@ func (s *Store) Profiles() ([]Profile, error) {
 	var profiles []Profile
 	for rows.Next() {
 		var p Profile
-		if err := rows.Scan(&p.Host, &p.Port, &p.User, &p.KeyPath, &p.Alias); err != nil {
+		if err := rows.Scan(p.pointers()...); err != nil {
 			return nil, err
 		}
 		profiles = append(profiles, p)

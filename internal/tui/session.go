@@ -31,7 +31,7 @@ func (m *Model) addSession(profile settings.Profile) (*tab, error) {
 
 // connectionOptions reconnects a saved profile, asking for a password if one is needed.
 func connectionOptions(p settings.Profile) remote.Options {
-	return remote.Options{Host: p.Host, Port: p.Port, User: p.User, KeyPath: p.KeyPath, PromptForPassword: true}
+	return remote.Options{Host: p.Host, Port: p.Port, User: p.User, KeyPath: p.KeyPath, ForwardAgent: p.ForwardAgent, PromptForPassword: true}
 }
 
 func (m *Model) resumeSession(t *tab) tea.Cmd {

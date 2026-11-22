@@ -130,3 +130,33 @@ func TestMigratesLegacySavedServersIntoTabsOnce(t *testing.T) {
 		t.Fatalf("legacy profile should import as exactly one tab: %+v, err = %v", sessions, err)
 	}
 }
+
+func TestProfileOptionsSurviveSavingAndEditing(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	p := Profile{Host: "opts.test", Port: "22", User: "deploy", ForwardAgent: true, Group: "Prod",
+		Command: "tmux attach", Env: "LANG=C.UTF-8\nTZ=UTC", Forwards: "L 8080:localhost:80"}
+	id, err := s.AddSession(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	edited := p
+	edited.ForwardAgent, edited.Group = false, "Staging"
+	if err := s.UpdateSession(Session{ID: id, Profile: edited}, p); err != nil {
+		t.Fatal(err)
+	}
+	sessions, err := s.Sessions()
+	if err != nil || len(sessions) != 1 || sessions[0].Profile != edited {
+		t.Fatalf("sessions = %+v, %v", sessions, err)
+	}
+	profiles, err := s.Profiles()
+	if err != nil || len(profiles) != 1 || profiles[0] != edited {
+		t.Fatalf("profiles = %+v, %v", profiles, err)
+	}
+}
