@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
 )
 
 type shellSize struct{ width, height int }
@@ -36,6 +37,10 @@ func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, 
 	if err != nil {
 		_ = session.Close()
 		return nil, err
+	}
+	if c.forwardAgent {
+		// A server that refuses it still opens the terminal, as with ssh -A.
+		_ = agent.RequestAgentForwarding(session)
 	}
 	if err := session.RequestPty("xterm", height, width, ssh.TerminalModes{ssh.ECHO: 1}); err != nil {
 		_ = session.Close()
