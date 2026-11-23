@@ -25,8 +25,8 @@ type reconnection struct {
 
 // restoreState is what a dropped connection had open, to open again.
 type restoreState struct {
-	shells  int
-	forward *remote.Forward
+	shells   int
+	forwards []remote.Forward
 }
 
 type reconnectTick struct {
@@ -36,9 +36,8 @@ type reconnectTick struct {
 
 func (t *tab) restoreState() restoreState {
 	r := restoreState{shells: len(t.shells)}
-	if t.tunnel != nil {
-		forward := t.tunnel.Forward()
-		r.forward = &forward
+	for _, tunnel := range t.tunnels {
+		r.forwards = append(r.forwards, tunnel.Forward())
 	}
 	return r
 }
@@ -83,19 +82,12 @@ func (m *Model) reconnectFailed(t *tab, attempt int, restore restoreState, err e
 	return t.scheduleReconnect(attempt, restore, err)
 }
 
-// restoreSession reopens what the dropped connection had: its tunnel and as
+// restoreSession reopens what the dropped connection had: its tunnels and as
 // many terminals, whose previous state is lost.
 func (m *Model) restoreSession(t *tab) tea.Cmd {
 	restore := t.reconnect.restore
 	t.reconnect = reconnection{}
-	var cmds []tea.Cmd
-	if restore.forward != nil {
-		serve, err := t.startForward(*restore.forward)
-		if err != nil {
-			t.report("", err)
-		}
-		cmds = append(cmds, serve)
-	}
+	cmds := []tea.Cmd{t.startForwards(restore.forwards)}
 	for range min(restore.shells, maxShells) {
 		cmds = append(cmds, m.addShell(t))
 	}

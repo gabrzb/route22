@@ -49,14 +49,14 @@ func TestLocalForwardCanStopWithoutClosingSSH(t *testing.T) {
 	}
 	c := &Connection{ssh: ssh.NewClient(transport, channels, requests)}
 	defer c.ssh.Close()
-	forward, err := NewForward("3030", "127.0.0.1", "8080")
+	forward, err := ParseForward("L 3030:127.0.0.1:8080")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	tunnel := &Tunnel{forward: forward, ctx: ctx, conn: c}
-	go tunnel.relay(forwarded)
+	go tunnel.handle(forwarded)
 
 	var channel ssh.NewChannel
 	select {
@@ -113,11 +113,11 @@ func TestForwardReleasesItsLoopbackPort(t *testing.T) {
 	c := &Connection{}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	forward, err := NewForward("3030", "127.0.0.1", "3030")
+	forward, err := ParseForward("L 3030:127.0.0.1:3030")
 	if err != nil {
 		t.Fatal(err)
 	}
-	forward.local = "127.0.0.1:0"
+	forward.listen = "127.0.0.1:0"
 	tunnel, err := c.ListenForward(ctx, forward)
 	if errors.Is(err, os.ErrPermission) {
 		t.Skipf("loopback TCP unavailable: %v", err)
@@ -145,12 +145,12 @@ func TestForwardReleasesItsLoopbackPort(t *testing.T) {
 }
 
 func TestTunnelThatNeverListenedIsSafe(t *testing.T) {
-	forward, err := NewForward("3030", "127.0.0.1", "8080")
+	forward, err := ParseForward("L 3030:127.0.0.1:8080")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tunnel := &Tunnel{forward: forward}
-	if got := tunnel.String(); got != "127.0.0.1:3030 → 127.0.0.1:8080" {
+	if got := tunnel.String(); got != "127.0.0.1:3030 → 127.0.0.1:8080" || forward.Spec() != "L 127.0.0.1:3030:127.0.0.1:8080" {
 		t.Fatalf("String = %q", got)
 	}
 	tunnel.Close()

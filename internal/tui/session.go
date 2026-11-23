@@ -77,10 +77,11 @@ func (m *Model) sessionActions() []sessionAction {
 	if !t.busy {
 		actions = append(actions, sessionAction{"Edit settings", "e", "✎"})
 	}
-	if t.tunnel != nil {
-		actions = append(actions, sessionAction{"Close TCP tunnel", "l", "⊘"})
-	} else if !t.busy {
+	if !t.busy {
 		actions = append(actions, sessionAction{"Open TCP tunnel", "l", "⇢"})
+	}
+	for i, tunnel := range t.tunnels {
+		actions = append(actions, sessionAction{"Close tunnel " + tunnel.String(), tunnelAction(i), "⊘"})
 	}
 	if t.conn != nil || t.busy {
 		actions = append(actions, sessionAction{"Disconnect", "x", "−"})
@@ -122,6 +123,10 @@ func (m *Model) sessionScreenKey(t *tab, key string) tea.Cmd {
 
 func (m *Model) activateSessionAction(action sessionAction) tea.Cmd {
 	m.focus, m.actionKey = sessionActionsFocus, action.key
+	if m.closeTunnelAction(action.key) {
+		m.actionKey = ""
+		return nil
+	}
 	switch action.key {
 	case "enter", "delete":
 		return m.sessionKey(m.current(), action.key)
@@ -137,8 +142,12 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 		title = "SSH session"
 		status = m.sessionIcon(t) + " " + t.state().String()
 		detail = profileEndpoint(t.profile)
-		if t.tunnel != nil {
-			detail = t.tunnel.String()
+		switch len(t.tunnels) {
+		case 0:
+		case 1:
+			detail = t.tunnels[0].String()
+		default:
+			detail = fmt.Sprintf("%d tunnels open", len(t.tunnels))
 		}
 	}
 	actions := m.sessionActions()
@@ -146,6 +155,6 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	for i, action := range actions {
 		items[i] = components.ActionItem{Icon: action.icon, Label: action.label}
 	}
-	return components.SessionPanel(m.colors(), rect, title, status, detail, t != nil && t.tunnel != nil,
+	return components.SessionPanel(m.colors(), rect, title, status, detail, t != nil && len(t.tunnels) > 0,
 		items, m.selectedAction(actions), m.focus == sessionActionsFocus)
 }

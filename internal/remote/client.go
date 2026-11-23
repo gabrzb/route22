@@ -57,6 +57,8 @@ type Connection struct {
 	stalled atomic.Bool
 	// forwardAgent asks each terminal for agent forwarding.
 	forwardAgent bool
+	// ConfigForwards are the tunnels ~/.ssh/config opens with the connection.
+	ConfigForwards []Forward
 }
 
 // ErrServerStopped is what Wait returns when the server stopped answering keepalives.
@@ -362,6 +364,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 		}
 	}
 	_ = socket.SetDeadline(time.Time{})
+	c.ConfigForwards = t.forwards
 	if o.ForwardAgent || t.forwardAgent {
 		c.forwardAgent = c.serveAgent() == nil
 	}

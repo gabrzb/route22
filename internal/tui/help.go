@@ -16,7 +16,7 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("n / p", "New connection / saved servers"),
 		components.Shortcut("s / f", "Open SSH terminal / open SFTP"),
 		components.Shortcut("c", "Open another terminal"),
-		components.Shortcut("l", "Open or close TCP tunnel"),
+		components.Shortcut("l", "Open a tunnel: L local, R remote or D SOCKS; close it in the actions"),
 		components.Shortcut("Ctrl+] Esc", "Back to the session, keeping the terminals open"),
 		components.Shortcut("e / x", "Edit settings / disconnect"),
 		components.Shortcut("Enter / Delete", "Open session / delete in the sidebar"),

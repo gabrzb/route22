@@ -67,14 +67,17 @@ func (m *Model) finishConnect(msg connected) tea.Cmd {
 	if attempt > 0 {
 		return tea.Batch(wait, m.restoreSession(t))
 	}
+	// The tunnel asked for when connecting, then the profile's and the config's.
+	var forwards []remote.Forward
 	if msg.forward != nil {
-		serve, err := t.startForward(*msg.forward)
-		if err != nil {
-			t.report("", err)
-		}
-		return tea.Batch(wait, serve)
+		forwards = append(forwards, *msg.forward)
 	}
-	return wait
+	saved, err := profileForwards(t.profile)
+	if err != nil {
+		t.report("", err)
+	}
+	forwards = append(append(forwards, saved...), conn.ConfigForwards...)
+	return tea.Batch(wait, t.startForwards(forwards))
 }
 
 func (m *Model) finishSFTPOpen(msg sftpOpened) tea.Cmd {
@@ -185,10 +188,7 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 }
 
 func (t *tab) disconnect() {
-	if t.tunnel != nil {
-		t.tunnel.Close()
-		t.tunnel = nil
-	}
+	t.closeTunnels()
 	if t.cancel != nil {
 		t.cancel()
 	}
