@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
@@ -157,9 +158,13 @@ func TestHostAndPortValidation(t *testing.T) {
 		if got := net.JoinHostPort(host, port); (err == nil && got != tt.want) || (err == nil) != (tt.want != "") {
 			t.Errorf("Normalize(%q, %q) = %q, %v; want %q", tt.host, tt.port, got, err, tt.want)
 		}
-		forward, err := NewForward("3030", tt.host, tt.port)
+		host = tt.host
+		if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
+			host = "[" + host + "]"
+		}
+		forward, err := ParseForward("L 3030:" + host + ":" + tt.port)
 		if forward.target != tt.want || (err == nil) != (tt.want != "") {
-			t.Errorf("NewForward(%q, %q) = %q, %v; want %q", tt.host, tt.port, forward.target, err, tt.want)
+			t.Errorf("ParseForward(%q, %q) = %q, %v; want %q", tt.host, tt.port, forward.target, err, tt.want)
 		}
 	}
 }

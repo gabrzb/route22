@@ -18,6 +18,7 @@ const (
 	userField
 	keyField
 	agentField
+	tunnelsField
 	secretField
 	saveField
 )
@@ -32,6 +33,7 @@ func profileFields(p settings.Profile) []form.Field {
 		form.Input("User", p.User, false).WithPlaceholder("From ~/.ssh/config or yours"),
 		form.Input("Private key", p.KeyPath, false).WithPlaceholder("Optional: agent and ~/.ssh keys"),
 		form.Checkbox("Forward ssh-agent", p.ForwardAgent),
+		form.Input("Tunnels", strings.ReplaceAll(p.Forwards, "\n", "; "), false).WithPlaceholder("Optional: L 8080:localhost:80; D 1080"),
 	}
 }
 
@@ -126,8 +128,12 @@ func connection(values []string) (remote.Options, settings.Profile, error) {
 		return o, settings.Profile{}, err
 	}
 	o.Host, o.Port = host, port
+	forwards, err := parseTunnels(values[tunnelsField])
+	if err != nil {
+		return o, settings.Profile{}, err
+	}
 	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField]),
-		ForwardAgent: o.ForwardAgent}, nil
+		ForwardAgent: o.ForwardAgent, Forwards: forwards}, nil
 }
 
 // start opens the form. Each form's submit handler captures the tab it acts
@@ -170,4 +176,21 @@ func (m *Model) closeForm(f *form.Form, done bool) {
 // take effect on the next connection or terminal.
 func sameDestination(a, b settings.Profile) bool {
 	return a.Host == b.Host && a.Port == b.Port && a.User == b.User && a.KeyPath == b.KeyPath
+}
+
+// parseTunnels checks the tunnels typed in a profile, separated by ";", and
+// returns them one per line, as the profile keeps them.
+func parseTunnels(value string) (string, error) {
+	var specs []string
+	for _, spec := range strings.Split(value, ";") {
+		if spec = strings.TrimSpace(spec); spec == "" {
+			continue
+		}
+		f, err := remote.ParseForward(spec)
+		if err != nil {
+			return "", err
+		}
+		specs = append(specs, f.Spec())
+	}
+	return strings.Join(specs, "\n"), nil
 }

@@ -48,7 +48,7 @@ A session with the same alias, or the same host, port and user, is reused. Other
 | `c` | Open another terminal on the session (see [Terminals](#terminals)) |
 | `Ctrl+]` | In a terminal, start a terminal command (see [Terminals](#terminals)). `Ctrl+]` `Esc` returns to the session and keeps the terminals open; press `s` to resume them |
 | `f` / `Esc` | Open the session's SFTP or return to the session screen |
-| `l` | Open or close the TCP tunnel on the session screen |
+| `l` | Open a TCP tunnel on the session screen (see [TCP tunnels](#tcp-tunnels)) |
 | `e` | Edit the selected session's settings |
 | `Delete` in the sidebar | Delete the selected session and its saved profile |
 | `x` | Disconnect the selected session and keep its tab |
@@ -98,11 +98,21 @@ Drag the mouse over a terminal to select text; releasing the button copies it, a
 
 Running `exit` closes only that terminal, and the next one is shown. After the last terminal closes, the session screen returns. Disconnecting closes every terminal. OpenSSH allows 10 sessions per connection by default (`MaxSessions`), and SFTP takes one; if the server refuses another terminal, the notice says so.
 
-## Local TCP tunnel
+## TCP tunnels
 
-Select a saved session and choose **Open TCP tunnel** or press `l`. To reproduce `ssh -N -L 3030:127.0.0.1:3030`, fill in **Local port** with `3030`, **Destination host** with `127.0.0.1` and **Destination port** with `3030`. Route22 uses the selected session's host, SSH port and authentication. If the session is connected, the tunnel uses the existing connection. Forwarding listens on a local TCP port at `127.0.0.1`, and the SSH server resolves the destination host.
+Select a session and choose **Open TCP tunnel** or press `l`, then type the tunnel the way `ssh` takes it:
 
-The `⇢` indicator in the sidebar shows that the port is active. The session screen shows the local address and the destination. Choose **Close TCP tunnel** or press `l` again to stop forwarding and free the port while keeping the SSH session. Each session can have one active tunnel. Tunnels close when the connection drops, the session is disconnected or the app quits.
+| Tunnel | Like | What it does |
+| --- | --- | --- |
+| `L 8080:db.internal:5432` | `ssh -L` | Port 8080 here reaches `db.internal:5432` through the server, which resolves the name. |
+| `R 9000:localhost:3000` | `ssh -R` | Port 9000 on the server reaches `localhost:3000` from here. |
+| `D 1080` | `ssh -D` | Port 1080 here is a SOCKS5 proxy that reaches any host through the server. |
+
+A tunnel listens on loopback only unless it names an address first: `L 0.0.0.0:8080:db:5432`, or `*` for every address. A remote tunnel on an address other than loopback needs `GatewayPorts` on the server. If the session is disconnected, Route22 connects first; otherwise the tunnel uses the existing connection.
+
+A session can keep several tunnels. The `⇢` indicator in the sidebar shows that one is active, and the session screen shows the tunnel, or how many are open. Each tunnel has its own **Close tunnel** action, which frees its port and keeps the SSH session. Tunnels close when the connection drops, the session is disconnected or the app quits, and reconnecting opens them again.
+
+Tunnels that should open with every connection go in the session's **Tunnels** field, separated by `;`, such as `L 8080:localhost:80; D 1080`. `LocalForward`, `RemoteForward` and `DynamicForward` in `~/.ssh/config` open too.
 
 ## Authentication and preferences
 
@@ -112,7 +122,7 @@ The `⇢` indicator in the sidebar shows that the port is active. The session sc
 - **SSH agent and default keys**. Leave both fields empty to use the keys of the agent named by `SSH_AUTH_SOCK`, followed by the host's `IdentityFile` keys from `~/.ssh/config` or, without any, `~/.ssh/id_ed25519`, `id_ecdsa` and `id_rsa`, as OpenSSH does. Keys protected by a passphrase are skipped here; enter one in **Private key** to use it. On Windows, without `SSH_AUTH_SOCK`, the app uses the system's OpenSSH agent (the `ssh-agent` service, on the pipe `\\.\pipe\openssh-ssh-agent`).
 - **Agent forwarding**. Check **Forward ssh-agent**, or set `ForwardAgent yes` in `~/.ssh/config`, to let the terminals use your local agent, as `ssh -A` does: `git pull` or `ssh` from the server then sign in with your keys, which never leave your computer. Anyone with root on that server can use your agent while you are connected, so turn it on only for servers you trust. A server that refuses forwarding still opens the terminal.
 
-Route22 reads `~/.ssh/config`, so **Host** can be an alias from it. For each connection, what you type wins, then the config, then OpenSSH's defaults: port 22 and your local user name, so **Port** and **User** may stay empty. It understands `Host` patterns (with `*`, `?` and `!`), `Include`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`, `ForwardAgent`, `ServerAliveInterval` and `ServerAliveCountMax`, with the `%h`, `%p`, `%r`, `%u`, `%d` tokens and `~`. A `ProxyJump` chain connects through each jump host in turn; their keys are checked like any server's, and they sign in with the agent or their keys. `Match` blocks are ignored, and a host with a `ProxyCommand` is refused rather than reached directly.
+Route22 reads `~/.ssh/config`, so **Host** can be an alias from it. For each connection, what you type wins, then the config, then OpenSSH's defaults: port 22 and your local user name, so **Port** and **User** may stay empty. It understands `Host` patterns (with `*`, `?` and `!`), `Include`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`, `ForwardAgent`, `ServerAliveInterval`, `ServerAliveCountMax`, `LocalForward`, `RemoteForward` and `DynamicForward`, with the `%h`, `%p`, `%r`, `%u`, `%d` tokens and `~`. A `ProxyJump` chain connects through each jump host in turn; their keys are checked like any server's, and they sign in with the agent or their keys. `Match` blocks are ignored, and a host with a `ProxyCommand` is refused rather than reached directly.
 
 Server keys are checked against `~/.ssh/known_hosts` and `/etc/ssh/ssh_known_hosts` (`%ProgramData%\ssh\ssh_known_hosts` on Windows). The first time you connect to a server, Route22 shows its key fingerprint and asks whether to trust it. Compare it through a trusted channel, such as the provider's console or the administrator, before choosing **Yes**, which saves the key to `~/.ssh/known_hosts` the way OpenSSH does and connects. **No**, the default, cancels the connection. Like OpenSSH, a server on a port other than 22 is also checked against its host's entry without a port when it has no entry for that port. A changed or revoked key is always refused, with no option to accept it.
 

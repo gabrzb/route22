@@ -188,7 +188,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "c":
 		return m.newShell(t)
 	case "l":
-		return m.toggleForward(t)
+		return m.tunnelForm(t)
 	case "ctrl+x":
 		return m.cancelTransfer(t)
 	default:

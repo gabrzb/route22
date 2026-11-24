@@ -42,7 +42,7 @@ func TestDroppedConnectionReconnectsAndReopensTerminals(t *testing.T) {
 	}
 	m.update(reconnectTick{session, 2})
 	m.update(connected{id: session.generation, conn: &remote.Connection{}})
-	if session.conn == nil || len(session.shells) != 2 || session.reconnect != (reconnection{}) {
+	if session.conn == nil || len(session.shells) != 2 || session.reconnect.waiting != 0 || session.reconnect.attempt != 0 {
 		t.Fatalf("reconnecting should reopen both terminals, shells = %d", len(session.shells))
 	}
 }

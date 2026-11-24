@@ -31,7 +31,8 @@ type target struct {
 	// keepalive is ServerAliveInterval, 0 when off, and keepaliveMax ServerAliveCountMax.
 	keepalive    time.Duration
 	keepaliveMax int
-	forwardAgent bool // ForwardAgent yes
+	forwardAgent bool      // ForwardAgent yes
+	forwards     []Forward // LocalForward, RemoteForward and DynamicForward
 }
 
 const (
@@ -68,6 +69,17 @@ func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
 	}
 	t := target{address: net.JoinHostPort(host, port), user: user, keepalive: defaultKeepalive, keepaliveMax: defaultKeepaliveMax}
 	t.forwardAgent = strings.EqualFold(h.value("forwardagent"), "yes")
+	for _, kind := range []ForwardKind{LocalForward, RemoteForward, DynamicForward} {
+		keyword := map[ForwardKind]string{LocalForward: "localforward", RemoteForward: "remoteforward", DynamicForward: "dynamicforward"}[kind]
+		for _, args := range h.lists[keyword] {
+			// LocalForward [bind:]port host:hostport is the -L form with a space.
+			f, err := ParseForward(string(kind) + " " + strings.Join(args, ":"))
+			if err != nil {
+				return target{}, fmt.Errorf("~/.ssh/config: %w", err)
+			}
+			t.forwards = append(t.forwards, f)
+		}
+	}
 	if v := h.value("serveraliveinterval"); v != "" {
 		seconds, err := strconv.Atoi(v)
 		if err != nil || seconds < 0 {

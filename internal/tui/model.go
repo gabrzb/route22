@@ -34,7 +34,7 @@ type tab struct {
 	name       string
 	cancel     context.CancelFunc
 	conn       *remote.Connection
-	tunnel     *remote.Tunnel
+	tunnels    []*remote.Tunnel
 	browser    remoteBrowser
 	busy       bool
 	notice     notice
