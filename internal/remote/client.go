@@ -37,6 +37,10 @@ type Options struct {
 	// ForwardAgent passes the local ssh-agent on to every terminal, as
 	// ssh -A does. ForwardAgent yes in ~/.ssh/config turns it on too.
 	ForwardAgent bool
+	// Env holds NAME=value variables for every terminal, after those of
+	// SetEnv and SendEnv in ~/.ssh/config. Servers accept only the names
+	// their AcceptEnv allows.
+	Env []string
 	// Prompt answers keyboard-interactive rounds beyond the password. Without
 	// it, servers that ask for more, such as a one-time code, cannot be used.
 	Prompt Prompter
@@ -59,6 +63,7 @@ type Connection struct {
 	forwardAgent bool
 	// ConfigForwards are the tunnels ~/.ssh/config opens with the connection.
 	ConfigForwards []Forward
+	env            []string // NAME=value variables sent to each terminal
 }
 
 // ErrServerStopped is what Wait returns when the server stopped answering keepalives.
@@ -365,6 +370,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	}
 	_ = socket.SetDeadline(time.Time{})
 	c.ConfigForwards = t.forwards
+	c.env = append(t.env, o.Env...)
 	if o.ForwardAgent || t.forwardAgent {
 		c.forwardAgent = c.serveAgent() == nil
 	}
