@@ -92,6 +92,8 @@ Inside a terminal, the remote program receives every key except `Ctrl+]`, which 
 | `Ctrl+]` `s` | Open the snippets: `Enter` runs one, `Tab` types it without running it, `Ctrl+N` saves a new one, `Ctrl+E` edits and `Delete` deletes |
 | `Ctrl+]` `l` | Start or stop logging the terminal to a file |
 | `Ctrl+]` `b` | Turn broadcast on or off: what you type reaches every open terminal of every connected session |
+| `Ctrl+]` `\|` | Show two terminals side by side, opening another if needed, or go back to one |
+| `Ctrl+]` `o` | Type into the other terminal of the split; clicking it does the same |
 | `Ctrl+]` `Esc` | Return to the session, keeping the terminals open |
 | `Ctrl+]` `Ctrl+]` | Send `Ctrl+]` to the remote program |
 

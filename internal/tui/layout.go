@@ -111,10 +111,14 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		if _, click := msg.(tea.MouseClickMsg); click && point.In(l.main) {
 			shown := m.shellFocused() // the bar as drawn before this click
 			m.focus = shellFocus
+			if t := m.current(); m.splitShown(t) && point.In(m.otherRect(t)) {
+				m.swapSplit(t) // a click on the other terminal types into it
+				shown = false
+			}
 			if cell, ok := m.terminalCell(point); ok {
 				return m.startSelection(cell)
 			}
-			return m.shellTabClick(l.main, point, shown)
+			return m.shellTabClick(m.activeRect(m.current()), point, shown)
 		}
 		if wheel, ok := msg.(tea.MouseWheelMsg); ok && point.In(l.main) {
 			if pane := m.current().shell(); pane != nil {

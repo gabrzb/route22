@@ -25,9 +25,14 @@ type tab struct {
 	ctx         context.Context
 	shells      []*shellPane
 	activeShell int
-	showShell   bool
-	showSFTP    bool
-	profile     settings.Profile
+	// split shows the terminal at other beside the active one, on the left
+	// when otherLeft is set.
+	split     bool
+	other     int
+	otherLeft bool
+	showShell bool
+	showSFTP  bool
+	profile   settings.Profile
 	// generation changes on every connection and is 0 while disconnected, so
 	// replies from a previous connection no longer match the tab.
 	generation int
