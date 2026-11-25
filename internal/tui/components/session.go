@@ -70,35 +70,36 @@ func ScrollPane(p theme.Palette, rect image.Rectangle, title string, v *viewport
 	return Box(p, rect, lines, true)
 }
 
-type ProfileItem struct {
-	Name     string
-	Endpoint string // shown beside the name when it is an alias
+type ListItem struct {
+	Name   string
+	Detail string // shown muted beside the name, such as a server's address
 }
 
-// ProfileList shows the saved servers below the search field. total is the
-// number of saved servers before filtering.
-func ProfileList(p theme.Palette, rect image.Rectangle, search string, filtering bool,
-	items []ProfileItem, total, selected int) string {
+// SearchList is a list below a search field, such as the saved servers.
+// total is the number of items before filtering; empty and noMatch are the
+// lines shown when there are none at all or none match.
+func SearchList(p theme.Palette, rect image.Rectangle, title, search string, filtering bool,
+	items []ListItem, total, selected int, empty, noMatch string) string {
 	muted := theme.Style(p.Muted)
-	width, rows := rect.Dx()-4, ListRows(rect, ProfileListTop)
-	heading := Heading(p, "Saved servers", true)
+	width, rows := rect.Dx()-4, ListRows(rect, SearchListTop)
+	heading := Heading(p, title, true)
 	if filtering {
 		heading = Align(heading, muted.Render(fmt.Sprintf("%d of %d", len(items), total)), width)
 	}
 	lines := []string{heading, "", search, ""}
 	switch {
 	case total == 0:
-		lines = append(lines, Placeholder(p, "No saved servers"))
+		lines = append(lines, Placeholder(p, empty))
 	case len(items) == 0:
-		lines = append(lines, Placeholder(p, "No servers found"))
+		lines = append(lines, Placeholder(p, noMatch))
 	}
 	start := WindowStart(selected, rows)
 	for i := start; i < min(len(items), start+rows); i++ {
 		item := items[i]
 		label := SafeLine(item.Name)
-		if item.Endpoint != "" {
-			// Show the endpoint too, since the search also matches it.
-			label += "  " + muted.Render(SafeLine(item.Endpoint))
+		if item.Detail != "" {
+			// Show the detail too, since the search also matches it.
+			label += "  " + muted.Render(SafeLine(item.Detail))
 		}
 		lines = append(lines, Row(p, label, width, i == selected, true))
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,6 +35,7 @@ type shellPane struct {
 	copied    string // text a remote program copied with OSC 52, not yet sent on
 	search    string // what Ctrl+] / looks for, while its match is shown
 	match     terminal.Match
+	log       *os.File // where Ctrl+] l writes the terminal, while logging
 }
 
 type shellOpened struct {
@@ -144,6 +146,7 @@ func (m *Model) finishShellOpen(msg shellOpened) tea.Cmd {
 	}
 	msg.stream.Resize(width, height)
 	t.report("", nil)
+	t.runStartup(msg.stream)
 	return readShell(msg.id, pane, msg.stream)
 }
 
@@ -154,6 +157,11 @@ func (m *Model) updateShell(msg shellOutput) tea.Cmd {
 	}
 	pushed := msg.pane.screen.Pushed()
 	msg.pane.screen.Write(msg.data)
+	if msg.pane.log != nil && msg.pane.screen.LogErr() != nil {
+		err := msg.pane.screen.LogErr()
+		_ = stopLog(msg.pane)
+		t.report("", fmt.Errorf("logging stopped: %w", err))
+	}
 	if msg.pane.scroll > 0 {
 		// Keep the rows being read still while new output arrives.
 		msg.pane.scroll = min(msg.pane.scroll+msg.pane.screen.Pushed()-pushed, msg.pane.screen.History())
@@ -181,6 +189,9 @@ func (m *Model) finishShell(t *tab, pane *shellPane, err error) {
 	}
 	if errors.Is(err, io.EOF) {
 		err = nil
+	}
+	if err := stopLog(pane); err != nil {
+		t.report("", fmt.Errorf("the terminal log may be incomplete: %w", err))
 	}
 	t.shells = slices.Delete(t.shells, i, i+1)
 	if i < t.activeShell || t.activeShell >= len(t.shells) {
@@ -263,6 +274,19 @@ func (m *Model) shellCommandKey(t *tab, key string) tea.Cmd {
 		if pane := t.shell(); pane.screen != nil {
 			return m.searchForm(pane)
 		}
+	case "l":
+		if pane := t.shell(); pane.screen != nil {
+			m.toggleLog(t, pane)
+		}
+	case "b":
+		m.broadcast = !m.broadcast
+		if m.broadcast {
+			m.settingsNotice = newNotice("Broadcast on: typing reaches every open terminal of every session", nil)
+		} else {
+			m.settingsNotice = newNotice("Broadcast off", nil)
+		}
+	case "s":
+		return m.openSnippets()
 	case "x":
 		return m.confirmCloseShell(t, t.shell())
 	case "esc":
@@ -310,8 +334,10 @@ func (m *Model) pasteShell(text string) {
 
 func (m *Model) sendShell(text string) {
 	t := m.current()
-	if err := t.shell().stream.Send(text); err != nil {
-		t.report("", err)
+	for _, pane := range m.broadcastTargets() {
+		if err := pane.stream.Send(text); err != nil {
+			t.report("", err)
+		}
 	}
 }
 
@@ -328,12 +354,20 @@ func (m *Model) shellTabs(t *tab) []components.TerminalTab {
 	return tabs
 }
 
-// shellStatus is shown at the end of the tab bar: how far the history is scrolled.
-func shellStatus(pane *shellPane) string {
-	if pane.screen == nil || pane.scroll == 0 {
-		return ""
+// shellStatus is shown at the end of the tab bar: whether typing reaches
+// every terminal, whether the terminal is logged and how far it is scrolled.
+func (m *Model) shellStatus(pane *shellPane) string {
+	var status []string
+	if m.broadcast {
+		status = append(status, "BROADCAST")
 	}
-	return fmt.Sprintf("↑ %d/%d", min(pane.scroll, pane.screen.History()), pane.screen.History())
+	if pane.log != nil {
+		status = append(status, "● REC")
+	}
+	if pane.screen != nil && pane.scroll > 0 {
+		status = append(status, fmt.Sprintf("↑ %d/%d", min(pane.scroll, pane.screen.History()), pane.screen.History()))
+	}
+	return strings.Join(status, " · ")
 }
 
 func (m *Model) shellView(t *tab, rect image.Rectangle) string {
@@ -342,7 +376,7 @@ func (m *Model) shellView(t *tab, rect image.Rectangle) string {
 	if ready {
 		screen = pane.screen.RenderView(pane.scroll, pane.selection)
 	}
-	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, shellStatus(pane), screen, ready, m.activityIcon(), m.shellFocused())
+	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, m.shellStatus(pane), screen, ready, m.activityIcon(), m.shellFocused())
 }
 
 // shellTabClick switches to the clicked terminal tab or opens a terminal with
@@ -352,7 +386,7 @@ func (m *Model) shellTabClick(pane image.Rectangle, point image.Point, focused b
 	if point.Y < pane.Min.Y || point.Y >= pane.Min.Y+components.TerminalTabBarHeight {
 		return nil
 	}
-	_, hits := components.TerminalTabBar(m.colors(), m.shellTabs(t), t.activeShell, pane.Dx(), focused, shellStatus(t.shell()))
+	_, hits := components.TerminalTabBar(m.colors(), m.shellTabs(t), t.activeShell, pane.Dx(), focused, m.shellStatus(t.shell()))
 	x, labels := point.X-pane.Min.X, point.Y == pane.Min.Y+1
 	for _, hit := range hits {
 		if x < hit.Start || x >= hit.End || hit.Close && !labels {

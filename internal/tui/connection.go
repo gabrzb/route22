@@ -64,6 +64,7 @@ func (m *Model) finishConnect(msg connected) tea.Cmd {
 	}
 	id, conn := t.generation, t.conn
 	wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
+	t.startup = t.profile.Command != ""
 	if attempt > 0 {
 		return tea.Batch(wait, m.restoreSession(t))
 	}
@@ -191,6 +192,9 @@ func (t *tab) disconnect() {
 	t.closeTunnels()
 	if t.cancel != nil {
 		t.cancel()
+	}
+	for _, pane := range t.shells {
+		_ = stopLog(pane) // what reached the screen is in the log; the connection is gone
 	}
 	t.shells, t.activeShell, t.showShell = nil, 0, false
 	if t.transfer != nil {

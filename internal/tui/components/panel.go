@@ -13,9 +13,9 @@ import (
 
 // Lists begin below the top border and their header rows, and end above the bottom border.
 const (
-	ShortListTop   = 3 // border, heading and one line
-	FileListTop    = 4 // border, heading, folder and column names
-	ProfileListTop = 5 // border, heading and the search field with a blank line on each side
+	ShortListTop  = 3 // border, heading and one line
+	FileListTop   = 4 // border, heading, folder and column names
+	SearchListTop = 5 // border, heading and the search field with a blank line on each side
 )
 
 // ListRows is how many list rows fit in a panel whose list starts at top.

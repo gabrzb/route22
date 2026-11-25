@@ -112,6 +112,11 @@ func migrate(tx *sql.Tx) error {
 			key TEXT PRIMARY KEY,
 			value TEXT NOT NULL
 		);
+		CREATE TABLE IF NOT EXISTS snippets (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			command TEXT NOT NULL
+		);
 		CREATE TABLE IF NOT EXISTS profiles (
 			host TEXT NOT NULL,
 			port TEXT NOT NULL,
@@ -233,4 +238,50 @@ func (s *Store) Profiles() ([]Profile, error) {
 		profiles = append(profiles, p)
 	}
 	return profiles, rows.Err()
+}
+
+// Snippet is a saved command, pasted into a terminal by name.
+type Snippet struct {
+	ID            int64
+	Name, Command string
+}
+
+func (s *Store) Snippets() ([]Snippet, error) {
+	rows, err := s.db.Query("SELECT id, name, command FROM snippets ORDER BY name COLLATE NOCASE, id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var snippets []Snippet
+	for rows.Next() {
+		var sn Snippet
+		if err := rows.Scan(&sn.ID, &sn.Name, &sn.Command); err != nil {
+			return nil, err
+		}
+		snippets = append(snippets, sn)
+	}
+	return snippets, rows.Err()
+}
+
+// SaveSnippet adds a snippet without an ID and replaces the one with its ID.
+func (s *Store) SaveSnippet(sn Snippet) error {
+	if sn.ID == 0 {
+		_, err := s.db.Exec("INSERT INTO snippets (name, command) VALUES (?, ?)", sn.Name, sn.Command)
+		return err
+	}
+	_, err := s.db.Exec("UPDATE snippets SET name = ?, command = ? WHERE id = ?", sn.Name, sn.Command, sn.ID)
+	return err
+}
+
+func (s *Store) DeleteSnippet(id int64) error {
+	_, err := s.db.Exec("DELETE FROM snippets WHERE id = ?", id)
+	return err
+}
+
+// LogsDir is the folder terminal logs are written to, next to the database.
+func (s *Store) LogsDir() string {
+	if s.dir == "" {
+		return ""
+	}
+	return filepath.Join(s.dir, "logs")
 }

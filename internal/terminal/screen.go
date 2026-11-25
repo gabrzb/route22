@@ -4,6 +4,7 @@ package terminal
 import (
 	"fmt"
 	"image"
+	"io"
 	"slices"
 	"strings"
 	"unicode"
@@ -24,6 +25,8 @@ type Screen struct {
 	top, bottom                       int
 	wrap, hidden                      bool
 	ApplicationCursor, BracketedPaste bool
+	mouse                             MouseMode // what mouse events the remote program asked for
+	mouseSGR                          bool      // and whether it reads them in the SGR encoding
 	reply                             func(string)
 	// Clipboard receives text a remote program copies with OSC 52, such as a
 	// yank in vim or tmux. Reading the clipboard is never allowed.
@@ -34,6 +37,8 @@ type Screen struct {
 	pushed       int
 	historyLimit int
 	title        string
+	log          io.Writer // receives rows as they scroll off, while logging
+	logErr       error
 }
 
 // titleLimit is how many runes of a window title a screen keeps.
@@ -168,6 +173,7 @@ func (s *Screen) escape(cmd ansi.Cmd) {
 		s.style = uv.Style{}
 		s.top, s.bottom = 0, s.grid.Height()
 		s.ApplicationCursor, s.BracketedPaste, s.hidden = false, false, false
+		s.mouse, s.mouseSGR = 0, false
 		s.move(0, 0)
 	}
 }
@@ -223,6 +229,13 @@ func (s *Screen) csi(cmd ansi.Cmd, params ansi.Params) {
 				s.alternate(on)
 			case 2004:
 				s.BracketedPaste = on
+			case 1000, 1002, 1003:
+				s.mouse = MouseMode(0)
+				if on {
+					s.mouse = MouseMode(param.Param(0))
+				}
+			case 1006:
+				s.mouseSGR = on
 			}
 		}
 		return
@@ -352,6 +365,7 @@ func (s *Screen) scroll(top, n int) {
 func (s *Screen) keep(rows []uv.Line) {
 	for _, row := range rows {
 		s.history = append(s.history, slices.Clone(row))
+		s.logRow(row)
 	}
 	s.pushed += len(rows)
 	if extra := len(s.history) - s.historyLimit; extra > 0 {

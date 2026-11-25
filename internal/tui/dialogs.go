@@ -50,13 +50,13 @@ func (m *Model) dialogClick(mouse tea.Mouse) tea.Cmd {
 
 func (m *Model) profilesView(rect image.Rectangle) string {
 	matches := m.visibleProfiles()
-	items := make([]components.ProfileItem, len(matches))
+	items := make([]components.ListItem, len(matches))
 	for i, p := range matches {
 		items[i].Name = profileName(p)
 		if p.Alias != "" {
-			items[i].Endpoint = profileEndpoint(p)
+			items[i].Detail = profileEndpoint(p)
 		}
 	}
-	return components.ProfileList(m.colors(), rect, m.profileSearch.View(), m.profileSearch.Value() != "",
-		items, len(m.profiles), m.profileIndex)
+	return components.SearchList(m.colors(), rect, "Saved servers", m.profileSearch.View(), m.profileSearch.Value() != "",
+		items, len(m.profiles), m.profileIndex, "No saved servers", "No servers found")
 }

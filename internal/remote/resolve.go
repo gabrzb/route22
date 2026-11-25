@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -33,6 +34,7 @@ type target struct {
 	keepaliveMax int
 	forwardAgent bool      // ForwardAgent yes
 	forwards     []Forward // LocalForward, RemoteForward and DynamicForward
+	env          []string  // SendEnv's local variables, then SetEnv's
 }
 
 const (
@@ -69,6 +71,7 @@ func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
 	}
 	t := target{address: net.JoinHostPort(host, port), user: user, keepalive: defaultKeepalive, keepaliveMax: defaultKeepaliveMax}
 	t.forwardAgent = strings.EqualFold(h.value("forwardagent"), "yes")
+	t.env = configEnv(h)
 	for _, kind := range []ForwardKind{LocalForward, RemoteForward, DynamicForward} {
 		keyword := map[ForwardKind]string{LocalForward: "localforward", RemoteForward: "remoteforward", DynamicForward: "dynamicforward"}[kind]
 		for _, args := range h.lists[keyword] {
@@ -272,3 +275,28 @@ func (c *timedConn) SetWriteDeadline(t time.Time) error { return c.SetDeadline(t
 
 // userHome is the folder holding ~/.ssh. Tests point it elsewhere.
 var userHome = os.UserHomeDir
+
+// configEnv lists the variables ~/.ssh/config sends: the local ones whose
+// names match a SendEnv pattern, then those SetEnv sets.
+func configEnv(h hostConfig) []string {
+	var env []string
+	for _, patterns := range h.lists["sendenv"] {
+		for _, pattern := range patterns {
+			for _, kv := range os.Environ() {
+				if name, _, _ := strings.Cut(kv, "="); name != "" {
+					if ok, _ := path.Match(pattern, name); ok {
+						env = append(env, kv)
+					}
+				}
+			}
+		}
+	}
+	for _, values := range h.lists["setenv"] {
+		for _, kv := range values {
+			if strings.Contains(kv, "=") {
+				env = append(env, kv)
+			}
+		}
+	}
+	return env
+}

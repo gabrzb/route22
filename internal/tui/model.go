@@ -41,6 +41,9 @@ type tab struct {
 	transfer   *transfer     // the download or upload running, if any
 	queue      []transferJob // transfers waiting for the one running
 	reconnect  reconnection
+	// startup is set when a connection opens with a startup command for its
+	// first terminal to run.
+	startup bool
 }
 
 type Model struct {
@@ -81,6 +84,9 @@ type Model struct {
 	lastClick      time.Time         // when the terminal was last clicked, to tell double clicks
 	lastClickCell  image.Point       // and where
 	open           *settings.Profile // where to connect once the app starts
+	broadcast      bool              // typing reaches every open terminal
+	mouseHeld      int               // the button held in a terminal for its program, plus one; 0 for none
+	snippets       *snippetPicker    // nil while the snippets are closed
 }
 
 func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Model, error) {

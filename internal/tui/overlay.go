@@ -7,6 +7,7 @@ type overlayKind int
 const (
 	noOverlay overlayKind = iota
 	profilesOverlay
+	snippetsOverlay
 	previewOverlay
 	themeEditorOverlay
 	themesOverlay
@@ -16,7 +17,7 @@ const (
 
 // overlayOrder stacks the overlays from top to bottom. It is the only place
 // that decides which open overlay draws on top and receives input.
-var overlayOrder = [...]overlayKind{helpOverlay, formOverlay, previewOverlay, themeEditorOverlay, themesOverlay, profilesOverlay}
+var overlayOrder = [...]overlayKind{helpOverlay, formOverlay, snippetsOverlay, previewOverlay, themeEditorOverlay, themesOverlay, profilesOverlay}
 
 func (m *Model) overlayOpen(o overlayKind) bool {
 	switch o {
@@ -32,6 +33,8 @@ func (m *Model) overlayOpen(o overlayKind) bool {
 		return m.themeManager != nil
 	case profilesOverlay:
 		return m.showProfiles
+	case snippetsOverlay:
+		return m.snippets != nil
 	}
 	return false
 }

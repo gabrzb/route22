@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -37,6 +38,11 @@ func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, 
 	if err != nil {
 		_ = session.Close()
 		return nil, err
+	}
+	for _, kv := range c.env {
+		// A server that refuses a name, as AcceptEnv decides, still opens the terminal.
+		name, value, _ := strings.Cut(kv, "=")
+		_ = session.Setenv(name, value)
 	}
 	if c.forwardAgent {
 		// A server that refuses it still opens the terminal, as with ssh -A.
