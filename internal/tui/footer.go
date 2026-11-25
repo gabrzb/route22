@@ -50,7 +50,8 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 		if m.shellCommand {
 			return []key.Binding{components.Shortcut("c", "New"), components.Shortcut("← →", "Switch"), components.Shortcut("1-9", "Go to"),
 				components.Shortcut("x", "Close"), components.Shortcut("[", "Scroll"), components.Shortcut("/", "Search"),
-				components.Shortcut("s", "Snippets"), components.Shortcut("l", "Log"), components.Shortcut("b", "Broadcast"), components.Shortcut("Esc", "Session"),
+				components.Shortcut("s", "Snippets"), components.Shortcut("l", "Log"), components.Shortcut("b", "Broadcast"),
+				components.Shortcut("|", "Split"), components.Shortcut("o", "Other side"), components.Shortcut("Esc", "Session"),
 				components.Shortcut("Ctrl+]", "Send Ctrl+]")}, ""
 		}
 		if m.shellScrolling {

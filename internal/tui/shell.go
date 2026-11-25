@@ -66,10 +66,8 @@ func (t *tab) openingShell() bool {
 	return slices.ContainsFunc(t.shells, func(p *shellPane) bool { return p.screen == nil })
 }
 
-func (m *Model) shellSize() (width, height int) {
-	main := m.layout().main
-	return main.Dx() - 4, main.Dy() - 1 - components.TerminalTabBarHeight
-}
+// shellSize is the size of the terminal being typed into.
+func (m *Model) shellSize() (width, height int) { return terminalSize(m.activeRect(m.current())) }
 
 // openShell shows the session's terminals, opening the first one if needed.
 func (m *Model) openShell(t *tab) tea.Cmd {
@@ -136,7 +134,7 @@ func (m *Model) finishShellOpen(msg shellOpened) tea.Cmd {
 	}
 	pane := msg.pane
 	pane.stream = msg.stream
-	width, height := m.shellSize()
+	width, height := m.sizeFor(t, pane)
 	pane.screen = terminal.New(width, height, func(text string) {
 		_ = msg.stream.Send(text)
 	})
@@ -197,6 +195,14 @@ func (m *Model) finishShell(t *tab, pane *shellPane, err error) {
 	if i < t.activeShell || t.activeShell >= len(t.shells) {
 		t.activeShell = max(0, t.activeShell-1)
 	}
+	if i < t.other || t.other >= len(t.shells) {
+		t.other = max(0, t.other-1)
+	}
+	if t.split {
+		// The terminal that takes the closed one's side gets its size.
+		t.split = len(t.shells) >= 2 && t.other != t.activeShell
+		m.resizeShells()
+	}
 	if len(t.shells) > 0 {
 		t.shell().unread = false
 		t.report("Terminal ended", err)
@@ -215,12 +221,14 @@ func (m *Model) resizeShells() {
 	if !m.fitsTerminal() {
 		return
 	}
-	width, height := m.shellSize()
 	for _, t := range m.tabs {
 		for _, pane := range t.shells {
 			if pane.screen != nil {
+				width, height := m.sizeFor(t, pane)
 				pane.screen.Resize(width, height)
-				pane.stream.Resize(width, height)
+				if pane.stream != nil {
+					pane.stream.Resize(width, height)
+				}
 			}
 		}
 	}
@@ -287,6 +295,10 @@ func (m *Model) shellCommandKey(t *tab, key string) tea.Cmd {
 		}
 	case "s":
 		return m.openSnippets()
+	case "|":
+		return m.toggleSplit(t)
+	case "o":
+		m.swapSplit(t)
 	case "x":
 		return m.confirmCloseShell(t, t.shell())
 	case "esc":
@@ -299,6 +311,9 @@ func (m *Model) shellCommandKey(t *tab, key string) tea.Cmd {
 }
 
 func (m *Model) selectShell(t *tab, i int) {
+	if t.split && i == t.other {
+		t.other = t.activeShell // the two terminals of the split trade places
+	}
 	t.activeShell = i
 	t.shell().unread = false
 }
@@ -371,12 +386,19 @@ func (m *Model) shellStatus(pane *shellPane) string {
 }
 
 func (m *Model) shellView(t *tab, rect image.Rectangle) string {
-	pane := t.shell()
+	if m.splitShown(t) {
+		return m.splitView(t)
+	}
+	return m.terminalView(t, t.shell(), rect, t.activeShell, m.shellFocused())
+}
+
+// terminalView draws one terminal of the session with the tab bar, which marks index.
+func (m *Model) terminalView(t *tab, pane *shellPane, rect image.Rectangle, index int, focused bool) string {
 	screen, ready := "", pane.screen != nil
 	if ready {
 		screen = pane.screen.RenderView(pane.scroll, pane.selection)
 	}
-	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), t.activeShell, m.shellStatus(pane), screen, ready, m.activityIcon(), m.shellFocused())
+	return components.TerminalPane(m.colors(), rect, m.shellTabs(t), index, m.shellStatus(pane), screen, ready, m.activityIcon(), focused)
 }
 
 // shellTabClick switches to the clicked terminal tab or opens a terminal with

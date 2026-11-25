@@ -22,9 +22,9 @@ func (m *Model) terminalCell(point image.Point) (image.Point, bool) {
 	if pane == nil || pane.screen == nil {
 		return image.Point{}, false
 	}
-	main := m.layout().main
+	rect := m.activeRect(m.current())
 	width, height := m.shellSize()
-	cell := point.Sub(image.Pt(main.Min.X+2, main.Min.Y+components.TerminalTabBarHeight))
+	cell := point.Sub(image.Pt(rect.Min.X+2, rect.Min.Y+components.TerminalTabBarHeight))
 	return cell, cell.X >= 0 && cell.Y >= 0 && cell.X < width && cell.Y < height
 }
 
