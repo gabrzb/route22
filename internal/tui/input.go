@@ -62,6 +62,8 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		return m.themeKey(msg.String())
 	case profilesOverlay:
 		return m.profileKey(msg)
+	case snippetsOverlay:
+		return m.snippetKey(msg)
 	}
 	return m.key(msg.String())
 }
@@ -111,6 +113,10 @@ func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
 			return nil
 		case profilesOverlay:
 			return m.updateProfileSearch(msg)
+		case snippetsOverlay:
+			var cmd tea.Cmd
+			m.snippets.search, cmd = m.snippets.search.Update(msg)
+			return cmd
 		}
 	}
 	return nil

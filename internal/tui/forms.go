@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -19,6 +20,8 @@ const (
 	keyField
 	agentField
 	tunnelsField
+	envField
+	commandField
 	secretField
 	saveField
 )
@@ -34,6 +37,8 @@ func profileFields(p settings.Profile) []form.Field {
 		form.Input("Private key", p.KeyPath, false).WithPlaceholder("Optional: agent and ~/.ssh keys"),
 		form.Checkbox("Forward ssh-agent", p.ForwardAgent),
 		form.Input("Tunnels", strings.ReplaceAll(p.Forwards, "\n", "; "), false).WithPlaceholder("Optional: L 8080:localhost:80; D 1080"),
+		form.Input("Environment", strings.ReplaceAll(p.Env, "\n", "; "), false).WithPlaceholder("Optional: LANG=C.UTF-8; TZ=UTC"),
+		form.Input("Startup command", p.Command, false).WithPlaceholder("Optional: run in the first terminal"),
 	}
 }
 
@@ -132,8 +137,13 @@ func connection(values []string) (remote.Options, settings.Profile, error) {
 	if err != nil {
 		return o, settings.Profile{}, err
 	}
+	env, err := parseEnv(values[envField])
+	if err != nil {
+		return o, settings.Profile{}, err
+	}
+	o.Env = envList(env)
 	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField]),
-		ForwardAgent: o.ForwardAgent, Forwards: forwards}, nil
+		ForwardAgent: o.ForwardAgent, Forwards: forwards, Env: env, Command: strings.TrimSpace(values[commandField])}, nil
 }
 
 // start opens the form. Each form's submit handler captures the tab it acts
@@ -193,4 +203,29 @@ func parseTunnels(value string) (string, error) {
 		specs = append(specs, f.Spec())
 	}
 	return strings.Join(specs, "\n"), nil
+}
+
+// parseEnv checks the NAME=value variables typed in a profile, separated by
+// ";", and returns them one per line, as the profile keeps them.
+func parseEnv(value string) (string, error) {
+	var vars []string
+	for _, kv := range strings.Split(value, ";") {
+		if kv = strings.TrimSpace(kv); kv == "" {
+			continue
+		}
+		name, _, ok := strings.Cut(kv, "=")
+		if !ok || name == "" || strings.ContainsAny(name, " \t") {
+			return "", fmt.Errorf("%q: write variables as NAME=value", kv)
+		}
+		vars = append(vars, kv)
+	}
+	return strings.Join(vars, "\n"), nil
+}
+
+// envList splits a profile's variables, one per line.
+func envList(env string) []string {
+	if env == "" {
+		return nil
+	}
+	return strings.Split(env, "\n")
 }

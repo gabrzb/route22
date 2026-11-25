@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/gabrzb/route22/internal/terminal"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/filelist"
 	"github.com/gabrzb/route22/internal/tui/theme"
@@ -57,6 +58,10 @@ func (m *Model) View() tea.View {
 	}
 	v := terminalView(screen, true)
 	if m.shellFocused() {
+		// A program that tracks every motion, such as a mouse-driven menu, needs all of it.
+		if pane := m.current().shell(); pane.screen != nil && pane.screen.Mouse() == terminal.MouseMotion {
+			v.MouseMode = tea.MouseModeAllMotion
+		}
 		// The cursor belongs to the live screen, so it hides while scrolled back.
 		if pane := m.current().shell(); pane.screen != nil && pane.scroll == 0 {
 			if cursor, visible := pane.screen.Cursor(); visible {
@@ -124,6 +129,8 @@ func (m *Model) mainView(l layout) string {
 		return m.themesView(l.main)
 	case profilesOverlay:
 		return m.profilesView(l.main)
+	case snippetsOverlay:
+		return m.snippetsView(l.main)
 	}
 	if t := m.current(); t != nil && t.showShell {
 		return m.shellView(t, l.main)

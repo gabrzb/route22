@@ -41,11 +41,16 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 			components.Shortcut("e", "Edit"), components.Shortcut("r", "Rename"), components.Shortcut("Delete", "Delete"), components.Shortcut("Esc", "Cancel")}, "?"
 	case profilesOverlay:
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Connect"), components.Shortcut("Esc", "Clear/Back"), components.Shortcut("Delete", "Forget")}, "?"
+	case snippetsOverlay:
+		return []key.Binding{moveSelection, components.Shortcut("Enter", "Run"), components.Shortcut("Tab", "Type"),
+			components.Shortcut("Ctrl+N", "New"), components.Shortcut("Ctrl+E", "Edit"), components.Shortcut("Delete", "Delete"),
+			components.Shortcut("Esc", "Clear/Back")}, "?"
 	}
 	if m.shellFocused() {
 		if m.shellCommand {
 			return []key.Binding{components.Shortcut("c", "New"), components.Shortcut("← →", "Switch"), components.Shortcut("1-9", "Go to"),
-				components.Shortcut("x", "Close"), components.Shortcut("[", "Scroll"), components.Shortcut("/", "Search"), components.Shortcut("Esc", "Session"),
+				components.Shortcut("x", "Close"), components.Shortcut("[", "Scroll"), components.Shortcut("/", "Search"),
+				components.Shortcut("s", "Snippets"), components.Shortcut("l", "Log"), components.Shortcut("b", "Broadcast"), components.Shortcut("Esc", "Session"),
 				components.Shortcut("Ctrl+]", "Send Ctrl+]")}, ""
 		}
 		if m.shellScrolling {

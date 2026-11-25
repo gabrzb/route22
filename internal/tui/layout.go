@@ -77,6 +77,9 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	if !m.fitsTerminal() {
 		return nil
 	}
+	if m.remoteMouse(msg) {
+		return nil
+	}
 	mouse := msg.Mouse()
 	if _, click := msg.(tea.MouseClickMsg); click && mouse.Button != tea.MouseLeft {
 		return nil
