@@ -14,6 +14,7 @@ type FileEntry struct {
 	Name         string
 	Dir, Regular bool
 	Metadata     filelist.Metadata
+	Marked       bool // chosen with Space for an action on several entries
 }
 
 // FilePane lists a folder with its metadata columns. entry is called only for
@@ -33,7 +34,7 @@ func FilePane(p theme.Palette, rect image.Rectangle, title, dir string, count, c
 	start := WindowStart(cursor, rows)
 	for i := start; i < min(count, start+rows); i++ {
 		e := entry(i)
-		label := entryLabel(e.Name, e.Dir, e.Regular)
+		label := entryLabel(e.Name, e.Dir, e.Regular, e.Marked)
 		// The selected row of a focused list takes the selection color whole.
 		if i != cursor || !focused {
 			label = entryStyle(p, e.Dir, e.Regular).Render(label)
@@ -43,8 +44,13 @@ func FilePane(p theme.Palette, rect image.Rectangle, title, dir string, count, c
 	return Box(p, rect, lines, focused)
 }
 
-func entryLabel(name string, dir, regular bool) string {
+// entryLabel marks the kind of an entry, or ✓ when it is marked.
+func entryLabel(name string, dir, regular, marked bool) string {
 	switch {
+	case marked && dir:
+		return "✓ " + SafeLine(name) + "/"
+	case marked:
+		return "✓ " + SafeLine(name)
 	case dir:
 		return "▸ " + SafeLine(name) + "/"
 	case regular:
