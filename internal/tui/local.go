@@ -23,6 +23,7 @@ type localBrowser struct {
 	busy            bool
 	refresh         bool
 	notice          notice
+	marked          map[string]bool // names marked with Space, to upload together
 }
 
 type localResult struct {
@@ -73,7 +74,7 @@ func (m *Model) finishLocal(msg localResult) tea.Cmd {
 		switch {
 		case msg.dir != "":
 			if msg.dir != l.dir {
-				l.cursor = 0
+				l.cursor, l.marked = 0, nil
 			}
 			l.dir, l.entries = msg.dir, msg.entries
 			l.listing++
@@ -111,6 +112,9 @@ func (m *Model) localKey(key string) tea.Cmd {
 		if l.dir != "" {
 			return m.loadLocal(filepath.Dir(l.dir))
 		}
+	case "space":
+		toggleMark(&l.marked, l.entries, l.cursor, os.DirEntry.Name)
+		l.cursor = min(l.cursor+1, max(0, len(l.entries)-1))
 	case "enter", "u", "f5":
 		if len(l.entries) == 0 {
 			return nil
@@ -120,8 +124,11 @@ func (m *Model) localKey(key string) tea.Cmd {
 		if key == "enter" && entry.IsDir() {
 			return m.loadLocal(target)
 		}
-		if !entry.Type().IsRegular() {
-			l.notice = newNotice("", errors.New("select a regular local file"))
+		sources := []string{target}
+		if key != "enter" && len(l.marked) > 0 {
+			sources = markedPaths(l.dir, l.marked)
+		} else if !entry.Type().IsRegular() && !(key != "enter" && entry.IsDir()) {
+			l.notice = newNotice("", errors.New("select a regular local file or a folder"))
 			return nil
 		}
 		if key == "enter" {
@@ -138,8 +145,12 @@ func (m *Model) localKey(key string) tea.Cmd {
 			return nil
 		}
 		l.notice = notice{}
-		return m.start(&form.Form{Title: "Upload " + entry.Name(),
-			OnSubmit: func([]string) (tea.Cmd, error) { return m.upload(t, target) }})
+		return m.start(&form.Form{Title: "Upload " + batchName(sources, filepath.Base),
+			Fields: []form.Field{form.Checkbox(replaceLabel, false)},
+			OnSubmit: func(values []string) (tea.Cmd, error) {
+				l.marked = nil
+				return m.upload(t, sources, values[0] != "")
+			}})
 	}
 	return nil
 }

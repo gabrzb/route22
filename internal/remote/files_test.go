@@ -93,13 +93,13 @@ func TestSFTPFileWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	var sent Progress
-	if err := c.Upload(src, remoteDir, &sent); err != nil {
+	if err := c.Upload(src, remoteDir, &sent, false); err != nil {
 		t.Fatal(err)
 	}
 	if sent.Done.Load() != int64(len(content)) || sent.Total.Load() != int64(len(content)) {
 		t.Fatalf("upload progress = %d of %d, want %d", sent.Done.Load(), sent.Total.Load(), len(content))
 	}
-	if err := c.Upload(src, remoteDir, nil); err == nil {
+	if err := c.Upload(src, remoteDir, nil, false); err == nil {
 		t.Fatal("upload replaced an existing destination")
 	}
 	entries, err := c.Files.ReadDir(remoteDir)
@@ -124,7 +124,7 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	}
 	dest := filepath.Join(local, "download.txt")
 	var received Progress
-	if err := c.Download(remotePath, dest, &received); err != nil {
+	if err := c.Download(remotePath, dest, &received, false); err != nil {
 		t.Fatal(err)
 	}
 	if received.Done.Load() != int64(len(content)) {
@@ -138,7 +138,7 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	if err := os.WriteFile(dest, original, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Download(remotePath, dest, nil); err == nil {
+	if err := c.Download(remotePath, dest, nil, false); err == nil {
 		t.Fatal("download replaced an existing destination")
 	}
 	got, err = os.ReadFile(dest)
@@ -146,7 +146,7 @@ func TestSFTPFileWorkflow(t *testing.T) {
 		t.Fatalf("existing file changed: %q, error=%v", got, err)
 	}
 	missing := filepath.Join(local, "ausente.txt")
-	if err := c.Download(filepath.Join(remoteDir, "inexistente"), missing, nil); err == nil {
+	if err := c.Download(filepath.Join(remoteDir, "inexistente"), missing, nil, false); err == nil {
 		t.Fatal("downloading a missing remote file succeeded")
 	}
 	if _, err := os.Lstat(missing); !errors.Is(err, os.ErrNotExist) {
@@ -157,13 +157,13 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	var stop Progress
 	stop.Cancel()
 	canceled := filepath.Join(local, "cancelado.txt")
-	if err := c.Download(remotePath, canceled, &stop); !errors.Is(err, ErrCanceled) {
+	if err := c.Download(remotePath, canceled, &stop, false); !errors.Is(err, ErrCanceled) {
 		t.Fatalf("canceled download = %v", err)
 	}
 	if _, err := os.Lstat(canceled); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a canceled download left its destination behind: %v", err)
 	}
-	if err := c.Upload(src, remoteDir, &stop); !errors.Is(err, ErrCanceled) {
+	if err := c.Upload(src, remoteDir, &stop, false); !errors.Is(err, ErrCanceled) {
 		t.Fatalf("canceled upload = %v", err)
 	}
 	if entries, err := c.Files.ReadDir(remoteDir); err != nil || len(entries) != 1 || entries[0].Name != "renomeado.txt" {

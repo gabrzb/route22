@@ -19,6 +19,7 @@ type remoteBrowser struct {
 	dir     string
 	entries []sftp.Entry
 	cursor  int
+	marked  map[string]bool // names marked with Space, for actions on several
 }
 
 func (b *remoteBrowser) reset() { *b = remoteBrowser{} }
@@ -26,7 +27,7 @@ func (b *remoteBrowser) reset() { *b = remoteBrowser{} }
 // show replaces the listing. The cursor keeps its place while the folder stays the same.
 func (b *remoteBrowser) show(dir string, entries []sftp.Entry) {
 	if dir != b.dir {
-		b.cursor = 0
+		b.cursor, b.marked = 0, nil
 	}
 	b.dir, b.entries = dir, entries
 	b.cursor = min(b.cursor, max(0, len(b.entries)-1))
@@ -84,10 +85,24 @@ func (m *Model) fileKey(t *tab, key string) tea.Cmd {
 				return t.change("Folder created", func(c *remote.Connection) error { return c.Files.Mkdir(dir) }), nil
 			})})
 	case "u":
-		return m.start(&form.Form{Title: "Upload file", Fields: []form.Field{form.Input("Local path", "", false)},
-			OnSubmit: form.OneValue(func(source string) (tea.Cmd, error) {
-				return m.upload(t, source)
-			})})
+		return m.start(&form.Form{Title: "Upload file or folder",
+			Fields: []form.Field{form.Input("Local path", "", false), form.Checkbox(replaceLabel, false)},
+			OnSubmit: func(values []string) (tea.Cmd, error) {
+				if values[0] == "" {
+					return nil, errors.New("fill in the local path")
+				}
+				return m.upload(t, []string{values[0]}, values[1] != "")
+			}})
+	case "space":
+		toggleMark(&t.browser.marked, t.browser.entries, t.browser.cursor, func(e sftp.Entry) string { return e.Name })
+		t.browser.cursor = min(t.browser.cursor+1, max(0, len(t.browser.entries)-1))
+	case "d", "f5", "delete":
+		if len(t.browser.marked) > 0 {
+			return m.markedRemoteKey(t, key)
+		}
+		if len(t.browser.entries) > 0 {
+			return m.entryKey(t, t.browser.entries[t.browser.cursor], key)
+		}
 	default:
 		if len(t.browser.entries) > 0 {
 			return m.entryKey(t, t.browser.entries[t.browser.cursor], key)
@@ -100,7 +115,7 @@ func (m *Model) fileKey(t *tab, key string) tea.Cmd {
 // listing and queuing downloads and uploads.
 func (m *Model) queueKey(t *tab, key string) tea.Cmd {
 	switch key {
-	case "d", "f5", "u":
+	case "d", "f5", "u", "space":
 		return m.fileKey(t, key)
 	}
 	if cursor, ok := moveCursor(key, t.browser.cursor, len(t.browser.entries), components.ListRows(m.layout().remote, components.FileListTop)); ok {
@@ -109,16 +124,18 @@ func (m *Model) queueKey(t *tab, key string) tea.Cmd {
 	return nil
 }
 
-// upload sends a local file to the remote folder open now, or queues it
-// behind the transfer running.
-func (m *Model) upload(t *tab, source string) (tea.Cmd, error) {
+// upload sends local files or folders to the remote folder open now, or
+// queues them behind the transfer running.
+func (m *Model) upload(t *tab, sources []string, replace bool) (tea.Cmd, error) {
 	if err := transferReady(t); err != nil {
 		return nil, err
 	}
 	dir := t.browser.dir
-	return m.queueTransfer(t, transferJob{name: filepath.Base(source), upload: true,
+	return m.queueTransfer(t, transferJob{name: batchName(sources, filepath.Base), upload: true,
 		work: func(c *remote.Connection, progress *remote.Progress) result {
-			if err := c.Upload(source, dir, progress); err != nil {
+			if err := eachTransfer(sources, progress, func(source string, p *remote.Progress) error {
+				return c.Upload(source, dir, p, replace)
+			}); err != nil {
 				return result{err: err}
 			}
 			files, err := c.Files.ReadDir(dir)
@@ -142,8 +159,8 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 			t.report("The selected item is neither a folder nor a regular file", nil)
 		}
 	case "d", "f5":
-		if !e.IsFile() {
-			t.report("Select a regular file to download", nil)
+		if !e.IsFile() && !e.IsDir() {
+			t.report("Select a regular file or a folder to download", nil)
 			return nil
 		}
 		dest := ""
@@ -154,18 +171,26 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 				dest = candidate
 			}
 		}
-		return m.start(&form.Form{Title: "Download file", Fields: []form.Field{form.Input("Save as (local path)", dest, false)},
-			OnSubmit: form.OneValue(func(dest string) (tea.Cmd, error) {
-				var total int64
-				if e.HasSize {
-					total = int64(e.Size)
+		title := "Download file"
+		if e.IsDir() {
+			title = "Download folder"
+		}
+		return m.start(&form.Form{Title: title,
+			Fields: []form.Field{form.Input("Save as (local path)", dest, false), form.Checkbox(replaceLabel, false)},
+			OnSubmit: func(values []string) (tea.Cmd, error) {
+				dest, replace := values[0], values[1] != ""
+				if dest == "" {
+					return nil, errors.New("fill in the local path")
 				}
-				return m.queueTransfer(t, transferJob{name: e.Name, total: total,
+				// Download adds the size it finds to the progress total.
+				return m.queueTransfer(t, transferJob{name: e.Name,
 					work: func(c *remote.Connection, progress *remote.Progress) result {
-						err := c.Download(target, dest, progress)
+						err := c.Download(target, dest, progress, replace)
 						return result{label: "Download complete", err: err, refreshLocal: err == nil}
 					}})
-			})})
+			}})
+	case "a":
+		return m.chmodForm(t, e, target)
 	case "f2":
 		name := e.Name
 		if components.SafeLine(name) != name {
@@ -180,16 +205,19 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 				return t.change("Item renamed", func(c *remote.Connection) error { return c.Files.Rename(target, renamed) }), nil
 			})})
 	case "delete":
-		title := "Delete " + e.Name
 		if e.IsDir() {
-			title = "Delete the folder " + e.Name
+			// Count first, so the confirmation says what deleting removes.
+			return t.operation(func(c *remote.Connection) result {
+				n, err := c.CountTree(target)
+				return result{err: err, deleteDir: target, deleteCount: n, label: e.Name}
+			})
 		}
-		return m.start(&form.Form{Title: title,
+		return m.start(&form.Form{Title: "Delete " + e.Name,
 			OnSubmit: func([]string) (tea.Cmd, error) {
 				if err := remoteReady(t); err != nil {
 					return nil, err
 				}
-				return t.change("Item deleted", func(c *remote.Connection) error { return c.Files.Remove(target, e.IsDir()) }), nil
+				return t.change("Item deleted", func(c *remote.Connection) error { return c.Files.Remove(target, false) }), nil
 			}})
 	}
 	return nil
@@ -265,6 +293,9 @@ func (m *Model) finishOperation(msg result) tea.Cmd {
 	if msg.preview != nil && msg.err == nil && m.current() == t && t.showSFTP && m.focus == remotePane {
 		m.openPreview(msg.label, msg.preview.content, msg.preview.truncated)
 	}
+	if msg.deleteDir != "" && msg.err == nil && m.current() == t && !m.hasOverlay() {
+		next = tea.Batch(next, m.confirmDeleteFolder(t, msg.label, msg.deleteDir, msg.deleteCount))
+	}
 	return tea.Batch(refresh, next)
 }
 
@@ -278,6 +309,9 @@ type result struct {
 	refreshErr   error
 	preview      *filePreview
 	refreshLocal bool
+	// deleteDir is a folder counted before deleting it, with deleteCount items.
+	deleteDir   string
+	deleteCount int
 }
 
 type filePreview struct {

@@ -24,12 +24,16 @@ const (
 	fxpRemove   = 13
 	fxpMkdir    = 14
 	fxpRmdir    = 15
+	fxpSetstat  = 9
 	fxpRealpath = 16
+	fxpStat     = 17
 	fxpRename   = 18
 	fxpStatus   = 101
 	fxpHandle   = 102
 	fxpData     = 103
 	fxpName     = 104
+	fxpAttrs    = 105
+	fxpExtended = 200
 
 	chunkSize = 32 << 10
 	maxPacket = 256 << 10
@@ -43,6 +47,8 @@ type Client struct {
 	timeout time.Duration
 	id      uint32
 	err     error
+	// extensions the server announced, such as posix-rename@openssh.com.
+	extensions map[string]bool
 }
 
 // replyTimeout bounds the wait for each reply, so slow but steady transfers
@@ -61,6 +67,14 @@ func New(out io.Writer, in io.Reader, closer io.Closer) (*Client, error) {
 	}
 	if len(reply) < 5 || reply[0] != fxpVersion || binary.BigEndian.Uint32(reply[1:]) != 3 {
 		return nil, c.fail(errors.New("the server did not negotiate SFTP v3"))
+	}
+	c.extensions = map[string]bool{}
+	for d := (&decoder{data: reply[5:]}); len(d.data) > 0 && d.err == nil; {
+		name := d.field()
+		_ = d.field() // its version
+		if d.err == nil {
+			c.extensions[name] = true
+		}
 	}
 	return c, nil
 }
@@ -354,7 +368,13 @@ func (c *Client) closeHandle(h string, err error) error {
 	return errors.Join(err, c.close(h))
 }
 
-func (c *Client) Read(p string, out io.Writer, limit int64) (err error) {
+// Read copies a file from its start to out, stopping at limit bytes unless
+// limit is negative.
+func (c *Client) Read(p string, out io.Writer, limit int64) error { return c.ReadAt(p, 0, out, limit) }
+
+// ReadAt copies a file from offset to out, stopping at limit bytes from the
+// start of the file unless limit is negative.
+func (c *Client) ReadAt(p string, offset int64, out io.Writer, limit int64) (err error) {
 	h, err := c.handle(fxpOpen, packet{}.field(p).number(1).number(0))
 	if err != nil {
 		return err
@@ -380,7 +400,7 @@ func (c *Client) Read(p string, out io.Writer, limit int64) (err error) {
 		return err
 	}
 	arrived := make(map[int64][]byte) // blocks that came before an earlier offset
-	var next, written int64
+	next, written := offset, offset
 	eof := false
 	for {
 		for !eof && len(pending) < window && (limit < 0 || next < limit) {
@@ -439,19 +459,49 @@ func (c *Client) Read(p string, out io.Writer, limit int64) (err error) {
 	return nil
 }
 
+// Open flags of SSH_FXP_OPEN.
+const (
+	openWrite     = 2
+	openCreate    = 8
+	openTruncate  = 16
+	openExclusive = 32
+)
+
+// WriteNew creates a file that must not exist with size bytes from in,
+// removing it if the copy fails.
 func (c *Client) WriteNew(p string, in io.Reader, size int64) (err error) {
-	const writeCreateExclusive = 2 | 8 | 32
-	h, err := c.handle(fxpOpen, packet{}.field(p).number(writeCreateExclusive).number(4).number(0600))
+	h, err := c.handle(fxpOpen, packet{}.field(p).number(openWrite|openCreate|openExclusive).number(4).number(0600))
 	if err != nil {
 		return err
 	}
-	pending := make(map[uint32]bool, window)
 	defer func() {
-		err = c.closeHandle(h, err)
 		if err != nil && c.err == nil {
 			err = errors.Join(err, c.Remove(p, false))
 		}
 	}()
+	return c.writeHandle(h, in, 0, size)
+}
+
+// WriteAt writes in to a file from offset up to size bytes, creating it, or
+// emptying it when offset is 0. A failed copy keeps what was written, so it
+// can resume from there.
+func (c *Client) WriteAt(p string, in io.Reader, offset, size int64) error {
+	flags := uint32(openWrite | openCreate)
+	if offset == 0 {
+		flags |= openTruncate
+	}
+	h, err := c.handle(fxpOpen, packet{}.field(p).number(flags).number(4).number(0600))
+	if err != nil {
+		return err
+	}
+	return c.writeHandle(h, in, offset, size)
+}
+
+// writeHandle writes size-offset bytes of in from offset, keeping several
+// writes in flight, and closes the handle.
+func (c *Client) writeHandle(h string, in io.Reader, start, size int64) (err error) {
+	pending := make(map[uint32]bool, window)
+	defer func() { err = c.closeHandle(h, err) }()
 	defer func() {
 		if err != nil {
 			c.drain(len(pending))
@@ -459,7 +509,7 @@ func (c *Client) WriteNew(p string, in io.Reader, size int64) (err error) {
 	}()
 
 	buf := make([]byte, chunkSize)
-	for offset := int64(0); offset < size || len(pending) > 0; {
+	for offset := start; offset < size || len(pending) > 0; {
 		if offset < size && len(pending) < window {
 			chunk := buf[:min(chunkSize, size-offset)]
 			if _, err := io.ReadFull(in, chunk); err != nil {
@@ -505,5 +555,43 @@ func (c *Client) Remove(p string, isDir bool) error {
 		kind = fxpRmdir
 	}
 	_, err := c.request(kind, fxpStatus, packet{}.field(p))
+	return err
+}
+
+// Stat returns what the server says about a path, following links.
+func (c *Client) Stat(p string) (Entry, error) {
+	d, err := c.request(fxpStat, fxpAttrs, packet{}.field(p))
+	if err != nil {
+		return Entry{}, err
+	}
+	e := d.attrs()
+	e.Name = path.Base(p)
+	return e, d.err
+}
+
+// Chmod sets the permission bits of a path.
+func (c *Client) Chmod(p string, mode uint32) error {
+	_, err := c.request(fxpSetstat, fxpStatus, packet{}.field(p).number(4).number(mode&07777))
+	return err
+}
+
+// Chtimes sets the access and modification times of a path.
+func (c *Client) Chtimes(p string, modified time.Time) error {
+	t := uint32(modified.Unix())
+	_, err := c.request(fxpSetstat, fxpStatus, packet{}.field(p).number(8).number(t).number(t))
+	return err
+}
+
+// ErrUnsupported is returned for an extension the server did not announce.
+var ErrUnsupported = errors.New("the SFTP server does not support this")
+
+// PosixRename renames a path over an existing one, as rename(2) does, with
+// OpenSSH's posix-rename extension. Plain SFTP v3 renames refuse to replace.
+func (c *Client) PosixRename(oldPath, newPath string) error {
+	const name = "posix-rename@openssh.com"
+	if !c.extensions[name] {
+		return ErrUnsupported
+	}
+	_, err := c.request(fxpExtended, fxpStatus, packet{}.field(name).field(oldPath).field(newPath))
 	return err
 }

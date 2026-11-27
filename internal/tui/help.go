@@ -45,7 +45,9 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("← / g / r", "Parent folder / go to folder / refresh"),
 		components.Shortcut("F5 / u / d", "Transfer / upload / download; while one runs, up to 5 wait in line"),
 		components.Shortcut("Ctrl+X", "Cancel the transfer running, after confirming"),
-		components.Shortcut("m / F2 / Delete", "Create folder / rename / delete"),
+		components.Shortcut("m / F2 / Delete", "Create folder / rename / delete, folders with what is in them"),
+		components.Shortcut("Space", "Mark items to download, upload or delete them together"),
+		components.Shortcut("a", "Change the permissions of a remote item"),
 		components.Shortcut("Esc", "Back to the SSH session"),
 	}},
 	{Title: "Forms and lists", Bindings: []key.Binding{
