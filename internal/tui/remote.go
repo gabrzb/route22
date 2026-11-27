@@ -20,6 +20,8 @@ type remoteBrowser struct {
 	entries []sftp.Entry
 	cursor  int
 	marked  map[string]bool // names marked with Space, for actions on several
+	all     []sftp.Entry    // the whole listing, which view arranges into entries
+	view    listView
 }
 
 func (b *remoteBrowser) reset() { *b = remoteBrowser{} }
@@ -29,8 +31,14 @@ func (b *remoteBrowser) show(dir string, entries []sftp.Entry) {
 	if dir != b.dir {
 		b.cursor, b.marked = 0, nil
 	}
-	b.dir, b.entries = dir, entries
+	b.dir, b.all = dir, entries
+	b.entries = arrange(b.view, b.all, remoteFacts)
 	b.cursor = min(b.cursor, max(0, len(b.entries)-1))
+}
+
+// rearrange shows the listing again after its view changed.
+func (b *remoteBrowser) rearrange() {
+	b.entries, b.cursor = arrange(b.view, b.all, remoteFacts), 0
 }
 
 // remoteReady reports whether the remote folder can take an operation now.
@@ -58,6 +66,9 @@ func (m *Model) fileKey(t *tab, key string) tea.Cmd {
 	if cursor, ok := moveCursor(key, t.browser.cursor, len(t.browser.entries), components.ListRows(m.layout().remote, components.FileListTop)); ok {
 		t.browser.cursor = cursor
 		return nil
+	}
+	if cmd, ok := m.viewKey(&t.browser.view, key, t.browser.rearrange); ok {
+		return cmd
 	}
 	switch key {
 	case "backspace", "left":
@@ -191,6 +202,8 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 			}})
 	case "a":
 		return m.chmodForm(t, e, target)
+	case "E":
+		return m.editRemote(t, e, target)
 	case "f2":
 		name := e.Name
 		if components.SafeLine(name) != name {
@@ -293,6 +306,9 @@ func (m *Model) finishOperation(msg result) tea.Cmd {
 	if msg.preview != nil && msg.err == nil && m.current() == t && t.showSFTP && m.focus == remotePane {
 		m.openPreview(msg.label, msg.preview.content, msg.preview.truncated)
 	}
+	if msg.edit != nil && msg.err == nil {
+		next = tea.Batch(next, openEditor(t, *msg.edit))
+	}
 	if msg.deleteDir != "" && msg.err == nil && m.current() == t && !m.hasOverlay() {
 		next = tea.Batch(next, m.confirmDeleteFolder(t, msg.label, msg.deleteDir, msg.deleteCount))
 	}
@@ -312,6 +328,7 @@ type result struct {
 	// deleteDir is a folder counted before deleting it, with deleteCount items.
 	deleteDir   string
 	deleteCount int
+	edit        *editing // a file downloaded to open in the local editor
 }
 
 type filePreview struct {

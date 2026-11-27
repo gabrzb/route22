@@ -48,6 +48,8 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("m / F2 / Delete", "Create folder / rename / delete, folders with what is in them"),
 		components.Shortcut("Space", "Mark items to download, upload or delete them together"),
 		components.Shortcut("a", "Change the permissions of a remote item"),
+		components.Shortcut("E", "Edit a remote file locally; changes upload when the editor closes"),
+		components.Shortcut("/ / S / .", "Filter by name / sort by name, size or date / hide dotfiles"),
 		components.Shortcut("Esc", "Back to the SSH session"),
 	}},
 	{Title: "Forms and lists", Bindings: []key.Binding{
