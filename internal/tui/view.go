@@ -165,7 +165,7 @@ func (m *Model) localView(rect image.Rectangle) string {
 		e := l.entries[i]
 		return components.FileEntry{Name: e.Name(), Dir: e.IsDir(), Regular: e.Type().IsRegular(), Metadata: l.metadata[i], Marked: l.marked[e.Name()]}
 	}
-	return components.FilePane(p, rect, "Local", l.dir, len(l.entries), l.cursor, entry, status, m.focus == localPane)
+	return components.FilePane(p, rect, "Local"+l.view.describe(), l.dir, len(l.entries), l.cursor, entry, status, m.focus == localPane)
 }
 
 func (m *Model) remoteView(rect image.Rectangle) string {
@@ -184,5 +184,5 @@ func (m *Model) remoteView(rect image.Rectangle) string {
 		e := t.browser.entries[i]
 		return components.FileEntry{Name: e.Name, Dir: e.IsDir(), Regular: e.IsFile(), Metadata: filelist.Remote(e), Marked: t.browser.marked[e.Name]}
 	}
-	return components.FilePane(p, rect, "Remote", t.browser.dir, len(t.browser.entries), t.browser.cursor, entry, status, m.focus == remotePane)
+	return components.FilePane(p, rect, "Remote"+t.browser.view.describe(), t.browser.dir, len(t.browser.entries), t.browser.cursor, entry, status, m.focus == remotePane)
 }

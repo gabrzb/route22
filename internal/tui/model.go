@@ -251,6 +251,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.finishDisconnect(msg)
 	case reconnectTick:
 		return m.retryConnect(msg)
+	case editorClosed:
+		return m.finishEditing(msg)
 	case result:
 		return m.finishOperation(msg)
 	case shellOpened:

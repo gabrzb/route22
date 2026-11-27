@@ -24,6 +24,17 @@ type localBrowser struct {
 	refresh         bool
 	notice          notice
 	marked          map[string]bool // names marked with Space, to upload together
+	all             []os.DirEntry   // the whole listing, which view arranges into entries
+	view            listView
+}
+
+// rearrange shows the listing again, as its view says, forgetting the
+// metadata read for the previous order.
+func (l *localBrowser) rearrange() {
+	l.entries = arrange(l.view, l.all, localFacts(l.view.order))
+	l.listing++
+	l.metadata = make(map[int]filelist.Metadata)
+	l.cursor = min(l.cursor, max(0, len(l.entries)-1))
 }
 
 type localResult struct {
@@ -76,10 +87,8 @@ func (m *Model) finishLocal(msg localResult) tea.Cmd {
 			if msg.dir != l.dir {
 				l.cursor, l.marked = 0, nil
 			}
-			l.dir, l.entries = msg.dir, msg.entries
-			l.listing++
-			l.metadata = make(map[int]filelist.Metadata)
-			l.cursor = min(l.cursor, max(0, len(l.entries)-1))
+			l.dir, l.all = msg.dir, msg.entries
+			l.rearrange()
 		case msg.title != "" && m.browsing() && m.focus == localPane:
 			m.openPreview(msg.title, msg.content, msg.truncated)
 		}
@@ -99,6 +108,9 @@ func (m *Model) localKey(key string) tea.Cmd {
 	if cursor, ok := moveCursor(key, l.cursor, len(l.entries), components.ListRows(m.layout().local, components.FileListTop)); ok {
 		l.cursor = cursor
 		return nil
+	}
+	if cmd, ok := m.viewKey(&l.view, key, func() { l.cursor = 0; l.rearrange() }); ok {
+		return cmd
 	}
 	switch key {
 	case "r":
