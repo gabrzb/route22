@@ -47,10 +47,15 @@ func currentVersion() string {
 const usage = `Usage: route22 [--version | --help]
        route22 [-p port] [-l user] [-i key] [ssh://][user@]host[:port]
        route22 <saved alias>
+       route22 export > servers.json
+       route22 import servers.json
 
 A terminal SSH and SFTP client. Run it without arguments to open it, or
 with a destination to open it and connect: a saved session with the same
 alias or destination is reused, and a new one is saved otherwise.
+
+export writes the saved servers as JSON, and import saves them from such a
+file (- reads the standard input). Passwords never leave the keychain.
 `
 
 // command handles the command line. handled is true when it printed something

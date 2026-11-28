@@ -63,7 +63,7 @@ func matchProfiles(profiles []settings.Profile, query string) []settings.Profile
 	}
 	var matches []settings.Profile
 	for _, p := range profiles {
-		text := fold(p.Alias + " " + profileEndpoint(p))
+		text := fold(p.Alias + " " + profileEndpoint(p) + " " + p.Group)
 		if !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) }) {
 			matches = append(matches, p)
 		}
@@ -84,8 +84,19 @@ func matchProfiles(profiles []settings.Profile, query string) []settings.Profile
 	return matches
 }
 
+// visibleProfiles are the saved servers the search finds, grouped: servers
+// with a group first, by group name, then the others, each keeping the
+// order of the search.
 func (m *Model) visibleProfiles() []settings.Profile {
-	return matchProfiles(m.profiles, m.profileSearch.Value())
+	matches := matchProfiles(m.profiles, m.profileSearch.Value())
+	slices.SortStableFunc(matches, func(a, b settings.Profile) int {
+		switch {
+		case a.Group == "" || b.Group == "":
+			return strings.Compare(b.Group, a.Group) // "" sorts last
+		}
+		return strings.Compare(fold(a.Group), fold(b.Group))
+	})
+	return matches
 }
 
 func (m *Model) openProfiles() tea.Cmd {

@@ -18,6 +18,7 @@ const (
 	portField
 	userField
 	keyField
+	groupField
 	agentField
 	tunnelsField
 	envField
@@ -35,6 +36,7 @@ func profileFields(p settings.Profile) []form.Field {
 		form.Input("Port", p.Port, false).WithPlaceholder("22 or from ~/.ssh/config"),
 		form.Input("User", p.User, false).WithPlaceholder("From ~/.ssh/config or yours"),
 		form.Input("Private key", p.KeyPath, false).WithPlaceholder("Optional: agent and ~/.ssh keys"),
+		form.Input("Group", p.Group, false).WithPlaceholder("Optional, such as Production"),
 		form.Checkbox("Forward ssh-agent", p.ForwardAgent),
 		form.Input("Tunnels", strings.ReplaceAll(p.Forwards, "\n", "; "), false).WithPlaceholder("Optional: L 8080:localhost:80; D 1080"),
 		form.Input("Environment", strings.ReplaceAll(p.Env, "\n", "; "), false).WithPlaceholder("Optional: LANG=C.UTF-8; TZ=UTC"),
@@ -143,7 +145,8 @@ func connection(values []string) (remote.Options, settings.Profile, error) {
 	}
 	o.Env = envList(env)
 	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField]),
-		ForwardAgent: o.ForwardAgent, Forwards: forwards, Env: env, Command: strings.TrimSpace(values[commandField])}, nil
+		ForwardAgent: o.ForwardAgent, Forwards: forwards, Env: env, Command: strings.TrimSpace(values[commandField]),
+		Group: strings.TrimSpace(values[groupField])}, nil
 }
 
 // start opens the form. Each form's submit handler captures the tab it acts

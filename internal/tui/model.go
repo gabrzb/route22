@@ -93,6 +93,10 @@ type Model struct {
 	mouseHeld      int               // the button held in a terminal for its program, plus one; 0 for none
 	snippets       *snippetPicker    // nil while the snippets are closed
 	knownHosts     *knownHostsPicker // nil while known_hosts is closed
+	lockHash       string            // the lock password's hash; "" without one
+	locked         bool              // the lock screen hides the app
+	lockInput      textinput.Model
+	lockErr        string
 }
 
 func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Model, error) {
@@ -108,10 +112,15 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 	if err != nil {
 		return nil, err
 	}
+	lockHash, err := store.Setting(lockSetting)
+	if err != nil {
+		return nil, err
+	}
 	m := &Model{ctx: ctx, store: store, secrets: secrets, width: 80, height: 24, prefs: prefs}
 	for _, session := range sessions {
 		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
 	}
+	m.lockHash = lockHash
 	m.themesDir = store.ThemesDir()
 	m.loadThemes()
 	m.theme = m.themeIndex(theme.CurrentName(name))
@@ -127,6 +136,9 @@ func (m *Model) Init() tea.Cmd {
 	if m.open != nil {
 		cmds = append(cmds, m.openDestination(*m.open))
 		m.open = nil
+	}
+	if m.lockHash != "" {
+		cmds = append(cmds, m.lock())
 	}
 	return tea.Batch(cmds...)
 }

@@ -24,6 +24,9 @@ func (m *Model) colors() theme.Palette {
 }
 
 func (m *Model) View() tea.View {
+	if m.locked {
+		return terminalView(m.lockView(), false)
+	}
 	if m.launchFrame != 0 {
 		return terminalView(components.Launch(m.colors(), m.launchFrame, m.width, m.height, AppName), false)
 	}

@@ -53,6 +53,9 @@ func (m *Model) profilesView(rect image.Rectangle) string {
 	items := make([]components.ListItem, len(matches))
 	for i, p := range matches {
 		items[i].Name = profileName(p)
+		if p.Group != "" {
+			items[i].Name = "[" + p.Group + "] " + items[i].Name
+		}
 		if p.Alias != "" {
 			items[i].Detail = profileEndpoint(p)
 		}

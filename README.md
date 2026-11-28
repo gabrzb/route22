@@ -31,6 +31,8 @@ route22 prod            # a saved session or server with the alias prod
 
 A session with the same alias, or the same host, port and user, is reused. Otherwise the destination becomes a new saved session. Route22 does not run remote commands, so only one destination is accepted.
 
+`route22 export > servers.json` writes the saved servers as JSON: destination, alias, group, key path, tunnels, environment, startup command and agent forwarding. `route22 import servers.json` (or `-` for the standard input) saves them on another computer, updating a server already saved with the same host, port and user. The file is checked whole before anything is saved. Passwords and passphrases never leave the system keychain, so the file holds none.
+
 ## Connections and files
 
 | Shortcut | Action |
@@ -65,7 +67,8 @@ A session with the same alias, or the same host, port and user, is reused. Other
 | `F2` / `Delete` | Rename / delete an item |
 | `t` | Open the theme manager |
 | `K` | Open the known hosts: search the keys saved in `~/.ssh/known_hosts` and forget one with `Delete` |
-| `o` | Open the preferences: terminal history (100 to 100,000 rows), keepalive interval and automatic reconnection |
+| `o` | Open the preferences: terminal history (100 to 100,000 rows), keepalive interval, automatic reconnection and the lock password |
+| `Ctrl+L` | Lock the app, once a lock password is set (outside terminals, where `Ctrl+L` clears the screen) |
 | `?` / `q` | Show shortcuts / quit, after confirming. `Ctrl+C` quits at once |
 
 In the sidebar, `●` marks a connected session, `◌` a connection in progress and `○` a disconnected session. Use `↑` and `↓` or click to select a session. Tabs are restored disconnected when the app reopens. Press `Enter` or select **Reconnect** to use an inactive tab's saved details. If needed, the app asks only for the password or passphrase. On a connected tab, `Enter` opens or resumes the SSH terminal over the already authenticated channel. On the session screen, press `→` to focus the actions, use `↑` and `↓`, and press `Enter` to run the selected action. The **Alias** field comes first when creating or editing. Changing only the alias keeps the connection open. Changing the host, port, user or key closes the current connection on save. In the file panes, the mouse selects items and the wheel scrolls the list. Size, modification date and octal permissions appear in columns as the pane width allows, in that order of priority. Dates follow `ls`: the time for the last six months and the year for older dates. In narrow panes, the selected item's size and permissions appear on the details line. A folder's size is the directory entry size reported by the file system.
@@ -131,6 +134,10 @@ A session can keep several tunnels. The `⇢` indicator in the sidebar shows tha
 Tunnels that should open with every connection go in the session's **Tunnels** field, separated by `;`, such as `L 8080:localhost:80; D 1080`. `LocalForward`, `RemoteForward` and `DynamicForward` in `~/.ssh/config` open too.
 
 When a server's key differs from the one saved, the connection is refused and a dialog shows the saved key and the new one, with **No** selected. This happens when a server is reinstalled, but also when someone intercepts the connection: check the new key with the server first. **Yes** replaces the saved key in `~/.ssh/known_hosts` and connects again. Keys saved in the system's `known_hosts` are never changed. `K` lists the saved keys; forgetting one keeps the other lines and comments of the file, and the next connection asks again whether to trust the server.
+
+A session's **Group**, such as `Production`, groups the saved servers: grouped servers come first, by group, and the search also matches the group.
+
+With a **Lock password** set in the preferences, the app asks for it when it opens and after `Ctrl+L`, and shows nothing else until it is typed; connections, terminals and transfers keep running behind the lock. Only an Argon2id hash of the password is saved. The lock keeps someone at your keyboard out of Route22, but it does not encrypt anything: saved passwords are protected by the system keychain, and anyone who can use your account can read them there.
 
 ## Authentication and preferences
 

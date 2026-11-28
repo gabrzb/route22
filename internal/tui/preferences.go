@@ -98,6 +98,8 @@ func (m *Model) preferencesForm() tea.Cmd {
 			form.Input("Terminal history", strconv.Itoa(p.history), false).WithPlaceholder("Rows, 100 to 100000"),
 			form.Input("Keepalive (seconds)", keepaliveField(p.keepalive), false).WithPlaceholder("~/.ssh/config or 15; 0 turns it off"),
 			form.Checkbox("Reconnect automatically", p.reconnect),
+			form.Input("Lock password", "", true).WithPlaceholder(lockPlaceholder(m.lockHash)),
+			form.Checkbox("Remove the lock password", false),
 		},
 		OnSubmit: func(values []string) (tea.Cmd, error) {
 			rows, err := strconv.Atoi(strings.TrimSpace(values[0]))
@@ -109,11 +111,21 @@ func (m *Model) preferencesForm() tea.Cmd {
 				return nil, err
 			}
 			next := preferences{history: rows, keepalive: keepalive, reconnect: values[2] != ""}
+			lockHash := m.lockHash
+			switch {
+			case values[4] != "":
+				lockHash = ""
+			case values[3] != "" && len([]rune(values[3])) < 4:
+				return nil, errors.New("the lock password needs at least 4 characters")
+			case values[3] != "":
+				lockHash = hashLock(values[3])
+			}
 			if m.store != nil {
-				if err := next.save(m.store); err != nil {
+				if err := errors.Join(next.save(m.store), m.store.SaveSetting(lockSetting, lockHash)); err != nil {
 					return nil, err
 				}
 			}
+			m.lockHash = lockHash
 			m.prefs = next
 			for _, t := range m.tabs {
 				for _, pane := range t.shells {
@@ -126,4 +138,11 @@ func (m *Model) preferencesForm() tea.Cmd {
 			return nil, nil
 		},
 	})
+}
+
+func lockPlaceholder(hash string) string {
+	if hash == "" {
+		return "Optional: asked on start and with Ctrl+L"
+	}
+	return "Set; type a new one to change it"
 }
