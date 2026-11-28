@@ -34,6 +34,7 @@ type login struct {
 	socket  net.Conn        // set once dialed, so a prompt can lift its deadline
 	offered *bool           // the saved or typed secret reached the server
 	keys    []string        // identity files to offer when the user named no key
+	certs   []string        // CertificateFile certificates for them
 	rounds  int
 }
 

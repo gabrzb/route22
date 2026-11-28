@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +19,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
+
+	"github.com/gabrzb/route22/internal/localfs"
 )
 
 // defaultKeys are the identity files OpenSSH offers when none is named.
@@ -29,6 +33,8 @@ type target struct {
 	user    string   // the account on the server
 	keys    []string // identity files to offer when the user named no key
 	jumps   []string // ProxyJump hosts, in order
+	command string   // ProxyCommand, with its tokens expanded
+	certs   []string // CertificateFile certificates
 	// keepalive is ServerAliveInterval, 0 when off, and keepaliveMax ServerAliveCountMax.
 	keepalive    time.Duration
 	keepaliveMax int
@@ -47,10 +53,12 @@ func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
 	if !ok {
 		return target{}, errors.New("enter a valid host")
 	}
-	h := cfg.lookup(alias)
-	if h.ProxyCommand != "" && !strings.EqualFold(h.ProxyCommand, "none") {
-		return target{}, fmt.Errorf("~/.ssh/config sets ProxyCommand for %s, which Route22 does not support; use ProxyJump instead", alias)
-	}
+	// Like OpenSSH, Match blocks are checked again once HostName and User are known.
+	ctx := matchContext{original: alias, host: alias, user: strings.TrimSpace(o.User), local: localUser()}
+	h := cfg.lookupFor(ctx)
+	ctx.host = cmp.Or(h.HostName, alias)
+	ctx.user = cmp.Or(ctx.user, h.User, ctx.local)
+	h = cfg.lookupFor(ctx)
 	host := alias
 	if h.HostName != "" {
 		expanded, err := expandTokens(h.HostName, map[byte]string{'h': alias}, home)
@@ -110,6 +118,23 @@ func resolveTarget(o Options, cfg *sshConfig, home string) (target, error) {
 			t.keys = append(t.keys, filepath.Join(home, ".ssh", name))
 		}
 	}
+	for _, args := range h.lists["certificatefile"] {
+		expanded, err := expandTokens(args[0], tokens, home)
+		if err != nil {
+			return target{}, err
+		}
+		t.certs = append(t.certs, expanded)
+	}
+	if h.ProxyCommand != "" && !strings.EqualFold(h.ProxyCommand, "none") {
+		if h.ProxyJump != "" && !strings.EqualFold(h.ProxyJump, "none") {
+			return target{}, fmt.Errorf("~/.ssh/config sets both ProxyCommand and ProxyJump for %s; keep one", alias)
+		}
+		command, err := expandTokens(h.ProxyCommand, tokens, home)
+		if err != nil {
+			return target{}, err
+		}
+		t.command = command
+	}
 	if h.ProxyJump != "" && !strings.EqualFold(h.ProxyJump, "none") {
 		for _, jump := range strings.Split(h.ProxyJump, ",") {
 			if jump = strings.TrimSpace(jump); jump != "" {
@@ -135,10 +160,10 @@ func parseJump(spec string) Options {
 	return o
 }
 
-// fileSigners loads the identity files that exist and need no passphrase.
-// Others are skipped, as an encrypted key needs its passphrase typed in the
-// Private key field.
-func fileSigners(paths []string) []ssh.Signer {
+// fileSigners loads the identity files that exist and need no passphrase,
+// each after its certificates. Others are skipped, as an encrypted key needs
+// its passphrase typed in the Private key field.
+func fileSigners(paths, certs []string) []ssh.Signer {
 	var signers []ssh.Signer
 	for _, p := range paths {
 		data, err := readKey(p)
@@ -146,7 +171,7 @@ func fileSigners(paths []string) []ssh.Signer {
 			continue
 		}
 		if signer, err := ssh.ParsePrivateKey(data); err == nil {
-			signers = append(signers, signer)
+			signers = append(signers, withCertificates(signer, p, certs)...)
 		}
 		clear(data)
 	}
@@ -155,8 +180,8 @@ func fileSigners(paths []string) []ssh.Signer {
 
 // keysAndAgent offers the agent's keys, then the identity files. It returns
 // nil when there are none.
-func keysAndAgent(ctx context.Context, keys []string) (ssh.AuthMethod, io.Closer, error) {
-	files := fileSigners(keys)
+func keysAndAgent(ctx context.Context, keys, certs []string) (ssh.AuthMethod, io.Closer, error) {
+	files := fileSigners(keys, certs)
 	conn, agentErr := dialAgent(ctx)
 	if conn == nil && len(files) == 0 {
 		if agentErr != nil && !errors.Is(agentErr, errNoAgent) {
@@ -211,7 +236,7 @@ func dialJumps(connect context.Context, cfg *sshConfig, home string, verify ssh.
 		if err != nil {
 			return nil, err
 		}
-		auth, agentConn, err := keysAndAgent(connect, jump.keys)
+		auth, agentConn, err := keysAndAgent(connect, jump.keys, jump.certs)
 		if err == nil && auth == nil {
 			err = errors.New("no SSH key found; jump hosts sign in with ssh-agent or a key in ~/.ssh")
 		}
@@ -299,4 +324,31 @@ func configEnv(h hostConfig) []string {
 		}
 	}
 	return env
+}
+
+// withCertificates puts before signer a signer for each certificate of its
+// key: the CertificateFile ones, then key-cert.pub next to the key, as
+// OpenSSH finds them. Files that are missing or certify another key are skipped.
+func withCertificates(signer ssh.Signer, keyPath string, certFiles []string) []ssh.Signer {
+	var signers []ssh.Signer
+	for _, p := range append(slices.Clone(certFiles), keyPath+"-cert.pub") {
+		file, _, err := localfs.OpenRegular(p)
+		if err != nil {
+			continue
+		}
+		data, err := io.ReadAll(io.LimitReader(file, 64<<10))
+		_ = file.Close()
+		if err != nil {
+			continue
+		}
+		key, _, _, _, err := ssh.ParseAuthorizedKey(data)
+		cert, ok := key.(*ssh.Certificate)
+		if err != nil || !ok || !bytes.Equal(cert.Key.Marshal(), signer.PublicKey().Marshal()) {
+			continue
+		}
+		if certSigner, err := ssh.NewCertSigner(cert, signer); err == nil {
+			signers = append(signers, certSigner)
+		}
+	}
+	return append(signers, signer)
 }

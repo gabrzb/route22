@@ -259,7 +259,7 @@ func authMethod(ctx context.Context, o Options, l *login) (ssh.AuthMethod, io.Cl
 		if err != nil {
 			return nil, nil, fmt.Errorf("read private key: %w", err)
 		}
-		return ssh.PublicKeys(signer), nil, nil
+		return ssh.PublicKeys(withCertificates(signer, p, l.certs)...), nil, nil
 	case o.Secret != "":
 		return ssh.PasswordCallback(func() (string, error) {
 			*offered = true
@@ -267,7 +267,7 @@ func authMethod(ctx context.Context, o Options, l *login) (ssh.AuthMethod, io.Cl
 		}), nil, nil
 	default:
 		// Like OpenSSH: the agent's keys, then the identity files of the host.
-		method, closer, err := keysAndAgent(ctx, l.keys)
+		method, closer, err := keysAndAgent(ctx, l.keys, l.certs)
 		if o.PromptForPassword && (err != nil || method == nil) {
 			return nil, nil, nil
 		}
@@ -319,7 +319,7 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	connect, cancel := context.WithTimeout(ctx, handshakeTimeout)
 	defer cancel()
 	var offered bool
-	l := &login{session: ctx, offered: &offered, keys: t.keys}
+	l := &login{session: ctx, offered: &offered, keys: t.keys, certs: t.certs}
 	auth, agentSocket, err := authentication(connect, o, l)
 	if err != nil {
 		return nil, err
@@ -329,9 +329,12 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	}
 	var socket net.Conn
 	closeJumps := func() {}
-	if len(t.jumps) == 0 {
+	switch {
+	case t.command != "":
+		socket, err = dialCommand(connect, t.command, t.address)
+	case len(t.jumps) == 0:
 		socket, err = (&net.Dialer{}).DialContext(connect, "tcp", t.address)
-	} else {
+	default:
 		socket, closeJumps, err = dialJumps(connect, cfg, home, verify, t.jumps, t.address)
 	}
 	if err != nil {
