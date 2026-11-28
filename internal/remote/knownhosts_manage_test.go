@@ -1,0 +1,92 @@
+package remote
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
+)
+
+func hostKey(t *testing.T) ssh.PublicKey {
+	t.Helper()
+	public, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ssh.NewPublicKey(public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+func TestKnownHostsCanBeListedForgottenAndReplaced(t *testing.T) {
+	home := t.TempDir()
+	previous := userHome
+	userHome = func() (string, error) { return home, nil }
+	t.Cleanup(func() { userHome = previous })
+	file := filepath.Join(home, ".ssh", "known_hosts")
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old, other := hostKey(t), hostKey(t)
+	content := "# my servers\n" + knownhosts.Line([]string{"web.test"}, old) + "\n" +
+		knownhosts.Line([]string{"[db.test]:2222"}, other) + "\n"
+	if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	entries, err := KnownHosts()
+	if err != nil || len(entries) != 2 || entries[0].Hosts != "web.test" || entries[1].Line != 3 {
+		t.Fatalf("KnownHosts = %+v, %v", entries, err)
+	}
+	if entries[0].Fingerprint != ssh.FingerprintSHA256(old) {
+		t.Fatal("entries should show their fingerprint")
+	}
+
+	// A server whose key changed gets an error that can replace it.
+	verify, err := verifyHostKeys(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh := hostKey(t)
+	err = verify("web.test:22", &net.TCPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 22}, fresh)
+	var changed *ChangedHostError
+	if !errors.As(err, &changed) || len(changed.Saved()) != 1 || !strings.Contains(err.Error(), "rejected") {
+		t.Fatalf("a changed key should be reported as such: %v", err)
+	}
+	if err := ReplaceHostKey(changed); err != nil {
+		t.Fatal(err)
+	}
+	if verify, _ = verifyHostKeys(file); verify("web.test:22", &net.TCPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 22}, fresh) != nil {
+		t.Fatal("the new key should be trusted after replacing it")
+	}
+	if verify("web.test:22", &net.TCPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 22}, old) == nil {
+		t.Fatal("the old key should be gone")
+	}
+
+	entries, _ = KnownHosts()
+	db := entries[0]
+	if db.Hosts != "[db.test]:2222" {
+		t.Fatalf("entries = %+v", entries)
+	}
+	stale := db
+	stale.Text += " changed"
+	if err := ForgetKnownHosts(stale); err == nil {
+		t.Fatal("a line that changed since it was listed must not be removed")
+	}
+	if err := ForgetKnownHosts(db); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(file)
+	if !strings.HasPrefix(string(data), "# my servers\n") || strings.Contains(string(data), "db.test") {
+		t.Fatalf("known_hosts = %q", data)
+	}
+}
