@@ -64,6 +64,7 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("Space", "Check or uncheck Save password"),
 		components.Shortcut("F1", "Open help while editing"),
 		components.Shortcut("t / o / q", "Themes / preferences / quit, after confirming"),
+		components.Shortcut("K", "Known hosts: search and forget saved server keys"),
 	}},
 	{Title: "Themes", Bindings: []key.Binding{
 		components.Shortcut("↑ ↓", "Preview the theme on the whole screen"),

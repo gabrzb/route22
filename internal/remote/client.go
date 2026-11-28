@@ -195,6 +195,9 @@ func verifyHostKeys(files ...string) (ssh.HostKeyCallback, error) {
 		if errors.As(err, &unknown) && len(unknown.Want) == 0 {
 			return &UnknownHostError{Host: host, Key: key}
 		}
+		if errors.As(err, &unknown) {
+			return &ChangedHostError{Host: host, Key: key, Old: unknown.Want}
+		}
 		if err != nil {
 			return fmt.Errorf("host key for %s rejected (%s): %w", host, ssh.FingerprintSHA256(key), err)
 		}

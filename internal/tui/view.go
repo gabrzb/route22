@@ -132,6 +132,8 @@ func (m *Model) mainView(l layout) string {
 		return m.profilesView(l.main)
 	case snippetsOverlay:
 		return m.snippetsView(l.main)
+	case knownHostsOverlay:
+		return m.knownHostsView(l.main)
 	}
 	if t := m.current(); t != nil && t.showShell {
 		return m.shellView(t, l.main)

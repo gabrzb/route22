@@ -92,6 +92,7 @@ type Model struct {
 	broadcast      bool              // typing reaches every open terminal
 	mouseHeld      int               // the button held in a terminal for its program, plus one; 0 for none
 	snippets       *snippetPicker    // nil while the snippets are closed
+	knownHosts     *knownHostsPicker // nil while known_hosts is closed
 }
 
 func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Model, error) {

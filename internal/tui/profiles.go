@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -14,7 +13,6 @@ import (
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/form"
-	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 // profileEndpoint names a profile by user:port, leaving out the user and the
@@ -93,12 +91,7 @@ func (m *Model) visibleProfiles() []settings.Profile {
 func (m *Model) openProfiles() tea.Cmd {
 	m.showProfiles, m.profileIndex = true, 0
 	m.loadProfiles()
-	m.profileSearch = textinput.New()
-	m.profileSearch.Prompt = "/ "
-	m.profileSearch.Placeholder = "Search by alias, host or user"
-	m.profileSearch.CharLimit = 256
-	m.profileSearch.SetStyles(theme.InputStyles(m.colors()))
-	m.resizeProfileSearch()
+	m.profileSearch = m.newSearch("Search by alias, host or user")
 	return m.profileSearch.Focus()
 }
 

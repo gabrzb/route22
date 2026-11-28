@@ -64,6 +64,8 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		return m.profileKey(msg)
 	case snippetsOverlay:
 		return m.snippetKey(msg)
+	case knownHostsOverlay:
+		return m.knownHostsKey(msg)
 	}
 	return m.key(msg.String())
 }
@@ -117,6 +119,10 @@ func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
 			var cmd tea.Cmd
 			m.snippets.search, cmd = m.snippets.search.Update(msg)
 			return cmd
+		case knownHostsOverlay:
+			var cmd tea.Cmd
+			m.knownHosts.search, cmd = m.knownHosts.search.Update(msg)
+			return cmd
 		}
 	}
 	return nil
@@ -135,6 +141,8 @@ func (m *Model) key(key string) tea.Cmd {
 		return m.openThemes()
 	case "o":
 		return m.preferencesForm()
+	case "K":
+		return m.openKnownHosts()
 	case "tab", "shift+tab", "[", "]":
 		if t != nil {
 			delta := 1

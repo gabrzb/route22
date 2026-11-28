@@ -39,6 +39,10 @@ func (m *Model) finishConnect(msg connected) tea.Cmd {
 			t.report("", nil) // the dialog explains it
 			return m.trustHostForm(t, unknown, msg.retry)
 		}
+		var changed *remote.ChangedHostError
+		if errors.As(msg.err, &changed) && msg.retry != nil && t == m.current() && !m.hasOverlay() {
+			return m.replaceKeyForm(t, changed, msg.retry)
+		}
 		if msg.promptOnFailure && t == m.current() && !m.hasOverlay() {
 			switch {
 			case errors.Is(msg.err, remote.ErrPasswordRequired):

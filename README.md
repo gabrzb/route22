@@ -64,6 +64,7 @@ A session with the same alias, or the same host, port and user, is reused. Other
 | `/` / `S` / `.` | Filter the pane by name / sort by name, size or date / hide or show dotfiles |
 | `F2` / `Delete` | Rename / delete an item |
 | `t` | Open the theme manager |
+| `K` | Open the known hosts: search the keys saved in `~/.ssh/known_hosts` and forget one with `Delete` |
 | `o` | Open the preferences: terminal history (100 to 100,000 rows), keepalive interval and automatic reconnection |
 | `?` / `q` | Show shortcuts / quit, after confirming. `Ctrl+C` quits at once |
 
@@ -128,6 +129,8 @@ A tunnel listens on loopback only unless it names an address first: `L 0.0.0.0:8
 A session can keep several tunnels. The `⇢` indicator in the sidebar shows that one is active, and the session screen shows the tunnel, or how many are open. Each tunnel has its own **Close tunnel** action, which frees its port and keeps the SSH session. Tunnels close when the connection drops, the session is disconnected or the app quits, and reconnecting opens them again.
 
 Tunnels that should open with every connection go in the session's **Tunnels** field, separated by `;`, such as `L 8080:localhost:80; D 1080`. `LocalForward`, `RemoteForward` and `DynamicForward` in `~/.ssh/config` open too.
+
+When a server's key differs from the one saved, the connection is refused and a dialog shows the saved key and the new one, with **No** selected. This happens when a server is reinstalled, but also when someone intercepts the connection: check the new key with the server first. **Yes** replaces the saved key in `~/.ssh/known_hosts` and connects again. Keys saved in the system's `known_hosts` are never changed. `K` lists the saved keys; forgetting one keeps the other lines and comments of the file, and the next connection asks again whether to trust the server.
 
 ## Authentication and preferences
 
