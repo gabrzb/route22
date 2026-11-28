@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"net"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/form"
@@ -147,10 +149,43 @@ func (m *Model) profileKey(msg tea.KeyPressMsg) tea.Cmd {
 				m.loadProfiles()
 				return m.forgetSecret(p), nil
 			}})
+	case "ctrl+o":
+		m.importConfigHosts()
 	default:
 		return m.updateProfileSearch(msg)
 	}
 	return nil
+}
+
+// configHosts lists the hosts of ~/.ssh/config. Tests replace it.
+var configHosts = remote.ConfigHosts
+
+// importConfigHosts saves the hosts ~/.ssh/config names that are not saved
+// yet. Their port and user stay empty, so the config keeps filling them in.
+func (m *Model) importConfigHosts() {
+	hosts, err := configHosts()
+	if err != nil {
+		m.settingsNotice = newNotice("", fmt.Errorf("read ~/.ssh/config: %w", err))
+		return
+	}
+	saved := map[string]bool{}
+	for _, p := range m.profiles {
+		saved[strings.ToLower(p.Host)] = true
+	}
+	imported := 0
+	for _, host := range hosts {
+		if saved[strings.ToLower(host)] {
+			continue
+		}
+		if err := m.store.SaveProfile(settings.Profile{Host: host}); err != nil {
+			m.reportSettings(err)
+			return
+		}
+		saved[strings.ToLower(host)] = true
+		imported++
+	}
+	m.loadProfiles()
+	m.settingsNotice = newNotice(fmt.Sprintf("Imported %d servers from ~/.ssh/config", imported), nil)
 }
 
 func (m *Model) updateProfileSearch(msg tea.Msg) tea.Cmd {

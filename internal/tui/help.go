@@ -59,6 +59,7 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("Enter / Esc", "Submit / cancel the form"),
 		components.Shortcut("Enter / Delete", "Connect / forget saved server"),
 		components.Shortcut("Type / Esc", "Search saved servers / clear the search"),
+		components.Shortcut("Ctrl+O", "Saved servers: import the hosts of ~/.ssh/config"),
 		components.Shortcut("↑ ↓ / Esc", "Scroll the preview or help / close"),
 		components.Shortcut("Space", "Check or uncheck Save password"),
 		components.Shortcut("F1", "Open help while editing"),
