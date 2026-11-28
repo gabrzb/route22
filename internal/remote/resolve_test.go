@@ -24,7 +24,7 @@ import (
 func parseConfig(t *testing.T, home, text string) *sshConfig {
 	t.Helper()
 	c := &sshConfig{}
-	if err := c.parse(strings.NewReader(text), home, nil, 0); err != nil {
+	if err := c.parse(strings.NewReader(text), home, block{}, 0); err != nil {
 		t.Fatal(err)
 	}
 	return c
@@ -121,8 +121,8 @@ Host old
 		t.Fatalf("without config the defaults should apply: %+v, %v", plain, err)
 	}
 
-	if _, err := resolveTarget(Options{Host: "old"}, c, home); err == nil || !strings.Contains(err.Error(), "ProxyCommand") {
-		t.Fatalf("an unsupported ProxyCommand must not be bypassed silently: %v", err)
+	if old, err := resolveTarget(Options{Host: "old"}, c, home); err != nil || old.command != "nc old 22" {
+		t.Fatalf("ProxyCommand should expand its tokens: %q, %v", old.command, err)
 	}
 }
 
@@ -175,11 +175,11 @@ func TestDefaultKeysSkipMissingAndEncryptedFiles(t *testing.T) {
 	dir := t.TempDir()
 	plain := writeKey(t, filepath.Join(dir, "id_ed25519"), "")
 	writeKey(t, filepath.Join(dir, "id_ecdsa"), "secret")
-	signers := fileSigners([]string{filepath.Join(dir, "id_ed25519"), filepath.Join(dir, "id_ecdsa"), filepath.Join(dir, "id_rsa")})
+	signers := fileSigners([]string{filepath.Join(dir, "id_ed25519"), filepath.Join(dir, "id_ecdsa"), filepath.Join(dir, "id_rsa")}, nil)
 	if len(signers) != 1 || string(signers[0].PublicKey().Marshal()) != string(plain.PublicKey().Marshal()) {
 		t.Fatalf("only the unencrypted key that exists should be offered, got %d", len(signers))
 	}
-	if method, _, err := keysAndAgent(context.Background(), []string{filepath.Join(dir, "id_rsa")}); method != nil || err != nil {
+	if method, _, err := keysAndAgent(context.Background(), []string{filepath.Join(dir, "id_rsa")}, nil); method != nil || err != nil {
 		t.Fatalf("with no agent and no key there is nothing to offer: %v, %v", method, err)
 	}
 }
