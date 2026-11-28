@@ -12,6 +12,10 @@ import (
 )
 
 func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
+	if m.locked {
+		m.launchFrame = 0
+		return m.lockKey(msg)
+	}
 	if m.launchFrame != 0 {
 		m.launchFrame = 0
 		if msg.String() == "esc" {
@@ -72,6 +76,9 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 
 // mouseEvent receives clicks and wheel moves.
 func (m *Model) mouseEvent(msg tea.MouseMsg) tea.Cmd {
+	if m.locked {
+		return nil
+	}
 	// A terminal command waits for a key; the mouse cancels it.
 	m.shellCommand, m.shellScrolling = false, false
 	top := m.topOverlay()
@@ -97,6 +104,11 @@ func (m *Model) mouseEvent(msg tea.MouseMsg) tea.Cmd {
 
 // paste goes to the topmost overlay that takes text, starting at the top.
 func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
+	if m.locked {
+		var cmd tea.Cmd
+		m.lockInput, cmd = m.lockInput.Update(msg)
+		return cmd
+	}
 	top := m.topOverlay()
 	if top == helpOverlay {
 		return nil
@@ -143,6 +155,12 @@ func (m *Model) key(key string) tea.Cmd {
 		return m.preferencesForm()
 	case "K":
 		return m.openKnownHosts()
+	case "ctrl+l":
+		if m.lockHash == "" {
+			m.settingsNotice = newNotice("Set a lock password in the preferences (o) first", nil)
+			return nil
+		}
+		return m.lock()
 	case "tab", "shift+tab", "[", "]":
 		if t != nil {
 			delta := 1
