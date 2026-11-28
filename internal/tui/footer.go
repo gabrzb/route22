@@ -42,6 +42,8 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 	case profilesOverlay:
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Connect"), components.Shortcut("Esc", "Clear/Back"), components.Shortcut("Delete", "Forget"),
 			components.Shortcut("Ctrl+O", "Import ~/.ssh/config")}, "?"
+	case knownHostsOverlay:
+		return []key.Binding{moveSelection, components.Shortcut("Delete", "Forget"), components.Shortcut("Esc", "Clear/Back")}, "?"
 	case snippetsOverlay:
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Run"), components.Shortcut("Tab", "Type"),
 			components.Shortcut("Ctrl+N", "New"), components.Shortcut("Ctrl+E", "Edit"), components.Shortcut("Delete", "Delete"),

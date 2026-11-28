@@ -8,12 +8,10 @@ import (
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/form"
-	"github.com/gabrzb/route22/internal/tui/theme"
 )
 
 // snippetPicker is the open list of saved commands, opened from a terminal.
@@ -32,13 +30,7 @@ func (m *Model) openSnippets() tea.Cmd {
 	if err != nil {
 		return nil
 	}
-	search := textinput.New()
-	search.Prompt = "/ "
-	search.Placeholder = "Search by name or command"
-	search.CharLimit = 256
-	search.SetStyles(theme.InputStyles(m.colors()))
-	search.SetWidth(max(1, m.layout().main.Dx()-4-ansi.StringWidth(search.Prompt)-1))
-	m.snippets = &snippetPicker{items: items, search: search}
+	m.snippets = &snippetPicker{items: items, search: m.newSearch("Search by name or command")}
 	return m.snippets.search.Focus()
 }
 
