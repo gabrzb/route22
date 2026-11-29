@@ -23,6 +23,10 @@ go run ./tools/thirdparty   # after changing dependencies
 go mod tidy                 # go.mod and go.sum must not change
 ```
 
+User-visible changes get a line under **Unreleased** in `CHANGELOG.md`. A release
+moves them to a section named after the tag (`## [0.2.0] - date`), which the
+release workflow publishes as the notes; it fails without one.
+
 CI runs the same steps on Linux, Windows and macOS. Code that touches files,
 sockets, processes or the keychain needs a build-tagged file per platform
 (`*_unix.go`, `*_windows.go`) and has to build with `GOOS` set to each of them.

@@ -1,0 +1,70 @@
+# Changelog
+
+Notable changes to Route22. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). Each release publishes its section
+of this file as the GitHub release notes.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-29
+
+The first release.
+
+### Sessions
+
+- Servers stay in a sidebar between runs, with optional aliases, groups and a
+  search that ignores case and accents.
+- Connections send keepalives and reconnect on their own when they drop,
+  reopening the terminals and tunnels they had.
+- `route22 user@host`, `route22 <alias>` and the usual `-p`, `-l` and `-i`
+  flags connect from the command line. `route22 export` and `route22 import`
+  move saved servers as JSON, without their passwords.
+- An optional lock password (Argon2id) hides the app with `Ctrl+L`.
+
+### Terminals
+
+- Up to nine terminals per connection, in tabs or two side by side, named
+  after the title the shell sets and marked when output arrives in the
+  background.
+- Scrollback of each terminal's history, with search, text selection and
+  copy to the clipboard, through tmux as well.
+- Mouse support for remote programs, terminal logs, broadcast to every
+  terminal, saved snippets, environment variables and a startup command.
+
+### Files
+
+- Local and remote folders side by side, with sizes, dates, permissions,
+  filters, sorting and a preview of text files up to 64 KiB.
+- Downloads and uploads of files and whole folders, with progress, a queue of
+  up to five, cancelling with `Ctrl+X`, resuming and replacing on request.
+- Editing a remote file in `$VISUAL` or `$EDITOR`, uploading it back when it
+  changed.
+
+### SSH
+
+- Sign-in with keys, the ssh-agent, passwords, passphrases and
+  keyboard-interactive prompts such as one-time codes. Passwords and
+  passphrases can be saved in the system keychain: Keychain on macOS,
+  `secret-tool` on Linux and Credential Manager on Windows.
+- `~/.ssh/config` support for `Host`, `Match`, `Include`, `HostName`, `User`,
+  `Port`, `IdentityFile`, certificates, `ProxyJump`, `ProxyCommand`,
+  `ForwardAgent`, keepalives and forwards, and importing its hosts.
+- New server keys are shown before they are trusted and changed keys are
+  refused. A manager lists, searches and removes `known_hosts` entries, and
+  can replace a changed key after confirmation.
+- Agent forwarding, and local, remote and SOCKS tunnels in `ssh` syntax,
+  several per session.
+
+### Appearance
+
+- Nine built-in themes, themes of your own in TOML files, a theme manager and
+  a color editor that warns about low contrast.
+
+### Platforms
+
+- Static binaries for Linux, macOS and Windows on amd64 and arm64, with
+  `checksums.txt` and the licenses of the bundled libraries.
+
+[Unreleased]: https://github.com/gabrzb/route22/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/gabrzb/route22/releases/tag/v0.1.0

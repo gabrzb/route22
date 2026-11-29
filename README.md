@@ -71,7 +71,7 @@ go vet ./...
 
 CI runs vet, the build and the tests on Linux, macOS and Windows for every push to `main` and every pull request, and checks `gofmt`, `go.mod` and `THIRD_PARTY_LICENSES` on Linux. Run `go run ./tools/thirdparty` after changing dependencies.
 
-To publish a release, push a tag such as `v0.1.0`. The release workflow builds static binaries for Linux, macOS and Windows on amd64 and arm64 and publishes them with `checksums.txt`. A tag with a hyphen, such as `v0.1.0-beta.1`, becomes a pre-release.
+To publish a release, move the changes under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) to a section for the new version, then push a tag such as `v0.1.0`; that section becomes the release notes. The release workflow builds static binaries for Linux, macOS and Windows on amd64 and arm64 and publishes them with `checksums.txt`. A tag with a hyphen, such as `v0.1.0-beta.1`, becomes a pre-release.
 
 ## License
 
