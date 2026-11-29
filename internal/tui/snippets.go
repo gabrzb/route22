@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/form"
@@ -36,9 +37,9 @@ func (m *Model) openSnippets() tea.Cmd {
 
 // visible keeps the snippets whose name or command has every word searched.
 func (s *snippetPicker) visible() []settings.Snippet {
-	terms := strings.Fields(fold(s.search.Value()))
+	terms := strings.Fields(profile.Fold(s.search.Value()))
 	return slices.DeleteFunc(slices.Clone(s.items), func(sn settings.Snippet) bool {
-		text := fold(sn.Name + " " + sn.Command)
+		text := profile.Fold(sn.Name + " " + sn.Command)
 		return slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) })
 	})
 }

@@ -1,4 +1,5 @@
-// Package filelist formats the metadata columns of the Local and Remote panes.
+// Package filelist arranges the listings of the Local and Remote panes and
+// formats their metadata columns.
 package filelist
 
 import (

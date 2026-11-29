@@ -2,11 +2,11 @@ package tui
 
 import (
 	"errors"
-	"slices"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/settings"
 )
@@ -15,30 +15,6 @@ var savedServers = []settings.Profile{
 	{Alias: "API produção", Host: "api.example.com", Port: "22", User: "deploy"},
 	{Alias: "Banco", Host: "10.0.0.5", Port: "2222", User: "postgres"},
 	{Host: "prod.example.com", Port: "22", User: "root"},
-}
-
-func TestMatchProfiles(t *testing.T) {
-	tests := []struct {
-		query string
-		want  []string // hosts, in order
-	}{
-		{"", []string{"api.example.com", "10.0.0.5", "prod.example.com"}},
-		{"PRODUCAO", []string{"api.example.com"}},
-		{"prod", []string{"prod.example.com", "api.example.com"}},
-		{"deploy prod", []string{"api.example.com"}},
-		{"2222", []string{"10.0.0.5"}},
-		{"postgres@10.0", []string{"10.0.0.5"}},
-		{"staging", nil},
-	}
-	for _, tt := range tests {
-		var got []string
-		for _, p := range matchProfiles(savedServers, tt.query) {
-			got = append(got, p.Host)
-		}
-		if !slices.Equal(got, tt.want) {
-			t.Errorf("matchProfiles(%q) = %v, want %v", tt.query, got, tt.want)
-		}
-	}
 }
 
 func TestSearchFiltersSavedServers(t *testing.T) {
@@ -115,7 +91,7 @@ func TestForgettingAServerForgetsItsPassword(t *testing.T) {
 	if err := store.SaveProfile(p); err != nil {
 		t.Fatal(err)
 	}
-	secrets := fakeSecrets{profileEndpoint(p): "segredo"}
+	secrets := fakeSecrets{profile.Endpoint(p): "segredo"}
 	m := &Model{ctx: t.Context(), width: 80, height: 24, store: store, secrets: secrets}
 	m.key("p")
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDelete}))
@@ -124,7 +100,7 @@ func TestForgettingAServerForgetsItsPassword(t *testing.T) {
 	for _, msg := range runAll(cmd) {
 		m.Update(msg)
 	}
-	if _, saved := secrets[profileEndpoint(p)]; saved {
+	if _, saved := secrets[profile.Endpoint(p)]; saved {
 		t.Fatal("forgetting a server should remove its saved password")
 	}
 }
@@ -146,10 +122,10 @@ func runAll(cmd tea.Cmd) []tea.Msg {
 }
 
 func TestSavePasswordCheckbox(t *testing.T) {
-	profile := settings.Profile{Port: "22", User: "deploy"} // no host, so dialing fails at once
-	account := profileEndpoint(profile)
+	p := settings.Profile{Port: "22", User: "deploy"} // no host, so dialing fails at once
+	account := profile.Endpoint(p)
 	secrets := fakeSecrets{account: "antiga"}
-	session := &tab{profile: profile}
+	session := &tab{profile: p}
 	m := &Model{ctx: t.Context(), width: 80, height: 24, tabs: []*tab{session}, secrets: secrets}
 	press := func(code rune, text string) tea.Cmd {
 		_, cmd := m.Update(tea.KeyPressMsg(tea.Key{Code: code, Text: text}))

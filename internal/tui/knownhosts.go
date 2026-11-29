@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/form"
@@ -53,9 +54,9 @@ func (m *Model) openKnownHosts() tea.Cmd {
 }
 
 func (k *knownHostsPicker) visible() []remote.KnownHost {
-	terms := strings.Fields(fold(k.search.Value()))
+	terms := strings.Fields(profile.Fold(k.search.Value()))
 	return slices.DeleteFunc(slices.Clone(k.items), func(h remote.KnownHost) bool {
-		text := fold(h.Hosts + " " + h.Type + " " + h.Fingerprint + " " + h.Marker)
+		text := profile.Fold(h.Hosts + " " + h.Type + " " + h.Fingerprint + " " + h.Marker)
 		return slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) })
 	})
 }

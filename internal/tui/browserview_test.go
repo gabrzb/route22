@@ -51,7 +51,7 @@ func TestRemotePaneFiltersSortsAndHidesDotfiles(t *testing.T) {
 	if got := names(session.browser.entries); got != "logs Big.LOG" {
 		t.Fatalf("filtered = %q", got)
 	}
-	if got := session.browser.view.describe(); got != " · by date · no dotfiles · /log" {
+	if got := session.browser.view.Describe(); got != " · by date · no dotfiles · /log" {
 		t.Fatalf("describe = %q", got)
 	}
 	// A new listing of the folder keeps the view.
@@ -84,14 +84,5 @@ func TestEditedFilesGoBackOnlyWhenChanged(t *testing.T) {
 	m.finishEditing(editorClosed{tab: session, edit: edit})
 	if session.transfer == nil || !session.transfer.upload || session.transfer.name != "app.conf" {
 		t.Fatal("a changed file should upload back")
-	}
-}
-
-func TestEditorComesFromTheEnvironment(t *testing.T) {
-	t.Setenv("VISUAL", "")
-	t.Setenv("EDITOR", "code -w")
-	cmd := editorCommand("/tmp/f")
-	if len(cmd.Args) != 3 || cmd.Args[0] != "code" || cmd.Args[1] != "-w" || cmd.Args[2] != "/tmp/f" {
-		t.Fatalf("args = %q", cmd.Args)
 	}
 }

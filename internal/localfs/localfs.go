@@ -1,5 +1,6 @@
 // Package localfs reads the local files the app shows or sends: folder
-// listings, text previews and files opened only when they are regular.
+// listings, text previews and files opened only when they are regular. It
+// also names the local editor that opens them.
 package localfs
 
 import (

@@ -2,37 +2,24 @@ package tui
 
 import (
 	"fmt"
-	"net"
 	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/form"
 )
 
-// profileEndpoint names a profile by user:port, leaving out the user and the
-// port when they come from ~/.ssh/config. It also names the saved password.
-func profileEndpoint(p settings.Profile) string {
-	endpoint := p.Host
-	if p.Port != "" {
-		endpoint = net.JoinHostPort(p.Host, p.Port)
-	}
-	if p.User != "" {
-		endpoint = p.User + "@" + endpoint
-	}
-	return endpoint
-}
-
 func profileName(p settings.Profile) string {
 	if p.Alias != "" {
 		return p.Alias
 	}
-	return profileEndpoint(p)
+	return profile.Endpoint(p)
 }
 
 func (m *Model) loadProfiles() {
@@ -44,57 +31,17 @@ func (m *Model) loadProfiles() {
 	}
 }
 
-// fold lowercases and drops Portuguese accents, so "producao" finds "Produção".
-var accents = strings.NewReplacer(
-	"á", "a", "à", "a", "â", "a", "ã", "a", "ä", "a", "é", "e", "è", "e", "ê", "e",
-	"í", "i", "ì", "i", "ó", "o", "ò", "o", "ô", "o", "õ", "o", "ú", "u", "ü", "u", "ç", "c",
-)
-
-func fold(s string) string { return accents.Replace(strings.ToLower(s)) }
-
-// matchProfiles keeps the profiles whose alias, user, host or port contain every
-// word of the query, ignoring case and accents. Substrings suit short, structured
-// names better than fuzzy matching, which would match "10.5" in most addresses.
-// Profiles whose alias or host starts with the first word come first.
-func matchProfiles(profiles []settings.Profile, query string) []settings.Profile {
-	terms := strings.Fields(fold(query))
-	if len(terms) == 0 {
-		return profiles
-	}
-	var matches []settings.Profile
-	for _, p := range profiles {
-		text := fold(p.Alias + " " + profileEndpoint(p) + " " + p.Group)
-		if !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) }) {
-			matches = append(matches, p)
-		}
-	}
-	prefix := func(p settings.Profile) bool {
-		return strings.HasPrefix(fold(p.Alias), terms[0]) || strings.HasPrefix(fold(p.Host), terms[0])
-	}
-	slices.SortStableFunc(matches, func(a, b settings.Profile) int {
-		switch {
-		case prefix(a) == prefix(b):
-			return 0
-		case prefix(a):
-			return -1
-		default:
-			return 1
-		}
-	})
-	return matches
-}
-
 // visibleProfiles are the saved servers the search finds, grouped: servers
 // with a group first, by group name, then the others, each keeping the
 // order of the search.
 func (m *Model) visibleProfiles() []settings.Profile {
-	matches := matchProfiles(m.profiles, m.profileSearch.Value())
+	matches := profile.Match(m.profiles, m.profileSearch.Value())
 	slices.SortStableFunc(matches, func(a, b settings.Profile) int {
 		switch {
 		case a.Group == "" || b.Group == "":
 			return strings.Compare(b.Group, a.Group) // "" sorts last
 		}
-		return strings.Compare(fold(a.Group), fold(b.Group))
+		return strings.Compare(profile.Fold(a.Group), profile.Fold(b.Group))
 	})
 	return matches
 }
@@ -206,7 +153,7 @@ func (m *Model) forgetSecret(p settings.Profile) tea.Cmd {
 	if m.secrets == nil {
 		return nil
 	}
-	secrets, account := m.secrets, profileEndpoint(p)
+	secrets, account := m.secrets, profile.Endpoint(p)
 	return func() tea.Msg {
 		_ = secrets.Delete(account)
 		return nil

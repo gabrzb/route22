@@ -6,13 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/localfs"
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/sftp"
 )
@@ -28,20 +26,6 @@ type editorClosed struct {
 	tab  *tab
 	edit editing
 	err  error
-}
-
-// editorCommand is the editor to open a file with: $VISUAL, then $EDITOR,
-// which may hold arguments such as "code -w", then the system's.
-func editorCommand(file string) *exec.Cmd {
-	for _, name := range []string{"VISUAL", "EDITOR"} {
-		if fields := strings.Fields(os.Getenv(name)); len(fields) > 0 {
-			return exec.Command(fields[0], append(fields[1:], file)...)
-		}
-	}
-	if runtime.GOOS == "windows" {
-		return exec.Command("notepad", file)
-	}
-	return exec.Command("vi", file)
 }
 
 // editRemote downloads a remote file to edit it locally.
@@ -72,7 +56,7 @@ func (m *Model) editRemote(t *tab, e sftp.Entry, target string) tea.Cmd {
 
 // openEditor hands the terminal to the editor until it exits.
 func openEditor(t *tab, edit editing) tea.Cmd {
-	return tea.ExecProcess(editorCommand(edit.local), func(err error) tea.Msg {
+	return tea.ExecProcess(localfs.EditorCommand(edit.local), func(err error) tea.Msg {
 		return editorClosed{tab: t, edit: edit, err: err}
 	})
 }

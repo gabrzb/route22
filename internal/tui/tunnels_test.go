@@ -49,12 +49,20 @@ func TestSessionsKeepSeveralTunnels(t *testing.T) {
 	}
 }
 
-func TestProfileTunnelsAreCheckedAndKeptOnePerLine(t *testing.T) {
-	got, err := parseTunnels(" L 8080:localhost:80 ;; d 1080 ")
-	if err != nil || got != "L 127.0.0.1:8080:localhost:80\nD 127.0.0.1:1080" {
-		t.Fatalf("parseTunnels = %q, %v", got, err)
+func TestFormTunnelsAndVariablesAreSeparatedBySemicolons(t *testing.T) {
+	values := make([]string, commandField+1)
+	values[hostField] = "h"
+	values[tunnelsField] = " L 8080:localhost:80 ;; d 1080 "
+	values[envField] = "LANG=C.UTF-8; ;TZ=UTC"
+	o, p, err := connection(values)
+	if err != nil || p.Forwards != "L 127.0.0.1:8080:localhost:80\nD 127.0.0.1:1080" || p.Env != "LANG=C.UTF-8\nTZ=UTC" {
+		t.Fatalf("connection = %+v, %v", p, err)
 	}
-	if _, err := parseTunnels("L 8080"); err == nil {
+	if len(o.Env) != 2 || o.Env[1] != "TZ=UTC" {
+		t.Fatalf("options env = %q", o.Env)
+	}
+	values[tunnelsField] = "L 8080"
+	if _, _, err := connection(values); err == nil {
 		t.Fatal("an invalid tunnel should be refused")
 	}
 }

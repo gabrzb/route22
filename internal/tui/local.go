@@ -25,13 +25,13 @@ type localBrowser struct {
 	notice          notice
 	marked          map[string]bool // names marked with Space, to upload together
 	all             []os.DirEntry   // the whole listing, which view arranges into entries
-	view            listView
+	view            filelist.View
 }
 
 // rearrange shows the listing again, as its view says, forgetting the
 // metadata read for the previous order.
 func (l *localBrowser) rearrange() {
-	l.entries = arrange(l.view, l.all, localFacts(l.view.order))
+	l.entries = filelist.Arrange(l.view, l.all, filelist.LocalFacts(l.view.Order))
 	l.listing++
 	l.metadata = make(map[int]filelist.Metadata)
 	l.cursor = min(l.cursor, max(0, len(l.entries)-1))

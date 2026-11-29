@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/gabrzb/route22/internal/lockpass"
 	"github.com/gabrzb/route22/internal/settings"
 )
 
@@ -67,7 +68,7 @@ func TestLockPasswordHidesTheAppUntilTyped(t *testing.T) {
 	if !m.locked {
 		t.Fatal("Ctrl+L should lock again")
 	}
-	if stored, _ := store.Setting(lockSetting); strings.Contains(stored, "hunter22") || !checkLock(stored, "hunter22") {
+	if stored, _ := store.Setting(lockSetting); strings.Contains(stored, "hunter22") || !lockpass.Check(stored, "hunter22") {
 		t.Fatal("only a hash of the password should be saved")
 	}
 }

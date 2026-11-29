@@ -9,10 +9,13 @@ graph TD
     cmd[cmd/route22] --> tui
     cmd --> settings
     cmd --> keychain
+    cmd --> profile
 
     tui[internal/tui] --> remote
     tui --> localfs
     tui --> settings
+    tui --> profile[internal/profile]
+    tui --> lockpass[internal/lockpass]
     tui --> terminal
     tui --> components[tui/components]
     tui --> form[tui/form]
@@ -28,9 +31,12 @@ graph TD
     remote[internal/remote] --> sftp[internal/sftp]
     remote --> localfs[internal/localfs]
     filelist --> sftp
+    filelist --> profile
+    profile --> remote
+    profile --> settings
 ```
 
-As setas indicam importações. O grafo não tem ciclos, e os pacotes de baixo não conhecem os de cima: `sftp`, `localfs`, `terminal`, `settings` e `keychain` não importam nada do projeto.
+As setas indicam importações. O grafo não tem ciclos, e os pacotes de baixo não conhecem os de cima: `sftp`, `localfs`, `terminal`, `settings`, `keychain` e `lockpass` não importam nada do projeto.
 
 ## Pacotes
 
@@ -42,12 +48,14 @@ As setas indicam importações. O grafo não tem ciclos, e os pacotes de baixo n
 | `internal/tui/form` | Estado e teclado dos formulários e confirmações: campos, checkbox, botões, foco e envio. | Não desenha; `components.FormBody` e `components.Dialog` fazem isso. |
 | `internal/tui/theme` | Tokens de cor, temas embutidos, leitura e escrita dos temas TOML do usuário e o cálculo de contraste. | Não sabe nada da tela. |
 | `internal/tui/shellkeys` | Converte uma tecla do Bubble Tea na sequência de bytes que o terminal remoto espera. | |
-| `internal/tui/filelist` | Formata tamanho, data e permissões das colunas dos painéis de arquivos. | |
+| `internal/tui/filelist` | Filtra e ordena as listagens dos painéis de arquivos e formata tamanho, data e permissões das colunas. | |
 | `internal/remote` | Transporte SSH: resolve `~/.ssh/config`, verifica a chave do servidor, autentica, atravessa `ProxyJump`, abre shells, túneis e o canal SFTP, faz download e upload. | Não acessa arquivos locais por conta própria; usa `localfs`. |
 | `internal/sftp` | Cliente mínimo de SFTP v3: só as operações que o navegador usa, com leituras e escritas em paralelo. | Não é seguro para uso concorrente: quem chama serializa as operações. |
-| `internal/localfs` | Acesso a arquivos locais: listar pastas, abrir somente arquivos regulares, prévia de texto e expansão de `~`. | |
+| `internal/localfs` | Acesso a arquivos locais: listar pastas, abrir somente arquivos regulares, prévia de texto, expansão de `~` e o comando do editor local (`$VISUAL`, `$EDITOR` ou o do sistema). | |
 | `internal/terminal` | Emulador de terminal: interpreta a saída do shell remoto numa grade de células e guarda até mil linhas de histórico. | Não repassa sequências de controle ao terminal real. |
+| `internal/profile` | Confere e normaliza um `settings.Profile` (host, porta, túneis, variáveis e comando inicial) para o formulário e o `route22 import`, nomeia o perfil por `user@host:porta` e faz a busca dos servidores salvos, sem diferenciar maiúsculas nem acentos. | Não salva nada; quem chama usa o `settings`. |
 | `internal/settings` | Persistência em SQLite: abas, perfis salvos e o tema escolhido. | Nunca guarda senhas. |
+| `internal/lockpass` | Gera e confere o hash Argon2id da senha de bloqueio. | Não guarda o hash; o `tui` salva no `settings`. |
 | `internal/keychain` | Senhas e passphrases no cofre do sistema: Keychain no macOS, `secret-tool` no Linux e Credential Manager no Windows. | |
 | `tools/thirdparty` | Gera `THIRD_PARTY_LICENSES` com a licença de cada módulo que entra no binário. | Não faz parte do binário. |
 

@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui/components"
@@ -141,7 +142,7 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	if t != nil {
 		title = "SSH session"
 		status = m.sessionIcon(t) + " " + t.state().String()
-		detail = profileEndpoint(t.profile)
+		detail = profile.Endpoint(t.profile)
 		switch len(t.tunnels) {
 		case 0:
 		case 1:

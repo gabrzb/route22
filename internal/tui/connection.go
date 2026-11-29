@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/sftp"
@@ -144,11 +145,11 @@ type disconnected struct {
 
 // connect dials in the background. remember says whether a typed secret should be
 // kept in the keychain after it works; when false, any saved one is removed.
-func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab, forward *remote.Forward, remember bool) tea.Cmd {
+func (m *Model) connect(options remote.Options, p settings.Profile, t *tab, forward *remote.Forward, remember bool) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.lastGeneration++
 	id := m.lastGeneration
-	t.generation, t.profile, t.name = id, profile, profileName(profile)
+	t.generation, t.profile, t.name = id, p, profileName(p)
 	t.ctx, t.cancel, t.busy = ctx, cancel, true
 	t.reconnect = reconnection{} // an attempt of the user's ends any automatic one
 	t.report("Connecting…", nil)
@@ -161,9 +162,9 @@ func (m *Model) connect(options remote.Options, profile settings.Profile, t *tab
 	}
 	options.SkipSFTP = forward != nil
 	options.Keepalive = m.prefs.keepalive
-	secrets, account := m.secrets, profileEndpoint(profile)
+	secrets, account := m.secrets, profile.Endpoint(p)
 	original := options // the attempt below may fill in a saved secret
-	retry := func() tea.Cmd { return m.connect(original, profile, t, forward, remember) }
+	retry := func() tea.Cmd { return m.connect(original, p, t, forward, remember) }
 	prompts := make(chan authPrompt)
 	options.Prompt = promptThrough(id, prompts)
 	dial := func() tea.Msg {
