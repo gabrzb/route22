@@ -1,6 +1,6 @@
 # Arquitetura do Route22
 
-O Route22 é um cliente SSH e SFTP de terminal escrito em Go. Este documento explica como o código está dividido, como os dados circulam e quais regras mantêm essa divisão. O que o aplicativo faz para o usuário está no [README](README.md).
+O Route22 é um cliente SSH e SFTP de terminal escrito em Go. Este documento explica como o código está dividido, como os dados circulam e quais regras mantêm essa divisão. O que o aplicativo faz para o usuário está no [README](README.md) e no [guia](docs/GUIDE.md).
 
 ## Visão geral
 
