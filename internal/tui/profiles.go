@@ -140,13 +140,7 @@ func (m *Model) importConfigHosts() {
 }
 
 func (m *Model) updateProfileSearch(msg tea.Msg) tea.Cmd {
-	before := m.profileSearch.Value()
-	var cmd tea.Cmd
-	m.profileSearch, cmd = m.profileSearch.Update(msg)
-	if m.profileSearch.Value() != before {
-		m.profileIndex = 0
-	}
-	return cmd
+	return updateSearch(&m.profileSearch, &m.profileIndex, msg)
 }
 
 func (m *Model) forgetSecret(p settings.Profile) tea.Cmd {

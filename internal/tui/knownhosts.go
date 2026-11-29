@@ -36,6 +36,18 @@ func (m *Model) newSearch(placeholder string) textinput.Model {
 	return search
 }
 
+// updateSearch passes msg to a list's search field and moves the cursor back
+// to the first match when the text changes, so it never points past them.
+func updateSearch(search *textinput.Model, index *int, msg tea.Msg) tea.Cmd {
+	before := search.Value()
+	var cmd tea.Cmd
+	*search, cmd = search.Update(msg)
+	if search.Value() != before {
+		*index = 0
+	}
+	return cmd
+}
+
 // knownHostsPicker is the open list of the user's known_hosts.
 type knownHostsPicker struct {
 	items  []remote.KnownHost
@@ -94,13 +106,7 @@ func (m *Model) knownHostsKey(msg tea.KeyPressMsg) tea.Cmd {
 				return nil, nil
 			}})
 	default:
-		before := k.search.Value()
-		var cmd tea.Cmd
-		k.search, cmd = k.search.Update(msg)
-		if k.search.Value() != before {
-			k.index = 0
-		}
-		return cmd
+		return updateSearch(&k.search, &k.index, msg)
 	}
 	return nil
 }

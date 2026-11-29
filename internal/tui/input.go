@@ -128,13 +128,9 @@ func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
 		case profilesOverlay:
 			return m.updateProfileSearch(msg)
 		case snippetsOverlay:
-			var cmd tea.Cmd
-			m.snippets.search, cmd = m.snippets.search.Update(msg)
-			return cmd
+			return updateSearch(&m.snippets.search, &m.snippets.index, msg)
 		case knownHostsOverlay:
-			var cmd tea.Cmd
-			m.knownHosts.search, cmd = m.knownHosts.search.Update(msg)
-			return cmd
+			return updateSearch(&m.knownHosts.search, &m.knownHosts.index, msg)
 		}
 	}
 	return nil
