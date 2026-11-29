@@ -52,6 +52,27 @@ func TestKnownHostsCanBeSearchedAndForgotten(t *testing.T) {
 	}
 }
 
+// Pasting into the search narrows the list like typing does, so the cursor
+// has to go back to the first match instead of pointing past the last one.
+func TestPastingASearchMovesTheCursorToTheFirstMatch(t *testing.T) {
+	entries := []remote.KnownHost{{Line: 1, Hosts: "web.test"}, {Line: 2, Hosts: "db.test"}}
+	previous := knownHosts
+	knownHosts = func() ([]remote.KnownHost, error) { return entries, nil }
+	t.Cleanup(func() { knownHosts = previous })
+
+	m := &Model{width: 96, height: 24}
+	m.Update(tea.KeyPressMsg(tea.Key{Code: 'K', Text: "K"}))
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	m.Update(tea.PasteMsg{Content: "web"})
+	if m.knownHosts.index != 0 {
+		t.Fatalf("index = %d after pasting a search with one match", m.knownHosts.index)
+	}
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDelete}))
+	if m.form == nil || !strings.Contains(m.form.Title, "web.test") {
+		t.Fatal("Delete should ask to forget the only match")
+	}
+}
+
 func TestChangedKeyCanBeReplacedAfterConfirming(t *testing.T) {
 	replaced := false
 	previous := replaceHostKey

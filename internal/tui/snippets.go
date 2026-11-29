@@ -91,13 +91,7 @@ func (m *Model) snippetKey(msg tea.KeyPressMsg) tea.Cmd {
 				return nil, m.reloadSnippets()
 			}})
 	default:
-		before := s.search.Value()
-		var cmd tea.Cmd
-		s.search, cmd = s.search.Update(msg)
-		if s.search.Value() != before {
-			s.index = 0
-		}
-		return cmd
+		return updateSearch(&s.search, &s.index, msg)
 	}
 	return nil
 }
