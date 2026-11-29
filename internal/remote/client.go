@@ -357,10 +357,10 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 	deadline, _ := connect.Deadline()
 	_ = socket.SetDeadline(deadline)
 	transport, channels, requests, err := ssh.NewClientConn(socket, t.address, clientConfig(verify, t.address, socket, t.user, auth))
-	if err != nil && offered {
-		return nil, fmt.Errorf("%w: %v", ErrSecretRejected, err)
-	}
 	if err != nil {
+		if offered {
+			return nil, fmt.Errorf("%w: %v", ErrSecretRejected, err)
+		}
 		return nil, err
 	}
 	c := &Connection{socket: socket, ssh: ssh.NewClient(transport, channels, requests)}
