@@ -97,23 +97,23 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 		SubmitLabel: "Save",
 		Fields:      profileFields(t.profile),
 		OnSubmit: func(values []string) (tea.Cmd, error) {
-			_, profile, err := connection(values)
+			_, p, err := connection(values)
 			if err != nil {
 				return nil, err
 			}
 			previous := t.profile
-			if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: profile}, previous); err != nil {
+			if err := m.store.UpdateSession(settings.Session{ID: t.savedID, Profile: p}, previous); err != nil {
 				return nil, err
 			}
 			var forget tea.Cmd
-			if profileEndpoint(previous) != profileEndpoint(profile) {
+			if profile.Endpoint(previous) != profile.Endpoint(p) {
 				forget = m.forgetSecret(previous)
 			}
-			if !sameDestination(previous, profile) {
+			if !sameDestination(previous, p) {
 				t.disconnect()
 				m.focus = sessionPane
 			}
-			t.profile, t.name = profile, profileName(profile)
+			t.profile, t.name = p, profileName(p)
 			t.report("Settings saved", nil)
 			return forget, nil
 		},

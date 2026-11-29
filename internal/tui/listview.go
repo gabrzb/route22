@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/sftp"
 	"github.com/gabrzb/route22/internal/tui/form"
 )
@@ -61,12 +62,12 @@ type fileFacts struct {
 
 // arrange applies the view to all, keeping the order stable among equals.
 func arrange[E any](v listView, all []E, facts func(E) fileFacts) []E {
-	filter := fold(v.filter)
+	filter := profile.Fold(v.filter)
 	known := make(map[int]fileFacts, len(all))
 	var kept []int
 	for i, e := range all {
 		f := facts(e)
-		if v.hideDotfiles && strings.HasPrefix(f.name, ".") || filter != "" && !strings.Contains(fold(f.name), filter) {
+		if v.hideDotfiles && strings.HasPrefix(f.name, ".") || filter != "" && !strings.Contains(profile.Fold(f.name), filter) {
 			continue
 		}
 		known[i] = f

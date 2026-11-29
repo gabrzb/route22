@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/tui/components"
 )
 
@@ -57,7 +58,7 @@ func (m *Model) profilesView(rect image.Rectangle) string {
 			items[i].Name = "[" + p.Group + "] " + items[i].Name
 		}
 		if p.Alias != "" {
-			items[i].Detail = profileEndpoint(p)
+			items[i].Detail = profile.Endpoint(p)
 		}
 	}
 	return components.SearchList(m.colors(), rect, "Saved servers", m.profileSearch.View(), m.profileSearch.Value() != "",

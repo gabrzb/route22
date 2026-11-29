@@ -51,7 +51,7 @@ As setas indicam importações. O grafo não tem ciclos, e os pacotes de baixo n
 | `internal/sftp` | Cliente mínimo de SFTP v3: só as operações que o navegador usa, com leituras e escritas em paralelo. | Não é seguro para uso concorrente: quem chama serializa as operações. |
 | `internal/localfs` | Acesso a arquivos locais: listar pastas, abrir somente arquivos regulares, prévia de texto e expansão de `~`. | |
 | `internal/terminal` | Emulador de terminal: interpreta a saída do shell remoto numa grade de células e guarda até mil linhas de histórico. | Não repassa sequências de controle ao terminal real. |
-| `internal/profile` | Confere e normaliza um `settings.Profile` (host, porta, túneis, variáveis e comando inicial) para o formulário e o `route22 import`. | Não salva nada; quem chama usa o `settings`. |
+| `internal/profile` | Confere e normaliza um `settings.Profile` (host, porta, túneis, variáveis e comando inicial) para o formulário e o `route22 import`, nomeia o perfil por `user@host:porta` e faz a busca dos servidores salvos, sem diferenciar maiúsculas nem acentos. | Não salva nada; quem chama usa o `settings`. |
 | `internal/settings` | Persistência em SQLite: abas, perfis salvos e o tema escolhido. | Nunca guarda senhas. |
 | `internal/keychain` | Senhas e passphrases no cofre do sistema: Keychain no macOS, `secret-tool` no Linux e Credential Manager no Windows. | |
 | `tools/thirdparty` | Gera `THIRD_PARTY_LICENSES` com a licença de cada módulo que entra no binário. | Não faz parte do binário. |

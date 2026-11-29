@@ -1,6 +1,7 @@
 package profile
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,5 +39,35 @@ func TestNormalizeTrimsAndChecksTheRest(t *testing.T) {
 	}
 	if _, err := Normalize(settings.Profile{Host: "h", Env: "=1"}); err == nil || !strings.Contains(err.Error(), "NAME=value") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+var savedServers = []settings.Profile{
+	{Alias: "API produção", Host: "api.example.com", Port: "22", User: "deploy"},
+	{Alias: "Banco", Host: "10.0.0.5", Port: "2222", User: "postgres"},
+	{Host: "prod.example.com", Port: "22", User: "root"},
+}
+
+func TestMatch(t *testing.T) {
+	tests := []struct {
+		query string
+		want  []string // hosts, in order
+	}{
+		{"", []string{"api.example.com", "10.0.0.5", "prod.example.com"}},
+		{"PRODUCAO", []string{"api.example.com"}},
+		{"prod", []string{"prod.example.com", "api.example.com"}},
+		{"deploy prod", []string{"api.example.com"}},
+		{"2222", []string{"10.0.0.5"}},
+		{"postgres@10.0", []string{"10.0.0.5"}},
+		{"staging", nil},
+	}
+	for _, tt := range tests {
+		var got []string
+		for _, p := range Match(savedServers, tt.query) {
+			got = append(got, p.Host)
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("Match(%q) = %v, want %v", tt.query, got, tt.want)
+		}
 	}
 }
