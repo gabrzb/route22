@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/lockpass"
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/terminal"
 	"github.com/gabrzb/route22/internal/tui/form"
@@ -118,7 +119,7 @@ func (m *Model) preferencesForm() tea.Cmd {
 			case values[3] != "" && len([]rune(values[3])) < 4:
 				return nil, errors.New("the lock password needs at least 4 characters")
 			case values[3] != "":
-				lockHash = hashLock(values[3])
+				lockHash = lockpass.Hash(values[3])
 			}
 			if m.store != nil {
 				if err := errors.Join(next.save(m.store), m.store.SaveSetting(lockSetting, lockHash)); err != nil {

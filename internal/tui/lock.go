@@ -1,16 +1,13 @@
 package tui
 
 import (
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/base64"
 	"strings"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"golang.org/x/crypto/argon2"
 
+	"github.com/gabrzb/route22/internal/lockpass"
 	"github.com/gabrzb/route22/internal/tui/components"
 	"github.com/gabrzb/route22/internal/tui/theme"
 )
@@ -19,35 +16,6 @@ import (
 // the app from someone at the keyboard; saved passwords are protected by the
 // system keychain, not by it.
 const lockSetting = "lock_password"
-
-// Argon2id parameters, as RFC 9106 recommends for interactive logins.
-const (
-	lockTime    = 1
-	lockMemory  = 64 * 1024 // KiB
-	lockThreads = 4
-	lockKeyLen  = 32
-)
-
-func hashLock(password string) string {
-	salt := make([]byte, 16)
-	rand.Read(salt)
-	key := argon2.IDKey([]byte(password), salt, lockTime, lockMemory, lockThreads, lockKeyLen)
-	return "argon2id$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(key)
-}
-
-func checkLock(stored, password string) bool {
-	parts := strings.Split(stored, "$")
-	if len(parts) != 3 || parts[0] != "argon2id" {
-		return false
-	}
-	salt, err1 := base64.RawStdEncoding.DecodeString(parts[1])
-	want, err2 := base64.RawStdEncoding.DecodeString(parts[2])
-	if err1 != nil || err2 != nil {
-		return false
-	}
-	got := argon2.IDKey([]byte(password), salt, lockTime, lockMemory, lockThreads, uint32(len(want)))
-	return subtle.ConstantTimeCompare(got, want) == 1
-}
 
 // lock hides the app until the lock password is typed. Connections, terminals
 // and transfers keep running behind it.
@@ -67,7 +35,7 @@ func (m *Model) lockKey(msg tea.KeyPressMsg) tea.Cmd {
 	case "ctrl+c":
 		return tea.Quit
 	case "enter":
-		if checkLock(m.lockHash, m.lockInput.Value()) {
+		if lockpass.Check(m.lockHash, m.lockInput.Value()) {
 			m.locked, m.lockErr = false, ""
 			m.lockInput.Reset()
 			return nil

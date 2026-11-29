@@ -15,6 +15,7 @@ graph TD
     tui --> localfs
     tui --> settings
     tui --> profile[internal/profile]
+    tui --> lockpass[internal/lockpass]
     tui --> terminal
     tui --> components[tui/components]
     tui --> form[tui/form]
@@ -35,7 +36,7 @@ graph TD
     profile --> settings
 ```
 
-As setas indicam importações. O grafo não tem ciclos, e os pacotes de baixo não conhecem os de cima: `sftp`, `localfs`, `terminal`, `settings` e `keychain` não importam nada do projeto.
+As setas indicam importações. O grafo não tem ciclos, e os pacotes de baixo não conhecem os de cima: `sftp`, `localfs`, `terminal`, `settings`, `keychain` e `lockpass` não importam nada do projeto.
 
 ## Pacotes
 
@@ -54,6 +55,7 @@ As setas indicam importações. O grafo não tem ciclos, e os pacotes de baixo n
 | `internal/terminal` | Emulador de terminal: interpreta a saída do shell remoto numa grade de células e guarda até mil linhas de histórico. | Não repassa sequências de controle ao terminal real. |
 | `internal/profile` | Confere e normaliza um `settings.Profile` (host, porta, túneis, variáveis e comando inicial) para o formulário e o `route22 import`, nomeia o perfil por `user@host:porta` e faz a busca dos servidores salvos, sem diferenciar maiúsculas nem acentos. | Não salva nada; quem chama usa o `settings`. |
 | `internal/settings` | Persistência em SQLite: abas, perfis salvos e o tema escolhido. | Nunca guarda senhas. |
+| `internal/lockpass` | Gera e confere o hash Argon2id da senha de bloqueio. | Não guarda o hash; o `tui` salva no `settings`. |
 | `internal/keychain` | Senhas e passphrases no cofre do sistema: Keychain no macOS, `secret-tool` no Linux e Credential Manager no Windows. | |
 | `tools/thirdparty` | Gera `THIRD_PARTY_LICENSES` com a licença de cada módulo que entra no binário. | Não faz parte do binário. |
 
