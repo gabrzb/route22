@@ -30,6 +30,7 @@ graph TD
     remote[internal/remote] --> sftp[internal/sftp]
     remote --> localfs[internal/localfs]
     filelist --> sftp
+    filelist --> profile
     profile --> remote
     profile --> settings
 ```
@@ -46,7 +47,7 @@ As setas indicam importações. O grafo não tem ciclos, e os pacotes de baixo n
 | `internal/tui/form` | Estado e teclado dos formulários e confirmações: campos, checkbox, botões, foco e envio. | Não desenha; `components.FormBody` e `components.Dialog` fazem isso. |
 | `internal/tui/theme` | Tokens de cor, temas embutidos, leitura e escrita dos temas TOML do usuário e o cálculo de contraste. | Não sabe nada da tela. |
 | `internal/tui/shellkeys` | Converte uma tecla do Bubble Tea na sequência de bytes que o terminal remoto espera. | |
-| `internal/tui/filelist` | Formata tamanho, data e permissões das colunas dos painéis de arquivos. | |
+| `internal/tui/filelist` | Filtra e ordena as listagens dos painéis de arquivos e formata tamanho, data e permissões das colunas. | |
 | `internal/remote` | Transporte SSH: resolve `~/.ssh/config`, verifica a chave do servidor, autentica, atravessa `ProxyJump`, abre shells, túneis e o canal SFTP, faz download e upload. | Não acessa arquivos locais por conta própria; usa `localfs`. |
 | `internal/sftp` | Cliente mínimo de SFTP v3: só as operações que o navegador usa, com leituras e escritas em paralelo. | Não é seguro para uso concorrente: quem chama serializa as operações. |
 | `internal/localfs` | Acesso a arquivos locais: listar pastas, abrir somente arquivos regulares, prévia de texto e expansão de `~`. | |

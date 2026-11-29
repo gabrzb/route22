@@ -11,6 +11,7 @@ import (
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/sftp"
 	"github.com/gabrzb/route22/internal/tui/components"
+	"github.com/gabrzb/route22/internal/tui/filelist"
 	"github.com/gabrzb/route22/internal/tui/form"
 )
 
@@ -21,7 +22,7 @@ type remoteBrowser struct {
 	cursor  int
 	marked  map[string]bool // names marked with Space, for actions on several
 	all     []sftp.Entry    // the whole listing, which view arranges into entries
-	view    listView
+	view    filelist.View
 }
 
 func (b *remoteBrowser) reset() { *b = remoteBrowser{} }
@@ -32,13 +33,13 @@ func (b *remoteBrowser) show(dir string, entries []sftp.Entry) {
 		b.cursor, b.marked = 0, nil
 	}
 	b.dir, b.all = dir, entries
-	b.entries = arrange(b.view, b.all, remoteFacts)
+	b.entries = filelist.Arrange(b.view, b.all, filelist.RemoteFacts)
 	b.cursor = min(b.cursor, max(0, len(b.entries)-1))
 }
 
 // rearrange shows the listing again after its view changed.
 func (b *remoteBrowser) rearrange() {
-	b.entries, b.cursor = arrange(b.view, b.all, remoteFacts), 0
+	b.entries, b.cursor = filelist.Arrange(b.view, b.all, filelist.RemoteFacts), 0
 }
 
 // remoteReady reports whether the remote folder can take an operation now.

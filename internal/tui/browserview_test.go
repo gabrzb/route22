@@ -51,7 +51,7 @@ func TestRemotePaneFiltersSortsAndHidesDotfiles(t *testing.T) {
 	if got := names(session.browser.entries); got != "logs Big.LOG" {
 		t.Fatalf("filtered = %q", got)
 	}
-	if got := session.browser.view.describe(); got != " · by date · no dotfiles · /log" {
+	if got := session.browser.view.Describe(); got != " · by date · no dotfiles · /log" {
 		t.Fatalf("describe = %q", got)
 	}
 	// A new listing of the folder keeps the view.
