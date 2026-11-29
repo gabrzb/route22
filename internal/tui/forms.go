@@ -2,11 +2,11 @@ package tui
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/settings"
 	"github.com/gabrzb/route22/internal/tui/form"
@@ -121,32 +121,16 @@ func (m *Model) editSession(t *tab) tea.Cmd {
 }
 
 func connection(values []string) (remote.Options, settings.Profile, error) {
-	o := remote.Options{
-		Host:         strings.TrimSpace(values[hostField]),
-		Port:         strings.TrimSpace(values[portField]),
-		User:         strings.TrimSpace(values[userField]),
-		KeyPath:      values[keyField],
-		ForwardAgent: values[agentField] != "",
-	}
-	// An empty port or user comes from ~/.ssh/config or the defaults when connecting,
-	// so the profile keeps them empty and follows later config changes.
-	host, port, err := o.Normalize()
+	// Tunnels and variables are typed separated by ";" and kept one per line.
+	p, err := profile.Normalize(settings.Profile{Host: values[hostField], Port: values[portField], User: values[userField],
+		KeyPath: values[keyField], Alias: values[aliasField], ForwardAgent: values[agentField] != "",
+		Forwards: strings.ReplaceAll(values[tunnelsField], ";", "\n"), Env: strings.ReplaceAll(values[envField], ";", "\n"),
+		Command: values[commandField], Group: values[groupField]})
 	if err != nil {
-		return o, settings.Profile{}, err
+		return remote.Options{}, settings.Profile{}, err
 	}
-	o.Host, o.Port = host, port
-	forwards, err := parseTunnels(values[tunnelsField])
-	if err != nil {
-		return o, settings.Profile{}, err
-	}
-	env, err := parseEnv(values[envField])
-	if err != nil {
-		return o, settings.Profile{}, err
-	}
-	o.Env = envList(env)
-	return o, settings.Profile{Host: host, Port: port, User: o.User, KeyPath: o.KeyPath, Alias: strings.TrimSpace(values[aliasField]),
-		ForwardAgent: o.ForwardAgent, Forwards: forwards, Env: env, Command: strings.TrimSpace(values[commandField]),
-		Group: strings.TrimSpace(values[groupField])}, nil
+	return remote.Options{Host: p.Host, Port: p.Port, User: p.User, KeyPath: p.KeyPath, ForwardAgent: p.ForwardAgent,
+		Env: envList(p.Env)}, p, nil
 }
 
 // start opens the form. Each form's submit handler captures the tab it acts
@@ -189,40 +173,6 @@ func (m *Model) closeForm(f *form.Form, done bool) {
 // take effect on the next connection or terminal.
 func sameDestination(a, b settings.Profile) bool {
 	return a.Host == b.Host && a.Port == b.Port && a.User == b.User && a.KeyPath == b.KeyPath
-}
-
-// parseTunnels checks the tunnels typed in a profile, separated by ";", and
-// returns them one per line, as the profile keeps them.
-func parseTunnels(value string) (string, error) {
-	var specs []string
-	for _, spec := range strings.Split(value, ";") {
-		if spec = strings.TrimSpace(spec); spec == "" {
-			continue
-		}
-		f, err := remote.ParseForward(spec)
-		if err != nil {
-			return "", err
-		}
-		specs = append(specs, f.Spec())
-	}
-	return strings.Join(specs, "\n"), nil
-}
-
-// parseEnv checks the NAME=value variables typed in a profile, separated by
-// ";", and returns them one per line, as the profile keeps them.
-func parseEnv(value string) (string, error) {
-	var vars []string
-	for _, kv := range strings.Split(value, ";") {
-		if kv = strings.TrimSpace(kv); kv == "" {
-			continue
-		}
-		name, _, ok := strings.Cut(kv, "=")
-		if !ok || name == "" || strings.ContainsAny(name, " \t") {
-			return "", fmt.Errorf("%q: write variables as NAME=value", kv)
-		}
-		vars = append(vars, kv)
-	}
-	return strings.Join(vars, "\n"), nil
 }
 
 // envList splits a profile's variables, one per line.

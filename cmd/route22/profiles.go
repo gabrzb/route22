@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/settings"
 )
 
@@ -70,29 +70,13 @@ func importProfiles(store *settings.Store, in io.Reader) (int, error) {
 	}
 	profiles := make([]settings.Profile, 0, len(file.Servers))
 	for i, s := range file.Servers {
-		host, port, err := remote.Options{Host: s.Host, Port: s.Port}.Normalize()
+		p, err := profile.Normalize(settings.Profile{Host: s.Host, Port: s.Port, User: s.User, KeyPath: s.KeyPath,
+			Alias: s.Alias, Group: s.Group, ForwardAgent: s.ForwardAgent, Command: s.Command,
+			Env: strings.Join(s.Env, "\n"), Forwards: strings.Join(s.Tunnels, "\n")})
 		if err != nil {
 			return 0, fmt.Errorf("server %d: %w", i+1, err)
 		}
-		var tunnels []string
-		for _, spec := range s.Tunnels {
-			f, err := remote.ParseForward(spec)
-			if err != nil {
-				return 0, fmt.Errorf("server %d: %w", i+1, err)
-			}
-			tunnels = append(tunnels, f.Spec())
-		}
-		for _, kv := range s.Env {
-			if name, _, ok := strings.Cut(kv, "="); !ok || name == "" || strings.ContainsAny(name, " \t\n") {
-				return 0, fmt.Errorf("server %d: %q: write variables as NAME=value", i+1, kv)
-			}
-		}
-		if strings.ContainsAny(s.Command, "\n\r") {
-			return 0, fmt.Errorf("server %d: the startup command must be one line", i+1)
-		}
-		profiles = append(profiles, settings.Profile{Host: host, Port: port, User: strings.TrimSpace(s.User),
-			KeyPath: s.KeyPath, Alias: strings.TrimSpace(s.Alias), Group: strings.TrimSpace(s.Group),
-			ForwardAgent: s.ForwardAgent, Command: s.Command, Env: strings.Join(s.Env, "\n"), Forwards: strings.Join(tunnels, "\n")})
+		profiles = append(profiles, p)
 	}
 	for _, p := range profiles {
 		if err := store.SaveProfile(p); err != nil {
