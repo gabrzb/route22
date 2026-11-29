@@ -78,7 +78,7 @@ func TestShellChannelCarriesPTYInputOutputAndSize(t *testing.T) {
 		t.Fatalf("prompt = %q, error = %v", prompt, err)
 	}
 	shell.Resize(82, 20)
-	if err := shell.Send("teste\r"); err != nil {
+	if err := shell.Send("test\r"); err != nil {
 		t.Fatal(err)
 	}
 	msg, err := io.ReadAll(shell)
@@ -138,8 +138,8 @@ func serveTestShell(socket net.Conn, config *ssh.ServerConfig) error {
 			if err := ssh.Unmarshal(req.Payload, &size); err != nil || size.Width != 82 || size.Height != 20 {
 				return fmt.Errorf("resized PTY = %+v, error = %v", size, err)
 			}
-			command := make([]byte, len("teste\r"))
-			if _, err := io.ReadFull(channel, command); err != nil || string(command) != "teste\r" {
+			command := make([]byte, len("test\r"))
+			if _, err := io.ReadFull(channel, command); err != nil || string(command) != "test\r" {
 				return fmt.Errorf("command = %q, error = %v", command, err)
 			}
 			if _, err := io.WriteString(channel, "recebido\r\n"); err != nil {

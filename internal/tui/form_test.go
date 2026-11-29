@@ -75,7 +75,7 @@ func clickModalButton(t *testing.T, m *Model, label string) {
 
 func TestFormArrowKeysMoveBetweenFields(t *testing.T) {
 	m := &Model{width: 80, height: 24}
-	m.connectForm(settings.Profile{Alias: "Produção", Host: "prod"})
+	m.connectForm(settings.Profile{Alias: "Café", Host: "prod"})
 	send := func(code rune, text string) {
 		m.Update(tea.KeyPressMsg(tea.Key{Code: code, Text: text}))
 	}
@@ -90,7 +90,7 @@ func TestFormArrowKeysMoveBetweenFields(t *testing.T) {
 	if got := m.form.Fields[hostField].Value(); got != "proXd" {
 		t.Fatalf("the down arrow or text cursor sent input to the wrong place: %q", got)
 	}
-	if got := m.form.Fields[aliasField].Value(); got != "Produção!" {
+	if got := m.form.Fields[aliasField].Value(); got != "Café!" {
 		t.Fatalf("the up arrow did not return to the alias field: %q", got)
 	}
 }

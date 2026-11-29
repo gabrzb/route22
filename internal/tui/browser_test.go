@@ -16,14 +16,14 @@ import (
 
 func TestTransferUsesFocusedPane(t *testing.T) {
 	local := t.TempDir()
-	source := filepath.Join(local, "enviar.txt")
-	if err := os.WriteFile(source, []byte("conteúdo local"), 0600); err != nil {
+	source := filepath.Join(local, "upload.txt")
+	if err := os.WriteFile(source, []byte("local content"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	m := &Model{width: 80, height: 24, focus: localPane, tabs: []*tab{{
 		showSFTP: true,
 		conn:     &remote.Connection{Files: new(sftp.Client)},
-		browser:  remoteBrowser{dir: "/destino", entries: []sftp.Entry{{Name: "baixar.txt", Mode: 0100000}}},
+		browser:  remoteBrowser{dir: "/destination", entries: []sftp.Entry{{Name: "download.txt", Mode: 0100000}}},
 	}}}
 	m.Update(m.loadLocal(local)())
 
@@ -35,7 +35,7 @@ func TestTransferUsesFocusedPane(t *testing.T) {
 	m.key("f6")
 	m.key("f5")
 	if f := m.form; f == nil || f.Title != "Download file" ||
-		f.Fields[0].Value() != filepath.Join(local, "baixar.txt") {
+		f.Fields[0].Value() != filepath.Join(local, "download.txt") {
 		t.Fatalf("remote copy did not propose the visible local folder: %+v", f)
 	}
 }
@@ -50,7 +50,7 @@ func TestDisconnectKeepsTabAndIgnoresPreviousAttempt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.connectForm(settings.Profile{Host: "servidor.test", Port: "22", User: "deploy"})
+	m.connectForm(settings.Profile{Host: "server.test", Port: "22", User: "deploy"})
 	m.submit(m.form)
 	tab := m.current()
 	oldID := tab.generation
@@ -121,17 +121,17 @@ func TestEditAndDeleteSessionPersistChanges(t *testing.T) {
 	m := &Model{width: 80, height: 24, store: store, tabs: []*tab{session}}
 
 	m.key("e")
-	m.form.Fields[aliasField].SetValue("Produção")
+	m.form.Fields[aliasField].SetValue("Café")
 	m.submit(m.form)
-	if session.conn != conn || session.name != "Produção" {
+	if session.conn != conn || session.name != "Café" {
 		t.Fatal("changing the alias should rename the active session without disconnecting")
 	}
 
 	m.key("e")
-	m.form.Fields[hostField].SetValue("novo.test")
+	m.form.Fields[hostField].SetValue("new.test")
 	m.submit(m.form)
 	expected := previous
-	expected.Host, expected.Alias = "novo.test", "Produção"
+	expected.Host, expected.Alias = "new.test", "Café"
 	saved, err := store.Profiles()
 	if err != nil || !slices.Equal(saved, []settings.Profile{expected}) {
 		t.Fatalf("persisted configuration = %+v, err = %v", saved, err)

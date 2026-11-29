@@ -66,13 +66,13 @@ func Endpoint(p settings.Profile) string {
 	return endpoint
 }
 
-// accents are the Portuguese accents Fold drops.
+// accents are the accented Latin letters Fold drops.
 var accents = strings.NewReplacer(
 	"á", "a", "à", "a", "â", "a", "ã", "a", "ä", "a", "é", "e", "è", "e", "ê", "e",
 	"í", "i", "ì", "i", "ó", "o", "ò", "o", "ô", "o", "õ", "o", "ú", "u", "ü", "u", "ç", "c",
 )
 
-// Fold lowercases and drops Portuguese accents, so "producao" finds "Produção".
+// Fold lowercases and drops accents, so "sao paulo" finds "São Paulo".
 func Fold(s string) string { return accents.Replace(strings.ToLower(s)) }
 
 // Match keeps the profiles whose alias, user, host or port contain every

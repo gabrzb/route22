@@ -105,7 +105,7 @@ func TestReadReordersPipelinedBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := c.Read("arquivo", &out, -1); err != nil {
+	if err := c.Read("file", &out, -1); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(out.Bytes(), content) {

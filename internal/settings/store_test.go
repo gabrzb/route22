@@ -16,7 +16,7 @@ func TestSavedSettingsSurviveReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := Profile{Host: "example.test", Port: "2222", User: "deploy", KeyPath: "~/my key", Alias: "Servidor de produção"}
+	p := Profile{Host: "example.test", Port: "2222", User: "deploy", KeyPath: "~/my key", Alias: "Production server in São Paulo"}
 	t.Cleanup(func() { _ = first.Close() })
 	if err := first.SaveTheme("Amber"); err != nil {
 		t.Fatal(err)
