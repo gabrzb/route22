@@ -43,8 +43,8 @@ func TestNormalizeTrimsAndChecksTheRest(t *testing.T) {
 }
 
 var savedServers = []settings.Profile{
-	{Alias: "API produção", Host: "api.example.com", Port: "22", User: "deploy"},
-	{Alias: "Banco", Host: "10.0.0.5", Port: "2222", User: "postgres"},
+	{Alias: "API production, São Paulo", Host: "api.example.com", Port: "22", User: "deploy"},
+	{Alias: "Database", Host: "10.0.0.5", Port: "2222", User: "postgres"},
 	{Host: "prod.example.com", Port: "22", User: "root"},
 }
 
@@ -54,7 +54,7 @@ func TestMatch(t *testing.T) {
 		want  []string // hosts, in order
 	}{
 		{"", []string{"api.example.com", "10.0.0.5", "prod.example.com"}},
-		{"PRODUCAO", []string{"api.example.com"}},
+		{"SAO PAULO", []string{"api.example.com"}},
 		{"prod", []string{"prod.example.com", "api.example.com"}},
 		{"deploy prod", []string{"api.example.com"}},
 		{"2222", []string{"10.0.0.5"}},

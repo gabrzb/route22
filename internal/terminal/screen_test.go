@@ -78,7 +78,7 @@ func TestScreenTracksModes(t *testing.T) {
 }
 
 func BenchmarkScreenWrite(b *testing.B) {
-	text := bytes.Repeat([]byte("drwxr-xr-x  2 deploy deploy 4096 Nov 27 10:00 arquivo.txt — ok\r\n"), 1000)
+	text := bytes.Repeat([]byte("drwxr-xr-x  2 deploy deploy 4096 Nov 27 10:00 file.txt — ok\r\n"), 1000)
 	s := New(120, 40, nil)
 	b.SetBytes(int64(len(text)))
 	b.ReportAllocs()

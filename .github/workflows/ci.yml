@@ -28,23 +28,23 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Verificar formatação
+      - name: Check formatting
         if: runner.os == 'Linux'
         run: |
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then
-            echo "Arquivos fora do gofmt:"
+            echo "Files not formatted with gofmt:"
             echo "$unformatted"
             exit 1
           fi
 
-      - name: Verificar go.mod e go.sum
+      - name: Check go.mod and go.sum
         if: runner.os == 'Linux'
         run: |
           go mod tidy
           git diff --exit-code go.mod go.sum
 
-      - name: Verificar THIRD_PARTY_LICENSES
+      - name: Check THIRD_PARTY_LICENSES
         if: runner.os == 'Linux'
         run: |
           go run ./tools/thirdparty
@@ -56,5 +56,5 @@ jobs:
       - name: Build
         run: go build ./...
 
-      - name: Testes
+      - name: Test
         run: go test -count=1 ./...

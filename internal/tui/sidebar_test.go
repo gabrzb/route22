@@ -16,11 +16,11 @@ func TestNewSessionFollowsTheLastVisibleSession(t *testing.T) {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			m := &Model{width: 80, height: 24}
 			for i := range count {
-				m.tabs = append(m.tabs, &tab{name: fmt.Sprintf("servidor-%02d", i)})
+				m.tabs = append(m.tabs, &tab{name: fmt.Sprintf("server-%02d", i)})
 			}
 			m.active = count - 1
 			lines := strings.Split(ansi.Strip(m.View().Content), "\n")
-			last := fmt.Sprintf("servidor-%02d", count-1)
+			last := fmt.Sprintf("server-%02d", count-1)
 			row := -1
 			for y, line := range lines {
 				if strings.Contains(line, last) {

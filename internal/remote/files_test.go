@@ -86,9 +86,9 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	}
 
 	local := t.TempDir()
-	name := "anotações [a]*.txt"
+	name := "café notes [a]*.txt"
 	src := filepath.Join(local, name)
-	content := strings.Repeat("Olá\n", 14_000)
+	content := strings.Repeat("Café\n", 14_000)
 	if err := os.WriteFile(src, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestSFTPFileWorkflow(t *testing.T) {
 	if err != nil || !bytes.Equal(got, []byte(content)) {
 		t.Fatalf("unexpected downloaded data: %d bytes, error=%v", len(got), err)
 	}
-	original := []byte("arquivo local existente")
+	original := []byte("existing local file")
 	if err := os.WriteFile(dest, original, 0600); err != nil {
 		t.Fatal(err)
 	}

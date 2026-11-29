@@ -12,8 +12,8 @@ import (
 )
 
 var savedServers = []settings.Profile{
-	{Alias: "API produção", Host: "api.example.com", Port: "22", User: "deploy"},
-	{Alias: "Banco", Host: "10.0.0.5", Port: "2222", User: "postgres"},
+	{Alias: "API production, São Paulo", Host: "api.example.com", Port: "22", User: "deploy"},
+	{Alias: "Database", Host: "10.0.0.5", Port: "2222", User: "postgres"},
 	{Host: "prod.example.com", Port: "22", User: "root"},
 }
 
@@ -46,7 +46,7 @@ func TestSearchFiltersSavedServers(t *testing.T) {
 	if !m.showProfiles || m.profileSearch.Value() != "" {
 		t.Fatal("Esc should first clear the search")
 	}
-	for _, r := range "banco" {
+	for _, r := range "database" {
 		press(r, string(r))
 	}
 	press(tea.KeyEnter, "")

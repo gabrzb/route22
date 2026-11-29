@@ -40,7 +40,7 @@ func TestFooterFollowsFocusAndKeepsHelpClickable(t *testing.T) {
 
 func TestFormHelpPreservesInput(t *testing.T) {
 	m := &Model{width: 44, height: 16}
-	m.connectForm(settings.Profile{Alias: "Servidor local"})
+	m.connectForm(settings.Profile{Alias: "Local server"})
 	form := m.form
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyF1}))
 	if m.help == nil || m.form != form {
@@ -48,7 +48,7 @@ func TestFormHelpPreservesInput(t *testing.T) {
 	}
 
 	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
-	if m.help != nil || m.form != form || m.form.Fields[aliasField].Value() != "Servidor local" {
+	if m.help != nil || m.form != form || m.form.Fields[aliasField].Value() != "Local server" {
 		t.Fatal("closing help should return to the unmodified form")
 	}
 }

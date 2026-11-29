@@ -19,7 +19,7 @@ func TestSSHOutputRendersInsideTheWorkspace(t *testing.T) {
 	w, h := m.shellSize()
 	screen := terminal.New(w, h, nil)
 	session.shells = []*shellPane{{screen: screen}}
-	screen.Write([]byte("linha antiga\r\x1b[2K\x1b[32mdeploy$ \x1b[0m\x1b]52;c;"))
+	screen.Write([]byte("old line\r\x1b[2K\x1b[32mdeploy$ \x1b[0m\x1b]52;c;"))
 	screen.Write([]byte("MALICIOUS\a"))
 	view := m.View()
 	plain := ansi.Strip(view.Content)
@@ -27,7 +27,7 @@ func TestSSHOutputRendersInsideTheWorkspace(t *testing.T) {
 		!strings.Contains(plain, "deploy$") || view.Cursor == nil {
 		t.Fatalf("the shell output or cursor is missing from the workspace:\n%s", plain)
 	}
-	if strings.Contains(plain, "linha antiga") || strings.Contains(view.Content, "MALICIOUS") ||
+	if strings.Contains(plain, "old line") || strings.Contains(view.Content, "MALICIOUS") ||
 		strings.Contains(view.Content, "\x1b]52") {
 		t.Fatal("terminal controls were not contained inside the shell pane")
 	}
