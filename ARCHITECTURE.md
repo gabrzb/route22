@@ -1,8 +1,8 @@
-# Arquitetura do Route22
+# Route22 architecture
 
-O Route22 é um cliente SSH e SFTP de terminal escrito em Go. Este documento explica como o código está dividido, como os dados circulam e quais regras mantêm essa divisão. O que o aplicativo faz para o usuário está no [README](README.md) e no [guia](docs/GUIDE.md).
+Route22 is a terminal SSH and SFTP client written in Go. This document explains how the code is divided, how data flows through it and which rules keep that division in place. What the app does for the user is in the [README](README.md) and the [guide](docs/GUIDE.md).
 
-## Visão geral
+## Overview
 
 ```mermaid
 graph TD
@@ -36,121 +36,121 @@ graph TD
     profile --> settings
 ```
 
-As setas indicam importações. O grafo não tem ciclos, e os pacotes de baixo não conhecem os de cima: `sftp`, `localfs`, `terminal`, `settings`, `keychain` e `lockpass` não importam nada do projeto.
+Arrows are imports. The graph has no cycles, and lower packages know nothing about the ones above them: `sftp`, `localfs`, `terminal`, `settings`, `keychain` and `lockpass` import nothing from the project.
 
-## Pacotes
+## Packages
 
-| Pacote | Responsabilidade | Não faz |
+| Package | Responsibility | Does not |
 | --- | --- | --- |
-| `cmd/route22` | Lê a linha de comando (`--version`, `--help`), confere se há um terminal interativo, abre o `settings` e inicia o programa Bubble Tea. | Não tem lógica de aplicação. |
-| `internal/tui` | Guarda o estado do aplicativo (`Model`) e as abas, trata teclado e mouse, decide o que cada tela mostra e dispara o trabalho em segundo plano. | Não desenha componentes nem fala SSH diretamente. |
-| `internal/tui/components` | Desenha painéis, barra lateral, painéis de arquivos, diálogos, rodapé, toasts e animação de abertura. Recebe dados simples e a paleta e devolve texto ou camadas Lip Gloss. | Nunca importa `internal/tui` e não guarda estado. |
-| `internal/tui/form` | Estado e teclado dos formulários e confirmações: campos, checkbox, botões, foco e envio. | Não desenha; `components.FormBody` e `components.Dialog` fazem isso. |
-| `internal/tui/theme` | Tokens de cor, temas embutidos, leitura e escrita dos temas TOML do usuário e o cálculo de contraste. | Não sabe nada da tela. |
-| `internal/tui/shellkeys` | Converte uma tecla do Bubble Tea na sequência de bytes que o terminal remoto espera. | |
-| `internal/tui/filelist` | Filtra e ordena as listagens dos painéis de arquivos e formata tamanho, data e permissões das colunas. | |
-| `internal/remote` | Transporte SSH: resolve `~/.ssh/config`, verifica a chave do servidor, autentica, atravessa `ProxyJump`, abre shells, túneis e o canal SFTP, faz download e upload. | Não acessa arquivos locais por conta própria; usa `localfs`. |
-| `internal/sftp` | Cliente mínimo de SFTP v3: só as operações que o navegador usa, com leituras e escritas em paralelo. | Não é seguro para uso concorrente: quem chama serializa as operações. |
-| `internal/localfs` | Acesso a arquivos locais: listar pastas, abrir somente arquivos regulares, prévia de texto, expansão de `~` e o comando do editor local (`$VISUAL`, `$EDITOR` ou o do sistema). | |
-| `internal/terminal` | Emulador de terminal: interpreta a saída do shell remoto numa grade de células e guarda até mil linhas de histórico. | Não repassa sequências de controle ao terminal real. |
-| `internal/profile` | Confere e normaliza um `settings.Profile` (host, porta, túneis, variáveis e comando inicial) para o formulário e o `route22 import`, nomeia o perfil por `user@host:porta` e faz a busca dos servidores salvos, sem diferenciar maiúsculas nem acentos. | Não salva nada; quem chama usa o `settings`. |
-| `internal/settings` | Persistência em SQLite: abas, perfis salvos e o tema escolhido. | Nunca guarda senhas. |
-| `internal/lockpass` | Gera e confere o hash Argon2id da senha de bloqueio. | Não guarda o hash; o `tui` salva no `settings`. |
-| `internal/keychain` | Senhas e passphrases no cofre do sistema: Keychain no macOS, `secret-tool` no Linux e Credential Manager no Windows. | |
-| `tools/thirdparty` | Gera `THIRD_PARTY_LICENSES` com a licença de cada módulo que entra no binário. | Não faz parte do binário. |
+| `cmd/route22` | Reads the command line (`--version`, `--help`), checks for an interactive terminal, opens `settings` and starts the Bubble Tea program. | Hold application logic. |
+| `internal/tui` | Holds the app state (`Model`) and the tabs, handles keyboard and mouse, decides what each screen shows and starts background work. | Draw components or speak SSH directly. |
+| `internal/tui/components` | Draws panels, the sidebar, file panes, dialogs, the footer, toasts and the launch animation. Takes plain data and the palette and returns text or Lip Gloss layers. | Import `internal/tui` or keep state. |
+| `internal/tui/form` | State and keys of forms and confirmations: fields, checkbox, buttons, focus and submit. | Draw; `components.FormBody` and `components.Dialog` do that. |
+| `internal/tui/theme` | Color tokens, built-in themes, reading and writing the user's TOML themes, and the contrast check. | Know anything about the screen. |
+| `internal/tui/shellkeys` | Turns a Bubble Tea key into the bytes the remote terminal expects. | |
+| `internal/tui/filelist` | Filters and sorts the file pane listings and formats their size, date and permission columns. | |
+| `internal/remote` | SSH transport: resolves `~/.ssh/config`, verifies the server key, authenticates, goes through `ProxyJump`, opens shells, tunnels and the SFTP channel, downloads and uploads. | Touch local files on its own; it uses `localfs`. |
+| `internal/sftp` | Minimal SFTP v3 client: only the operations the browser uses, with reads and writes in flight in parallel. | Allow concurrent use: callers serialize operations. |
+| `internal/localfs` | Local file access: listing folders, opening regular files only, text previews, `~` expansion and the local editor command (`$VISUAL`, `$EDITOR` or the system's). | |
+| `internal/terminal` | Terminal emulator: interprets the remote shell's output into a cell grid and keeps up to a thousand lines of history. | Pass control sequences through to the real terminal. |
+| `internal/profile` | Checks and normalizes a `settings.Profile` (host, port, tunnels, variables and startup command) for the form and `route22 import`, names a profile `user@host:port`, and searches saved servers ignoring case and accents. | Save anything; callers use `settings`. |
+| `internal/settings` | SQLite persistence: tabs, saved profiles and the chosen theme. | Store passwords. |
+| `internal/lockpass` | Creates and checks the Argon2id hash of the lock password. | Store the hash; `tui` saves it in `settings`. |
+| `internal/keychain` | Passwords and passphrases in the system vault: Keychain on macOS, `secret-tool` on Linux and Credential Manager on Windows. | |
+| `tools/thirdparty` | Generates `THIRD_PARTY_LICENSES` with the license of every module built into the binary. | Ship in the binary. |
 
-## Conceitos centrais
+## Core concepts
 
-- **Perfil** (`settings.Profile`): alias, host, porta, usuário e caminho da chave. Porta e usuário vazios são preenchidos pelo `~/.ssh/config` ou pelos padrões no momento da conexão, então o perfil acompanha mudanças posteriores na configuração.
-- **Aba** (`tui.tab`): a sessão como aparece na interface. Existe mesmo desconectada e é persistida como `settings.Session`.
-- **Conexão** (`remote.Connection`): o transporte SSH de uma aba conectada. Os terminais (até nove), o canal SFTP e os túneis usam o mesmo transporte. Fechar um deles não fecha os outros; desconectar a aba fecha todos.
+- **Profile** (`settings.Profile`): alias, host, port, user and key path. An empty port or user is filled in from `~/.ssh/config` or the defaults at connection time, so the profile follows later changes to the configuration.
+- **Tab** (`tui.tab`): the session as the interface shows it. It exists even while disconnected and is persisted as a `settings.Session`.
+- **Connection** (`remote.Connection`): the SSH transport of a connected tab. The terminals (up to nine), the SFTP channel and the tunnels share it. Closing one of them leaves the others open; disconnecting the tab closes them all.
 
-## Fluxo de eventos
+## Event flow
 
-O `internal/tui` segue a arquitetura do Bubble Tea, derivada de Elm:
+`internal/tui` follows the Bubble Tea architecture, derived from Elm:
 
-1. `Update` recebe uma mensagem (tecla, clique, redimensionamento ou o resultado de um trabalho) e altera o `Model`.
-2. Trabalho demorado, como conectar, listar uma pasta, transferir ou ler o shell, é devolvido como um `tea.Cmd`. A função roda fora do laço de eventos e devolve uma mensagem com o resultado.
-3. `View` transforma o `Model` em texto. Ela só lê o estado e entrega os dados aos `components`.
+1. `Update` receives a message (a key, a click, a resize or the result of some work) and changes the `Model`.
+2. Slow work, such as connecting, listing a folder, transferring or reading the shell, is returned as a `tea.Cmd`. It runs outside the event loop and answers with a message holding the result.
+3. `View` turns the `Model` into text. It only reads the state and hands the data to `components`.
 
-Regras que mantêm isso correto:
+Rules that keep this correct:
 
-- **Só o `Update` altera o `Model`.** Um `tea.Cmd` captura em variáveis locais o que vai usar (a conexão, o caminho, o número da geração) e não toca no `Model`.
-- **Gerações descartam respostas antigas.** Cada tentativa de conexão recebe um número novo (`tab.generation`), que volta a 0 ao desconectar. Toda mensagem de resultado carrega esse número, e `Model.find` só devolve a aba se ele ainda for o atual. Assim, uma resposta atrasada de uma conexão já encerrada não reativa a aba.
-- **Contextos encerram o trabalho.** Cada conexão tem um `context` próprio (`tab.ctx`), cancelado ao desconectar, que fecha o socket, os shells e os túneis.
-- **Reconexão automática.** Uma conexão que cai sozinha guarda o que tinha aberto (`restoreState`) e tenta de novo com espera crescente (`reconnect.go`). Qualquer ação do usuário na aba cancela as tentativas, porque `connect` e `disconnect` zeram `tab.reconnect`.
-- **Uma operação SFTP por vez.** `tab.busy` bloqueia novas operações enquanto outra roda. As transferências entram numa fila de até cinco (`tab.queue`) e rodam em ordem.
-- **Mensagens entre goroutines passam por canais.** As perguntas de login interativo (código de segundo fator, por exemplo) vão de `remote.Dial` para a interface pelo canal de `authPrompt`, e a resposta volta por outro canal.
+- **Only `Update` changes the `Model`.** A `tea.Cmd` captures what it needs in local variables (the connection, the path, the generation number) and never touches the `Model`.
+- **Generations discard stale replies.** Every connection attempt gets a new number (`tab.generation`), reset to 0 on disconnect. Every result message carries it, and `Model.find` returns the tab only while it is still current. A late reply from a closed connection therefore never revives the tab.
+- **Contexts end the work.** Each connection has its own `context` (`tab.ctx`), canceled on disconnect, which closes the socket, the shells and the tunnels.
+- **Automatic reconnection.** A connection that drops on its own records what it had open (`restoreState`) and retries with growing delays (`reconnect.go`). Any user action on the tab cancels the retries, because `connect` and `disconnect` clear `tab.reconnect`.
+- **One SFTP operation at a time.** `tab.busy` blocks new operations while one runs. Transfers wait in a queue of up to five (`tab.queue`) and run in order.
+- **Goroutines talk through channels.** Keyboard-interactive questions (a one-time code, for example) travel from `remote.Dial` to the interface through the `authPrompt` channel, and the answer comes back through another.
 
-### Sobreposições
+### Overlays
 
-Ajuda, formulário, snippets, prévia, editor de tema, gerenciador de temas, perfis salvos e `known_hosts` são sobreposições (`overlay.go`). As três listas com busca desenham com `components.SearchList` e criam o campo com `newSearch`. A tela de bloqueio fica acima de tudo: enquanto `Model.locked` está ligado, `View` e as entradas de teclado e mouse não chegam ao resto. A ordem entre elas é definida num único lugar, `overlayOrder`. A sobreposição do topo recebe o teclado. O formulário aparece como diálogo por cima do painel; as demais ocupam o painel principal.
+Help, the form, snippets, the preview, the theme editor, the theme manager, saved profiles and `known_hosts` are overlays (`overlay.go`). The three searchable lists draw with `components.SearchList`, create their field with `newSearch` and update it with `updateSearch`, which moves the cursor back to the first match when the search changes. The lock screen sits above everything: while `Model.locked` is set, `View`, keyboard and mouse never reach the rest. Their order is defined in one place, `overlayOrder`, and the topmost overlay receives the keyboard. The form shows as a dialog over the panel; the others take the main panel.
 
-## Conexão SSH
+## SSH connection
 
-`remote.Dial` executa estas etapas:
+`remote.Dial` goes through these steps:
 
-1. **Resolver o destino** (`resolve.go`, `sshconfig.go`): o que o usuário digitou tem prioridade, depois vem o `~/.ssh/config` (`Host`, `Include`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`) e por fim os padrões do OpenSSH.
-2. **Verificar o servidor** (`knownhosts.go`): consulta os `known_hosts` do usuário e do sistema. Um servidor desconhecido gera `UnknownHostError`, e a interface pede confirmação antes de gravar a chave. Uma chave diferente da salva é sempre recusada.
-3. **Autenticar** (`client.go`, `interactive.go`): chave informada, senha, agente SSH e chaves padrão, além de perguntas `keyboard-interactive`. Os erros `ErrPasswordRequired`, `ErrPassphraseRequired` e `ErrSecretRejected` fazem a interface pedir o segredo.
-4. **Chegar ao servidor**: direto, por `ProxyCommand` (`proxycommand.go`, com o shell do sistema) ou por saltos (`dialJumps`), em que cada `ProxyJump` é resolvido e verificado como qualquer servidor.
-5. **Abrir o SFTP**, exceto quando a conexão serve só para um túnel. Se o servidor não oferecer SFTP, o SSH continua utilizável.
-6. **Manter viva**: um keepalive a cada `ServerAliveInterval` fecha a conexão que para de responder, o que dispara a reconexão.
+1. **Resolve the destination** (`resolve.go`, `sshconfig.go`): what the user typed wins, then `~/.ssh/config` (`Host`, `Include`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`), then OpenSSH's defaults.
+2. **Verify the server** (`knownhosts.go`): checks the user's and the system's `known_hosts`. An unknown server yields `UnknownHostError`, and the interface asks before saving its key. A key that differs from the saved one is always refused.
+3. **Authenticate** (`client.go`, `interactive.go`): the given key, password, ssh-agent and default keys, plus `keyboard-interactive` questions. `ErrPasswordRequired`, `ErrPassphraseRequired` and `ErrSecretRejected` make the interface ask for the secret.
+4. **Reach the server**: directly, through `ProxyCommand` (`proxycommand.go`, using the system shell) or through jumps (`dialJumps`), where each `ProxyJump` is resolved and verified like any other server.
+5. **Open SFTP**, unless the connection only serves a tunnel. If the server offers no SFTP, SSH stays usable.
+6. **Keep it alive**: a keepalive every `ServerAliveInterval` closes a connection that stops answering, which starts the reconnection.
 
-O `~/.ssh/config` é lido em `sshconfig.go`: cada linha vira uma entrada do bloco `Host` ou `Match` em que aparece, e `lookupFor` aplica as entradas que valem num `matchContext`. Como no OpenSSH, `resolveTarget` consulta duas vezes: a segunda já com o `HostName` e o `User` conhecidos.
+`~/.ssh/config` is read in `sshconfig.go`: each line becomes an entry of the `Host` or `Match` block it appears in, and `lookupFor` applies the entries that hold in a `matchContext`. As in OpenSSH, `resolveTarget` looks up twice, the second time with the `HostName` and `User` already known.
 
-As senhas e passphrases digitadas vão para o `keychain` só depois de uma conexão bem-sucedida e só se o usuário marcar **Save password**. Uma senha salva que o servidor recusa é apagada.
+Typed passwords and passphrases go to the `keychain` only after a successful connection, and only when the user checks **Save password**. A saved password the server rejects is deleted.
 
-## Dados persistidos
+## Persisted data
 
-| Onde | O quê |
+| Where | What |
 | --- | --- |
-| `<config>/route22/settings.sqlite` | Tabelas `settings` (tema escolhido), `profiles` (servidores salvos) e `sessions` (abas). Somente metadados. |
-| `<config>/route22/themes/*.toml` | Temas criados pelo usuário. |
-| `<config>/route22/logs/*.log` | Logs de terminal, em texto puro, gravados com `Ctrl+]` `l`. |
-| Tabela `snippets` e chaves da tabela `settings` | Comandos salvos, preferências e o hash Argon2id da senha de bloqueio. |
-| Cofre do sistema, serviço `Route22` | Senhas e passphrases, com o nome `user@host:port`. |
-| `~/.ssh/known_hosts` | Chaves de servidores que o usuário confirmou. |
+| `<config>/route22/settings.sqlite` | Tables `settings` (chosen theme), `profiles` (saved servers) and `sessions` (tabs). Metadata only. |
+| `<config>/route22/themes/*.toml` | Themes the user created. |
+| `<config>/route22/logs/*.log` | Plain-text terminal logs, recorded with `Ctrl+]` `l`. |
+| Table `snippets` and keys of the `settings` table | Saved commands, preferences and the Argon2id hash of the lock password. |
+| System vault, service `Route22` | Passwords and passphrases, named `user@host:port`. |
+| `~/.ssh/known_hosts` | Server keys the user confirmed. |
 
-`<config>` é o `os.UserConfigDir()`. A migração da pasta antiga `ssh-client/`, da coluna `alias` e dos nomes de tema em português existe para não perder dados de instalações anteriores. Não remova esse código sem uma versão de transição.
+`<config>` is `os.UserConfigDir()`. The migrations of the old `ssh-client/` folder, the `alias` column and the Portuguese theme names keep data from earlier installs. Do not remove them without a transition release.
 
-## Limites deliberados
+## Deliberate limits
 
-- Listagens de pasta param em 20 mil entradas, tanto locais quanto remotas.
-- A prévia mostra no máximo 64 KiB de texto UTF-8.
-- Uma resposta SFTP que demora mais de 30 segundos fecha só o canal SFTP. O SSH, os terminais e o túnel continuam funcionando.
-- Abrir um shell ou um canal SFTP tem limite de 15 segundos.
-- Uma transferência de pasta para em 100 mil entradas; o histórico do terminal fica entre 100 e 100 mil linhas.
-- `Match exec` e outros critérios que o Route22 não avalia fazem o bloco não valer.
+- Folder listings stop at 20,000 entries, local and remote.
+- Previews show at most 64 KiB of UTF-8 text.
+- An SFTP reply that takes more than 30 seconds closes only the SFTP channel. SSH, the terminals and the tunnels keep working.
+- Opening a shell or an SFTP channel times out after 15 seconds.
+- A folder transfer stops at 100,000 entries; terminal history is kept between 100 and 100,000 lines.
+- `Match exec` and other criteria Route22 does not evaluate make the block not apply.
 
-## Dependências
+## Dependencies
 
-| Módulo | Uso |
+| Module | Use |
 | --- | --- |
-| `charm.land/bubbletea`, `bubbles`, `lipgloss` | Laço de eventos, campos de texto e viewport, layout e estilos. |
-| `github.com/charmbracelet/ultraviolet`, `x/ansi` | Grade de células e parser ANSI do emulador de terminal. |
-| `github.com/charmbracelet/x/term` | Detecta se a entrada e a saída são um terminal. Já vem com o Bubble Tea. |
-| `golang.org/x/crypto/ssh`, `argon2` | Protocolo SSH, `known_hosts`, agente e o hash da senha de bloqueio. |
-| `golang.org/x/sys` | Credential Manager e pipe do agente no Windows, flags `O_NONBLOCK` e `O_DIRECTORY` no Unix. |
-| `modernc.org/sqlite` | SQLite em Go puro, o que permite binários estáticos sem cgo. É a dependência mais pesada; trocá-la por um arquivo JSON exigiria migrar os bancos existentes. |
-| `github.com/BurntSushi/toml` | Leitura dos temas do usuário. |
+| `charm.land/bubbletea`, `bubbles`, `lipgloss` | Event loop, text fields and viewport, layout and styles. |
+| `github.com/charmbracelet/ultraviolet`, `x/ansi` | Cell grid and ANSI parser of the terminal emulator. |
+| `github.com/charmbracelet/x/term` | Detects whether input and output are a terminal. Comes with Bubble Tea. |
+| `golang.org/x/crypto/ssh`, `argon2` | SSH protocol, `known_hosts`, the agent and the lock password hash. |
+| `golang.org/x/sys` | Credential Manager and the agent pipe on Windows, the `O_NONBLOCK` and `O_DIRECTORY` flags on Unix. |
+| `modernc.org/sqlite` | Pure-Go SQLite, which allows static binaries without cgo. It is the heaviest dependency; replacing it with a JSON file would mean migrating existing databases. |
+| `github.com/BurntSushi/toml` | Reading the user's themes. |
 
-O SFTP não usa biblioteca externa: `internal/sftp` implementa só o subconjunto de SFTP v3 que o navegador usa, com o timeout de resposta descrito acima.
+SFTP uses no external library: `internal/sftp` implements only the subset of SFTP v3 the browser needs, with the reply timeout described above.
 
-## Como estender
+## Extending
 
-- **Nova ação na interface**: trate a tecla em `input.go` (ou no `*Key` da tela), faça o trabalho num `tea.Cmd` que devolva uma mensagem com `id` igual à geração da aba, e trate essa mensagem em `Model.update`.
-- **Novo elemento visual**: crie a função em `components` recebendo `theme.Palette` e dados simples. O `tui` monta esses dados.
-- **Nova cor**: acrescente um `theme.Token` em `tokens.go`, depois do token pai e junto dos outros do mesmo grupo, e o campo correspondente em `Palette`.
-- **Nova operação SFTP**: implemente em `internal/sftp` e exponha pela `remote.Connection` só se precisar combinar várias chamadas.
+- **A new action in the interface**: handle the key in `input.go` (or in the screen's `*Key` function), do the work in a `tea.Cmd` that answers with a message whose `id` is the tab's generation, and handle that message in `Model.update`.
+- **A new visual element**: write the function in `components`, taking a `theme.Palette` and plain data. `tui` assembles that data.
+- **A new color**: add a `theme.Token` in `tokens.go`, after its parent token and next to the others of its group, and the matching field in `Palette`.
+- **A new SFTP operation**: implement it in `internal/sftp` and expose it through `remote.Connection` only if it combines several calls.
 
-## Verificação
+## Verification
 
 ```sh
 gofmt -l .
 go vet ./...
 go test ./...
-go run ./tools/thirdparty   # depois de mudar dependências
+go run ./tools/thirdparty   # after changing dependencies
 ```
 
-O CI (`.github/workflows/ci.yml`) roda esses passos em Linux, Windows e macOS.
+CI (`.github/workflows/ci.yml`) runs these steps on Linux, Windows and macOS.
