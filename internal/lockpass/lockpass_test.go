@@ -16,7 +16,7 @@ func TestHashChecksOnlyTheSamePassword(t *testing.T) {
 	if Hash("hunter22") == stored {
 		t.Fatal("each hash should have its own salt")
 	}
-	for _, bad := range []string{"", "hunter22", "argon2id$x", "bcrypt$a$b", "argon2id$!$!"} {
+	for _, bad := range []string{"", "hunter22", "argon2id$x", "bcrypt$a$b", "argon2id$!$!", "argon2id$$", "argon2id$c2FsdA$"} {
 		if Check(bad, "hunter22") {
 			t.Errorf("Check(%q) should not match", bad)
 		}

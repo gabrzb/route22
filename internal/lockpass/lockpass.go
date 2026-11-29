@@ -35,7 +35,7 @@ func Check(stored, password string) bool {
 	}
 	salt, err1 := base64.RawStdEncoding.DecodeString(parts[1])
 	want, err2 := base64.RawStdEncoding.DecodeString(parts[2])
-	if err1 != nil || err2 != nil {
+	if err1 != nil || err2 != nil || len(want) == 0 { // an empty key would match any password
 		return false
 	}
 	got := argon2.IDKey([]byte(password), salt, lockTime, lockMemory, lockThreads, uint32(len(want)))
