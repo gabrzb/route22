@@ -25,7 +25,7 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Testes
+      - name: Test
         run: go test -count=1 ./...
 
   release:
@@ -40,7 +40,7 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Compilar e empacotar
+      - name: Build and package
         env:
           VERSION: ${{ github.ref_name }}
         run: |
@@ -66,7 +66,7 @@ jobs:
           (cd dist && sha256sum -- * > checksums.txt)
           ls -l dist
 
-      - name: Publicar a release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
