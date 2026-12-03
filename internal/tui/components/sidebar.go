@@ -11,11 +11,8 @@ import (
 
 // Header is the app title, with the current session's name when there is one,
 // above a rule across the width.
-func Header(p theme.Palette, width int, app, session string) string {
+func Header(p theme.Palette, width int, app string) string {
 	title := " " + theme.Style(p.LogoMark).Bold(true).Render(">_") + " " + lipgloss.NewStyle().Bold(true).Render(app)
-	if session != "" {
-		title += "  /  " + SafeLine(session)
-	}
 	rule := theme.Style(p.Muted).Faint(true).Render(strings.Repeat("─", width))
 	return Clip(title, width) + "\n" + rule
 }

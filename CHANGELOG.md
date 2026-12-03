@@ -7,6 +7,10 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The top bar shows only the app name, without the open session.
+
 ## [0.1.0] - 2026-11-29
 
 The first release.
