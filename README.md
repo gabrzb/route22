@@ -75,4 +75,4 @@ To publish a release, move the changes under **Unreleased** in [CHANGELOG.md](CH
 
 ## License
 
-[MIT](LICENSE). The licenses of the libraries built into Route22 are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), which ships with every release.
+[Apache License 2.0](LICENSE). The licenses of the libraries built into Route22 are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), which ships with every release.
