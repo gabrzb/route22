@@ -7,6 +7,11 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Each session remembers the last five tunnels opened with `l` and offers the
+  ones not open as **Reopen tunnel** actions.
+
 ### Changed
 
 - Route22 is now licensed under the Apache License 2.0 instead of MIT.

@@ -3,11 +3,13 @@ package tui
 import (
 	"context"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/gabrzb/route22/internal/remote"
+	"github.com/gabrzb/route22/internal/settings"
 )
 
 func freePort(t *testing.T) string {
@@ -23,10 +25,16 @@ func freePort(t *testing.T) string {
 func TestSessionsKeepSeveralTunnels(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	session := &tab{conn: new(remote.Connection), ctx: ctx, generation: 1}
-	m := &Model{ctx: ctx, width: 96, height: 30, tabs: []*tab{session}}
+	store, err := settings.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	session := &tab{conn: new(remote.Connection), ctx: ctx, generation: 1, savedID: 7}
+	m := &Model{ctx: ctx, store: store, width: 96, height: 30, tabs: []*tab{session}}
 	defer session.closeTunnels()
-	for _, spec := range []string{"L " + freePort(t) + ":db:5432", "D " + freePort(t)} {
+	local, socks := "L 127.0.0.1:"+freePort(t)+":db:5432", "D 127.0.0.1:"+freePort(t)
+	for _, spec := range []string{local, socks} {
 		m.tunnelForm(session)
 		m.form.Fields[0].SetValue(spec)
 		m.submit(m.form)
@@ -46,6 +54,24 @@ func TestSessionsKeepSeveralTunnels(t *testing.T) {
 	m.activateSessionAction(closeActions[0])
 	if len(session.tunnels) != 1 || !strings.Contains(session.tunnels[0].String(), "SOCKS5") {
 		t.Fatal("closing a tunnel should keep the others")
+	}
+
+	// The closed tunnel is offered again, the open one is not, and both are saved.
+	if saved, err := store.RecentTunnels(7); err != nil || !slices.Equal(saved, []string{socks, local}) {
+		t.Fatalf("saved recent tunnels = %q, %v", saved, err)
+	}
+	var reopen []sessionAction
+	for _, a := range m.sessionActions() {
+		if strings.HasPrefix(a.key, "recent:") {
+			reopen = append(reopen, a)
+		}
+	}
+	if len(reopen) != 1 || reopen[0].label != "Reopen tunnel "+local {
+		t.Fatalf("only the closed tunnel should be offered again: %+v", reopen)
+	}
+	m.activateSessionAction(reopen[0])
+	if len(session.tunnels) != 2 || session.recentTunnels[0] != local {
+		t.Fatalf("reopening should open the tunnel and make it the latest: %q", session.recentTunnels)
 	}
 }
 

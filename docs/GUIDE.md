@@ -167,6 +167,8 @@ Tunnels listen on loopback only unless they name an address first, such as `L 0.
 
 A session keeps several tunnels; each has its own **Close tunnel** action. They close with the connection and reopen when it reconnects. Tunnels in the session's **Tunnels** field, and the config's `LocalForward`, `RemoteForward` and `DynamicForward`, open with every connection.
 
+The last five tunnels opened with `l` stay with the session between runs. Those not open show as **Reopen tunnel** actions, which open them again, connecting first when needed.
+
 ## Command line
 
 ```sh

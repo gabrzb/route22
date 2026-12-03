@@ -160,3 +160,29 @@ func TestProfileOptionsSurviveSavingAndEditing(t *testing.T) {
 		t.Fatalf("profiles = %+v, %v", profiles, err)
 	}
 }
+
+func TestRecentTunnelsGoWithTheirSession(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	p := Profile{Host: "example.test", Port: "22", User: "deploy"}
+	id, err := store.AddSession(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	specs := []string{"L 127.0.0.1:8080:db:5432", "D 127.0.0.1:1080"}
+	if err := store.SaveRecentTunnels(id, specs); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.RecentTunnels(id); err != nil || !slices.Equal(got, specs) {
+		t.Fatalf("RecentTunnels = %q, %v", got, err)
+	}
+	if err := store.DeleteSession(Session{ID: id, Profile: p}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.RecentTunnels(id); err != nil || got != nil {
+		t.Fatalf("a deleted session should leave no recent tunnels: %q, %v", got, err)
+	}
+}

@@ -3,6 +3,8 @@ package settings
 import (
 	"database/sql"
 	"errors"
+	"strconv"
+	"strings"
 )
 
 func (s *Store) Sessions() ([]Session, error) {
@@ -48,6 +50,9 @@ func (s *Store) DeleteSession(session Session) error {
 		if err := requireSession(result, err); err != nil {
 			return err
 		}
+		if _, err := tx.Exec("DELETE FROM settings WHERE key = ?", recentTunnelsKey(session.ID)); err != nil {
+			return err
+		}
 		return deleteProfile(tx, session.Profile)
 	})
 }
@@ -61,4 +66,22 @@ func requireSession(result sql.Result, err error) error {
 		return errors.New("session not found in the database")
 	}
 	return err
+}
+
+func recentTunnelsKey(sessionID int64) string {
+	return "recent_tunnels:" + strconv.FormatInt(sessionID, 10)
+}
+
+// RecentTunnels returns the tunnels last opened by hand in a session, the
+// latest first.
+func (s *Store) RecentTunnels(sessionID int64) ([]string, error) {
+	value, err := s.Setting(recentTunnelsKey(sessionID))
+	if value == "" {
+		return nil, err
+	}
+	return strings.Split(value, "\n"), err
+}
+
+func (s *Store) SaveRecentTunnels(sessionID int64, specs []string) error {
+	return s.SaveSetting(recentTunnelsKey(sessionID), strings.Join(specs, "\n"))
 }
