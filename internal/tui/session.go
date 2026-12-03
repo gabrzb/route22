@@ -80,6 +80,11 @@ func (m *Model) sessionActions() []sessionAction {
 	}
 	if !t.busy {
 		actions = append(actions, sessionAction{"Open TCP tunnel", "l", "⇢"})
+		for i, spec := range t.recentTunnels {
+			if !t.tunnelOpen(spec) {
+				actions = append(actions, sessionAction{"Reopen tunnel " + spec, recentTunnelAction(i), "↺"})
+			}
+		}
 	}
 	for i, tunnel := range t.tunnels {
 		actions = append(actions, sessionAction{"Close tunnel " + tunnel.String(), tunnelAction(i), "⊘"})
@@ -127,6 +132,10 @@ func (m *Model) activateSessionAction(action sessionAction) tea.Cmd {
 	if m.closeTunnelAction(action.key) {
 		m.actionKey = ""
 		return nil
+	}
+	if cmd, ok := m.reopenTunnelAction(action.key); ok {
+		m.actionKey = ""
+		return cmd
 	}
 	switch action.key {
 	case "enter", "delete":

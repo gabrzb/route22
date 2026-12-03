@@ -37,10 +37,11 @@ func FormBody(p theme.Palette, f *form.Form, width, rows int) (lines []string, f
 	if !form.Inline(width) {
 		fieldHeight = 2
 	}
-	errorRows := 0
+	var errorLines []string
 	if f.Err != nil {
-		errorRows = 1
+		errorLines = WrapMessage(f.Err.Error(), width, 2)
 	}
+	errorRows := len(errorLines)
 	if !f.IsConfirmation() && rows-len(lines)-errorRows-1 >= len(f.Fields)*fieldHeight {
 		lines = append(lines, "")
 	}
@@ -69,8 +70,8 @@ func FormBody(p theme.Palette, f *form.Form, width, rows int) (lines []string, f
 			}
 		}
 	}
-	if f.Err != nil {
-		lines = append(lines, theme.Style(p.Error).Bold(true).Render(SafeLine(f.Err.Error())))
+	for _, line := range errorLines {
+		lines = append(lines, theme.Style(p.Error).Bold(true).Render(line))
 		fieldAt = append(fieldAt, -1)
 	}
 	return lines, fieldAt

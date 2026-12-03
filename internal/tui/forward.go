@@ -35,17 +35,56 @@ func (m *Model) tunnelForm(t *tab) tea.Cmd {
 		SubmitLabel: "Open tunnel",
 		Details:     []string{tunnelHelp},
 		Fields:      []form.Field{form.Input("Tunnel", "", false).WithPlaceholder("L 8080:localhost:80")},
-		OnSubmit: form.OneValue(func(spec string) (tea.Cmd, error) {
-			forward, err := remote.ParseForward(spec)
-			if err != nil {
-				return nil, err
-			}
-			if t.conn != nil {
-				return t.startForward(forward)
-			}
-			return m.connect(connectionOptions(t.profile), t.profile, t, &forward, false), nil
-		}),
+		OnSubmit:    form.OneValue(func(spec string) (tea.Cmd, error) { return m.openTunnel(t, spec) }),
 	})
+}
+
+// maxRecentTunnels is how many tunnels opened by hand a session remembers.
+const maxRecentTunnels = 5
+
+// openTunnel opens a tunnel typed or picked from the recent ones, connecting
+// first when needed, and puts it first among the session's recent tunnels.
+func (m *Model) openTunnel(t *tab, spec string) (tea.Cmd, error) {
+	forward, err := remote.ParseForward(spec)
+	if err != nil {
+		return nil, err
+	}
+	var cmd tea.Cmd
+	if t.conn != nil {
+		if cmd, err = t.startForward(forward); err != nil {
+			return nil, err
+		}
+	} else {
+		cmd = m.connect(connectionOptions(t.profile), t.profile, t, &forward, false)
+	}
+	recent := slices.DeleteFunc(slices.Clone(t.recentTunnels), func(s string) bool { return s == forward.Spec() })
+	t.recentTunnels = append([]string{forward.Spec()}, recent[:min(len(recent), maxRecentTunnels-1)]...)
+	m.reportSettings(m.store.SaveRecentTunnels(t.savedID, t.recentTunnels))
+	return cmd, nil
+}
+
+// recentTunnelAction is the session action that reopens the recent tunnel at index i.
+func recentTunnelAction(i int) string { return "recent:" + strconv.Itoa(i) }
+
+// reopenTunnelAction opens the recent tunnel a session action names,
+// reporting false for any other action.
+func (m *Model) reopenTunnelAction(key string) (tea.Cmd, bool) {
+	index, ok := strings.CutPrefix(key, "recent:")
+	i, err := strconv.Atoi(index)
+	t := m.current()
+	if !ok || err != nil || t == nil || i < 0 || i >= len(t.recentTunnels) {
+		return nil, false
+	}
+	cmd, err := m.openTunnel(t, t.recentTunnels[i])
+	if err != nil {
+		t.report("", err)
+	}
+	return cmd, true
+}
+
+// tunnelOpen reports whether the session has a tunnel open for spec.
+func (t *tab) tunnelOpen(spec string) bool {
+	return slices.ContainsFunc(t.tunnels, func(x *remote.Tunnel) bool { return x.Forward().Spec() == spec })
 }
 
 func (t *tab) startForward(forward remote.Forward) (tea.Cmd, error) {

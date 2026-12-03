@@ -40,12 +40,14 @@ type tab struct {
 	cancel     context.CancelFunc
 	conn       *remote.Connection
 	tunnels    []*remote.Tunnel
-	browser    remoteBrowser
-	busy       bool
-	notice     notice
-	transfer   *transfer     // the download or upload running, if any
-	queue      []transferJob // transfers waiting for the one running
-	reconnect  reconnection
+	// recentTunnels are the tunnels last opened by hand, the latest first.
+	recentTunnels []string
+	browser       remoteBrowser
+	busy          bool
+	notice        notice
+	transfer      *transfer     // the download or upload running, if any
+	queue         []transferJob // transfers waiting for the one running
+	reconnect     reconnection
 	// startup is set when a connection opens with a startup command for its
 	// first terminal to run.
 	startup bool
@@ -118,7 +120,11 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 	}
 	m := &Model{ctx: ctx, store: store, secrets: secrets, width: 80, height: 24, prefs: prefs}
 	for _, session := range sessions {
-		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile)})
+		recent, err := store.RecentTunnels(session.ID)
+		if err != nil {
+			return nil, err
+		}
+		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile), recentTunnels: recent})
 	}
 	m.lockHash = lockHash
 	m.themesDir = store.ThemesDir()

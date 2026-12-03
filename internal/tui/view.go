@@ -36,11 +36,7 @@ func (m *Model) View() tea.View {
 		return terminalView(message, false)
 	}
 	l := m.layout()
-	session := ""
-	if t := m.current(); t != nil {
-		session = t.name
-	}
-	header := components.Header(p, m.width, AppName, session)
+	header := components.Header(p, m.width, AppName)
 	content := lipgloss.JoinHorizontal(lipgloss.Top, m.sidebarView(l.sidebar), " ", m.mainView(l))
 	shortcuts, _, _ := m.footerShortcuts()
 	screen := header + "\n" + content + "\n" + shortcuts

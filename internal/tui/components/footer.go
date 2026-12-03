@@ -81,16 +81,10 @@ func HelpText(p theme.Palette, groups []ShortcutGroup, legend string, width int)
 	return strings.Join(sections, "\n\n") + "\n\n" + descStyle.Render(legend)
 }
 
-// Toast draws a notice in at most two lines of textWidth, in the error color
+// Toast draws a notice in at most three lines of textWidth, in the error color
 // when it reports a failure.
 func Toast(p theme.Palette, text string, failed bool, textWidth int) string {
-	const maxLines = 2
-	textWidth = max(1, textWidth)
-	lines := strings.Split(ansi.Wrap(SafeLine(text), textWidth, ""), "\n")
-	if len(lines) > maxLines {
-		lines = lines[:maxLines]
-		lines[maxLines-1] = Clip(lines[maxLines-1]+" …", textWidth)
-	}
+	lines := WrapMessage(text, textWidth, 3)
 	c := p.Success
 	if failed {
 		c = p.Error

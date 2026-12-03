@@ -15,6 +15,21 @@ import (
 // Clip truncates s to width columns, ending with an ellipsis when it is cut.
 func Clip(s string, width int) string { return ansi.Truncate(s, max(1, width), "…") }
 
+// WrapMessage wraps a message to width in at most maxLines, ending with "…"
+// when it is longer.
+func WrapMessage(text string, width, maxLines int) []string {
+	width = max(1, width)
+	// Errors of commands and servers can span lines: they read as one sentence.
+	text = strings.Join(strings.Fields(text), " ")
+	// Long paths break after a slash rather than leaving a word alone on a line.
+	lines := strings.Split(ansi.Wrap(SafeLine(text), width, `/\`), "\n")
+	if len(lines) > maxLines {
+		lines = lines[:maxLines]
+		lines[maxLines-1] = Clip(lines[maxLines-1]+" …", width)
+	}
+	return lines
+}
+
 // PathLine keeps the end of a path, which is the part that identifies it.
 func PathLine(s string, width int) string {
 	if length := ansi.StringWidth(s); length > width {
