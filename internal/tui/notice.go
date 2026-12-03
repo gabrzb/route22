@@ -17,7 +17,7 @@ type notice struct {
 
 func newNotice(text string, err error) notice {
 	if err != nil {
-		text = err.Error()
+		text = plainError(err)
 	}
 	if text == "" {
 		return notice{}

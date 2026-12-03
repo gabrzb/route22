@@ -298,7 +298,8 @@ func (m *Model) finishOperation(msg result) tea.Cmd {
 		if next = t.nextTransfer(); next != nil && failed.failed {
 			// The next transfer's notice replaces the tab's, so the failure
 			// shows as the app's.
-			m.settingsNotice = newNotice("", fmt.Errorf("%s: %s", finished.name, failed.text))
+			m.settingsNotice = newNotice(finished.name+": "+failed.text, nil)
+			m.settingsNotice.failed = true
 		}
 	}
 	if msg.dir != "" && msg.err == nil && msg.refreshErr == nil {

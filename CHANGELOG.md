@@ -11,6 +11,10 @@ of this file as the GitHub release notes.
 
 - Route22 is now licensed under the Apache License 2.0 instead of MIT.
 - The top bar shows only the app name, without the open session.
+- Common errors read in a few words, such as "the server refused the
+  connection; check the host and port", keeping what failed in front.
+- Long errors wrap inside their toast or dialog, up to three lines in a toast
+  and two in a form, ending with … when they go on.
 
 ## [0.1.0] - 2026-11-29
 
