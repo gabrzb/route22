@@ -7,6 +7,8 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Added
 
 - Releases sign `checksums.txt` with cosign (keyless, through Sigstore); the
@@ -87,6 +89,7 @@ The first release.
 - Static binaries for Linux, macOS and Windows on amd64 and arm64, with
   `checksums.txt` and the licenses of the bundled libraries.
 
-[Unreleased]: https://github.com/gabrzb/route22/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/gabrzb/route22/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/gabrzb/route22/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/gabrzb/route22/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/gabrzb/route22/releases/tag/v0.1.0
