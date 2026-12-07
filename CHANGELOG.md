@@ -7,6 +7,11 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Releases sign `checksums.txt` with cosign (keyless, through Sigstore); the
+  README shows how to verify it.
+
 ## [0.1.1] - 2026-12-03
 
 ### Added
