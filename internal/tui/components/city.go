@@ -12,6 +12,8 @@ const (
 	kindStreet
 	kindTower      // edges in the logo's color
 	kindTowerOther // edges in the second color, for some towers
+	kindCar
+	kindTaillight
 	kindNoiseFaint
 	kindNoise
 	kindMark
@@ -214,12 +216,20 @@ func drawCity(c *canvas, t float64) {
 
 	// The street's grid lies under the towers.
 	const street = 1e-3
+	// Far off the crossing lines crowd into a solid band, so one is drawn
+	// only a few rows past the last.
+	lastRow := math.Inf(1)
 	for k := range 40 {
 		z := math.Ceil(camZ/2)*2 + float64(k)*2 - camZ
 		if z < 0.6 {
 			continue
 		}
-		c.line(project(-60-camX, -camY, z), project(60-camX, -camY, z), '─', kindStreet, 0, street)
+		a, b := project(-60-camX, -camY, z), project(60-camX, -camY, z)
+		if lastRow-(a[1]+b[1])/2 < 2.5 {
+			continue
+		}
+		lastRow = (a[1] + b[1]) / 2
+		c.line(a, b, '─', kindStreet, 0, street)
 	}
 	for lane := -36.0; lane <= 36; lane += 4 {
 		a, b := project(lane-camX, -camY, 0.8), project(lane-camX, -camY, 90)
@@ -230,37 +240,62 @@ func drawCity(c *canvas, t float64) {
 		c.line(a, b, r, kindStreet, 0, street)
 	}
 
+	// A tower shows only while its inner wall stays clear of the screen's
+	// middle, so the far end of the avenue stays open; it brightens from
+	// nothing as it comes into view.
+	const corridor = 0.25 // half the open middle, in units of focal
 	for _, tw := range towers {
 		z := math.Mod(math.Mod(tw.z-camZ, stripLength)+stripLength, stripLength)
-		if z < 1.2 || z > farthest {
+		inner := math.Abs(tw.x-camX) - tw.w/2
+		visibleFrom := min(farthest, inner/corridor)
+		if z < 1.2 || z > visibleFrom {
 			continue
-		}
-		x0, y0, z0 := tw.x-camX-tw.w/2, -camY, z
-		x1, y1, z1 := x0+tw.w, tw.h-camY, z+tw.d
-		v := [8]point{
-			project(x0, y0, z0), project(x1, y0, z0), project(x1, y1, z0), project(x0, y1, z0),
-			project(x0, y0, z1), project(x1, y0, z1), project(x1, y1, z1), project(x0, y1, z1),
-		}
-		for _, f := range boxFaces {
-			c.triangle(v[f[0]], v[f[1]], v[f[2]])
-			c.triangle(v[f[0]], v[f[2]], v[f[3]])
 		}
 		kind := kindTower
 		if tw.other {
 			kind = kindTowerOther
 		}
-		level := max(0, min(depthLevels-1, int(depthLevels-z/9)))
-		for _, e := range boxEdges {
-			a, b := v[e[0]], v[e[1]]
-			c.line(a, b, slopeChar(b[0]-a[0], b[1]-a[1]), kind, level, 1.015)
-		}
+		level := min(depthLevels-1, int(depthLevels-z/9), int((visibleFrom-z)/1.5))
+		x0, y0 := tw.x-camX-tw.w/2, -camY
+		drawBox(c, project, x0, x0+tw.w, y0, tw.h-camY, z, z+tw.d, kind, max(0, level))
 		// Floors, on the side that faces the avenue.
-		side := x1
+		side := x0 + tw.w
 		if tw.x > 0 {
 			side = x0
 		}
 		for fy := 2.5; fy < tw.h-0.5; fy += 2.5 {
-			c.line(project(side, fy-camY, z0), project(side, fy-camY, z1), '·', kind, max(0, level-3), 1.008)
+			c.line(project(side, fy-camY, z), project(side, fy-camY, z+tw.d), '·', kind, max(0, level-3), 1.008)
 		}
+	}
+
+	drawCar(c, project, t, -camX, -camY)
+}
+
+// drawBox draws a solid box with lit edges, hiding what lies behind it.
+func drawBox(c *canvas, project func(x, y, z float64) point, x0, x1, y0, y1, z0, z1 float64, kind uint8, level int) {
+	v := [8]point{
+		project(x0, y0, z0), project(x1, y0, z0), project(x1, y1, z0), project(x0, y1, z0),
+		project(x0, y0, z1), project(x1, y0, z1), project(x1, y1, z1), project(x0, y1, z1),
+	}
+	for _, f := range boxFaces {
+		c.triangle(v[f[0]], v[f[1]], v[f[2]])
+		c.triangle(v[f[0]], v[f[2]], v[f[3]])
+	}
+	for _, e := range boxEdges {
+		a, b := v[e[0]], v[e[1]]
+		c.line(a, b, slopeChar(b[0]-a[0], b[1]-a[1]), kind, level, 1.015)
+	}
+}
+
+// drawCar draws a car driving ahead of the camera down the middle of the
+// avenue, whose ground is at y; x is the avenue's middle.
+func drawCar(c *canvas, project func(x, y, z float64) point, t, x, y float64) {
+	const z = 4.5
+	y += 0.25 + 0.03*math.Sin(t*11) // a little bounce on the road
+	drawBox(c, project, x-1, x+1, y, y+0.6, z, z+3.8, kindCar, 0)
+	drawBox(c, project, x-0.8, x+0.8, y+0.6, y+1.05, z+0.9, z+2.6, kindCar, 0)
+	for _, side := range []float64{-0.75, 0.75} {
+		p := project(x+side, y+0.4, z)
+		c.plot(int(p[0]), int(p[1]), p[2]*1.05, '▪', kindTaillight, 0)
 	}
 }

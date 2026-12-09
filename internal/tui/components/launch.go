@@ -136,16 +136,19 @@ func drawLogo(c *canvas, frame int, app string) {
 
 type launchStyles struct {
 	accent, muted, shine lipgloss.Style
+	car, taillight       lipgloss.Style
 	tower, other         []lipgloss.Style
 }
 
 func newLaunchStyles(p theme.Palette) launchStyles {
 	return launchStyles{
-		accent: theme.Style(p.LogoMark).Bold(true),
-		muted:  theme.Style(p.LogoShadow),
-		shine:  lipgloss.NewStyle().Bold(true),
-		tower:  depthRamp(p.Muted, p.LogoMark),
-		other:  depthRamp(p.Muted, p.FileSpecial),
+		accent:    theme.Style(p.LogoMark).Bold(true),
+		muted:     theme.Style(p.LogoShadow),
+		shine:     lipgloss.NewStyle().Bold(true),
+		car:       theme.Style(p.Text).Bold(true),
+		taillight: theme.Style(p.Error).Bold(true),
+		tower:     depthRamp(p.Muted, p.LogoMark),
+		other:     depthRamp(p.Muted, p.FileSpecial),
 	}
 }
 
@@ -179,6 +182,10 @@ func (s launchStyles) style(c cell) lipgloss.Style {
 		return s.accent
 	case kindShine:
 		return s.shine
+	case kindCar:
+		return s.car
+	case kindTaillight:
+		return s.taillight
 	}
 	return lipgloss.NewStyle()
 }

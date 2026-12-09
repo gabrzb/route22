@@ -9,8 +9,8 @@ of this file as the GitHub release notes.
 
 ### Changed
 
-- The launch animation flies down the avenue of a wireframe city, in the
-  theme's colors, before fading into the logo.
+- The launch animation follows a car down the avenue of a wireframe city, in
+  the theme's colors, before fading into the logo.
 
 ### Fixed
 
