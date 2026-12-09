@@ -59,3 +59,26 @@ func TestRemoteCopyReachesTheLocalClipboard(t *testing.T) {
 		t.Fatal("text copied by a remote program should be sent to the clipboard")
 	}
 }
+
+func TestScrollingWhileDraggingDoesNotCrash(t *testing.T) {
+	session := &tab{conn: new(remote.Connection), showShell: true}
+	m := &Model{width: 96, height: 24, focus: shellFocus, tabs: []*tab{session}}
+	w, h := m.shellSize()
+	screen := terminal.New(w, h, nil)
+	for range 3 * h {
+		screen.Write([]byte("line\r\n"))
+	}
+	pane := &shellPane{screen: screen}
+	session.shells = []*shellPane{pane}
+	origin := m.layout().main.Min.Add(image.Pt(2, components.TerminalTabBarHeight))
+	at := func(y int) tea.Mouse { return tea.Mouse{X: origin.X + 2, Y: origin.Y + y, Button: tea.MouseLeft} }
+
+	m.Update(tea.MouseClickMsg(at(5)))
+	m.Update(tea.MouseMotionMsg(at(0)))
+	m.Update(tea.MouseWheelMsg(tea.Mouse{X: origin.X + 2, Y: origin.Y, Button: tea.MouseWheelUp}))
+	m.Update(tea.MouseMotionMsg(at(-1)))
+	m.Update(tea.MouseReleaseMsg(at(-1)))
+	if pane.selection != nil || pane.selecting {
+		t.Fatalf("scrolling should end the selection, selection = %+v, selecting = %v", pane.selection, pane.selecting)
+	}
+}

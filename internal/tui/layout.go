@@ -122,7 +122,7 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		if wheel, ok := msg.(tea.MouseWheelMsg); ok && point.In(l.main) {
 			if pane := m.current().shell(); pane != nil {
-				pane.selection = nil
+				pane.clearSelection()
 			}
 			m.scrollWheel(wheel.Button == tea.MouseWheelUp)
 		}

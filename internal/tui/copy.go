@@ -49,7 +49,7 @@ func (m *Model) startSelection(cell image.Point) tea.Cmd {
 // end inside the terminal.
 func (m *Model) extendSelection(point image.Point) {
 	t := m.current()
-	if t == nil || !t.showShell || t.shell() == nil || !t.shell().selecting {
+	if t == nil || !t.showShell || !t.shell().dragging() {
 		return
 	}
 	cell, _ := m.terminalCell(point)
@@ -61,16 +61,27 @@ func (m *Model) extendSelection(point image.Point) {
 // click without dragging selects nothing.
 func (m *Model) finishSelection() tea.Cmd {
 	t := m.current()
-	if t == nil || !t.showShell || t.shell() == nil || !t.shell().selecting {
+	if t == nil || !t.showShell || !t.shell().dragging() {
 		return nil
 	}
 	pane := t.shell()
 	pane.selecting = false
 	if pane.selection.Start == pane.selection.End {
-		pane.selection = nil
+		pane.clearSelection()
 		return nil
 	}
 	return m.copySelection(pane)
+}
+
+// dragging reports whether the mouse button is down on a selection being made.
+func (p *shellPane) dragging() bool {
+	return p != nil && p.selecting && p.selection != nil
+}
+
+// clearSelection drops the selection and ends a drag still under way, whose
+// next motion would otherwise extend a selection that is gone.
+func (p *shellPane) clearSelection() {
+	p.selection, p.selecting = nil, false
 }
 
 // copySelection sends the selected text to the local clipboard with OSC 52,

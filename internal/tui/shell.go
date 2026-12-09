@@ -256,7 +256,7 @@ func (m *Model) shellKey(key tea.KeyPressMsg) tea.Cmd {
 	}
 	if screen := t.shell().screen; screen != nil && m.fitsTerminal() {
 		t.shell().scroll = 0 // typing returns to the live screen, as in any terminal
-		t.shell().selection = nil
+		t.shell().clearSelection()
 		m.sendShell(shellkeys.Encode(key.Key(), screen.ApplicationCursor))
 	}
 	return nil
@@ -451,7 +451,8 @@ func (m *Model) scrollKey(pane *shellPane, key string) bool {
 		m.findNext(pane, key == "n")
 	case "end", "esc", "q":
 		pane.scroll, m.shellScrolling = 0, false
-		pane.search, pane.selection = "", nil
+		pane.search = ""
+		pane.clearSelection()
 	default:
 		m.shellScrolling = false
 		return false

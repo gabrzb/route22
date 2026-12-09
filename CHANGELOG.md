@@ -7,6 +7,11 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Scrolling the terminal while dragging a selection no longer crashes Route22;
+  the scroll ends the selection.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
