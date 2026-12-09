@@ -35,10 +35,13 @@ type cell struct {
 type canvas struct {
 	w, h  int
 	cells []cell
+	// density is the share of a line's cells that line draws, so a shape
+	// can come in as scattered dots before its edges close up.
+	density float64
 }
 
 func newCanvas(w, h int) *canvas {
-	c := &canvas{w: w, h: h, cells: make([]cell, w*h)}
+	c := &canvas{w: w, h: h, cells: make([]cell, w*h), density: 1}
 	for i := range c.cells {
 		c.cells[i].r = ' '
 	}
@@ -102,6 +105,9 @@ func (c *canvas) line(a, b point, r rune, kind uint8, level int, bias float64) {
 	n := max(1, int(math.Ceil(max(math.Abs(b[0]-a[0]), math.Abs(b[1]-a[1]))*1.5)))
 	for i := 0; i <= n; i++ {
 		p := lerp(a, b, float64(i)/float64(n))
+		if c.density < 1 && float64(scramble(int(p[0]), int(p[1]), 3)%100) >= c.density*100 {
+			continue
+		}
 		c.plot(int(math.Floor(p[0])), int(math.Floor(p[1])), p[2]*bias, r, kind, level)
 	}
 }
@@ -256,18 +262,24 @@ func drawCity(c *canvas, t float64) {
 			kind = kindTowerOther
 		}
 		level := min(depthLevels-1, int(depthLevels-z/9), int((visibleFrom-z)/1.5))
+		// A tower coming into view rises out of the street, easing to a stop,
+		// while its edges fill in from scattered dots.
+		grown := min(1, (visibleFrom-z)/12)
+		height := tw.h * max(0.05, 1-math.Pow(1-grown, 3))
+		c.density = min(1, 0.2+grown*1.6)
 		x0, y0 := tw.x-camX-tw.w/2, -camY
-		drawBox(c, project, x0, x0+tw.w, y0, tw.h-camY, z, z+tw.d, kind, max(0, level))
+		drawBox(c, project, x0, x0+tw.w, y0, height-camY, z, z+tw.d, kind, max(0, level))
 		// Floors, on the side that faces the avenue.
 		side := x0 + tw.w
 		if tw.x > 0 {
 			side = x0
 		}
-		for fy := 2.5; fy < tw.h-0.5; fy += 2.5 {
+		for fy := 2.5; fy < height-0.5; fy += 2.5 {
 			c.line(project(side, fy-camY, z), project(side, fy-camY, z+tw.d), '·', kind, max(0, level-3), 1.008)
 		}
 	}
 
+	c.density = 1
 	drawCar(c, project, t, -camX, -camY)
 }
 
