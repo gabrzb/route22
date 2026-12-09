@@ -29,7 +29,7 @@ Dialogs open over the screen:
 - In forms, `Tab` and `Shift+Tab` move between fields and buttons, `↑` `↓` change fields, and `↓` on the last field reaches the submit button. `Enter` submits from a field.
 - Everything also takes clicks. **Cancel** and **No** are red in every theme.
 
-On launch a rocket climbs off the screen for about 2.4 seconds; `Esc` skips it.
+On launch you fly down the avenue of a wireframe city that fades into the Route22 logo, for about 4.4 seconds; `Esc` skips it.
 
 ## Sessions and saved servers
 

@@ -10,12 +10,10 @@ import (
 
 const AppName = "Route22"
 
-const launchInterval = 50 * time.Millisecond
-
 type launchTick struct{}
 
 func nextLaunchFrame() tea.Cmd {
-	return tea.Tick(launchInterval, func(time.Time) tea.Msg { return launchTick{} })
+	return tea.Tick(components.LaunchInterval, func(time.Time) tea.Msg { return launchTick{} })
 }
 
 func (m *Model) advanceLaunch() tea.Cmd {
