@@ -54,7 +54,8 @@ func scramble(x, y, salt int) int {
 // Launch draws frame of the launch animation: a drive down a desert road at
 // dusk that dissolves while the app's logo decrypts from noise, a shine sweeps
 // across the logo and the tagline types in below. On a dark terminal the road
-// has its own colors; on a light one, the theme's. A screen too narrow or
+// is painted in pixels with its own colors; on a light one, drawn in
+// characters with the theme's. A screen too narrow or
 // short for the logo decrypts the name.
 func Launch(p theme.Palette, light bool, frame, width, height int, app string) string {
 	width, height = max(1, width), max(1, height)
@@ -62,8 +63,23 @@ func Launch(p theme.Palette, light bool, frame, width, height int, app string) s
 	c := newCanvas(width, height)
 	logoFrame := frame - roadFrames
 
+	t := float64(frame) * LaunchInterval.Seconds()
+	styles := newLaunchStyles(p, light)
+	if !light {
+		px := newPixels(width, 2*height)
+		if logoFrame < fadeFrames {
+			drawRoadPixels(px, t)
+			if logoFrame >= 0 {
+				px.fade(float64(logoFrame+1) / fadeFrames)
+			}
+		}
+		if logoFrame >= 0 {
+			drawLogo(c, logoFrame, app)
+		}
+		return styles.renderPixels(px, c)
+	}
 	if logoFrame < fadeFrames {
-		drawRoad(c, float64(frame)*LaunchInterval.Seconds())
+		drawRoad(c, t)
 		if logoFrame >= 0 {
 			fadeRoad(c, float64(logoFrame+1)/fadeFrames)
 		}
@@ -71,7 +87,7 @@ func Launch(p theme.Palette, light bool, frame, width, height int, app string) s
 	if logoFrame >= 0 {
 		drawLogo(c, logoFrame, app)
 	}
-	return newLaunchStyles(p, light).render(c)
+	return styles.render(c)
 }
 
 // fadeRoad dims the scene and drops its cells in a scattered order, until at

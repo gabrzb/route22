@@ -40,13 +40,17 @@ func TestLaunchFillsTheScreenOnEveryFrame(t *testing.T) {
 
 func TestLaunchDrivesDownTheRoadThenShowsTheLogo(t *testing.T) {
 	p := theme.BuiltIn()[1].Palette(false)
-	first := ansi.Strip(Launch(p, false, 1, 100, 34, "Route22"))
+	dark := ansi.Strip(Launch(p, false, 1, 100, 34, "Route22"))
+	if !strings.Contains(dark, "▀") || strings.Contains(dark, "╚══██╔══╝") {
+		t.Fatalf("on a dark terminal the first frame should paint the road alone:\n%s", dark)
+	}
+	first := ansi.Strip(Launch(p, true, 1, 100, 34, "Route22"))
 	if !strings.ContainsAny(first, "╱╲") || !strings.Contains(first, "┃") || !strings.Contains(first, "███") ||
 		strings.Contains(first, "╚══██╔══╝") {
-		t.Fatalf("the first frame should show the road, its dashes and the sun alone:\n%s", first)
+		t.Fatalf("on a light terminal the first frame should draw the road, its dashes and the sun alone:\n%s", first)
 	}
 	last := ansi.Strip(Launch(p, false, LaunchFrames, 100, 34, "Route22"))
-	if strings.ContainsAny(last, roadGlyphs) {
+	if strings.ContainsAny(last, roadGlyphs+"▀▄") || strings.ContainsAny(ansi.Strip(Launch(p, true, LaunchFrames, 100, 34, "Route22")), roadGlyphs) {
 		t.Fatalf("the road should have faded out by the last frame:\n%s", last)
 	}
 	if !strings.Contains(last, "╚══██╔══╝") || !strings.Contains(last, "Connect. Browse. Tunnel.") {
