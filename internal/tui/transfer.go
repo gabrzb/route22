@@ -6,7 +6,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/tui/components"
@@ -120,12 +119,17 @@ func (m *Model) cancelTransfer(t *tab) tea.Cmd {
 		}})
 }
 
-// transferLayer shows the current tab's transfer over the bottom right of the
-// workspace once it has run for transferDelay, in place of its notice.
-func (m *Model) transferLayer(l layout, now time.Time) *lipgloss.Layer {
+// transferShown says whether the tab's transfer has run for transferDelay, so
+// its progress shows as a toast in place of its notice.
+func (m *Model) transferShown(t *tab, now time.Time) bool {
+	return t.transfer != nil && now.Sub(t.transfer.started) >= transferDelay
+}
+
+// transferToast draws the current tab's transfer, if it shows.
+func (m *Model) transferToast(textWidth int, now time.Time) string {
 	t := m.current()
-	if t == nil || t.transfer == nil || now.Sub(t.transfer.started) < transferDelay || m.settingsNotice.visible(now) {
-		return nil
+	if t == nil || !m.transferShown(t, now) {
+		return ""
 	}
 	tr := t.transfer
 	status := components.TransferStatus{
@@ -137,6 +141,5 @@ func (m *Model) transferLayer(l layout, now time.Time) *lipgloss.Layer {
 		Elapsed:  now.Sub(tr.started),
 		Waiting:  len(t.queue),
 	}
-	area := m.toastArea(l)
-	return placeToast(area, components.TransferToast(m.colors(), status, min(transferToastWidth, toastTextWidth(area))))
+	return components.TransferToast(m.colors(), status, min(transferToastWidth, textWidth))
 }

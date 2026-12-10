@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -13,6 +14,7 @@ type notice struct {
 	text    string
 	failed  bool
 	expires time.Time
+	shown   time.Time // orders the stacked toasts, the oldest on top
 }
 
 func newNotice(text string, err error) notice {
@@ -22,7 +24,7 @@ func newNotice(text string, err error) notice {
 	if text == "" {
 		return notice{}
 	}
-	return notice{text: text, failed: err != nil, expires: time.Now().Add(noticeDuration)}
+	return notice{text: text, failed: err != nil, expires: time.Now().Add(noticeDuration), shown: time.Now()}
 }
 
 func (n notice) visible(now time.Time) bool {
@@ -44,33 +46,69 @@ func (m *Model) reportSettings(err error) {
 	}
 }
 
-func (m *Model) footerNotice(now time.Time) notice {
+// sourceNotices are the notices their sources hold now: the app's, the Local
+// pane's while it has focus and the current tab's.
+func (m *Model) sourceNotices(now time.Time) []notice {
+	var list []notice
 	if m.settingsNotice.visible(now) {
-		return m.settingsNotice
+		list = append(list, m.settingsNotice)
 	}
 	if m.browsing() && m.focus == localPane {
 		if m.local.busy {
-			return notice{text: m.activityIcon() + " Reading local files"}
-		}
-		if m.local.notice.visible(now) {
-			return m.local.notice
+			list = append(list, notice{text: m.activityIcon() + " Reading local files"})
+		} else if m.local.notice.visible(now) {
+			list = append(list, m.local.notice)
 		}
 	}
 	if t := m.current(); t != nil && t.notice.visible(now) {
 		n := t.notice
 		if (t.busy || t.openingShell()) && n.expires.IsZero() {
+			// The progress toast takes the place of a transfer's own notice.
+			if m.transferShown(t, now) {
+				return list
+			}
 			n.text = m.activityIcon() + " " + n.text
 		}
-		return n
+		list = append(list, n)
 	}
-	return notice{}
+	return list
+}
+
+// keepNotices remembers the expiring notices shown now, so one its source
+// replaces still shows until it expires instead of vanishing.
+func (m *Model) keepNotices(now time.Time) {
+	var kept []notice
+	for _, n := range append(m.toasts, m.sourceNotices(now)...) {
+		if !n.expires.IsZero() && n.visible(now) && !slices.Contains(kept, n) {
+			kept = append(kept, n)
+		}
+	}
+	m.toasts = kept
+}
+
+// footerNotices are the notices to show, the oldest first.
+func (m *Model) footerNotices(now time.Time) []notice {
+	var list []notice
+	for _, n := range append(m.toasts, m.sourceNotices(now)...) {
+		if n.visible(now) && !slices.Contains(list, n) {
+			list = append(list, n)
+		}
+	}
+	slices.SortStableFunc(list, func(a, b notice) int { return a.shown.Compare(b.shown) })
+	return list
 }
 
 type noticeElapsed struct{}
 
 func (m *Model) noticeTimer() tea.Cmd {
 	now := time.Now()
-	deadline := m.footerNotice(now).expires
+	m.keepNotices(now)
+	var deadline time.Time
+	for _, n := range m.toasts {
+		if deadline.IsZero() || n.expires.Before(deadline) {
+			deadline = n.expires
+		}
+	}
 	if deadline.Equal(m.noticeDeadline) {
 		return nil
 	}

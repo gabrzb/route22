@@ -70,6 +70,7 @@ type Model struct {
 	secrets        secretStore // nil disables saved passwords
 	showProfiles   bool
 	settingsNotice notice
+	toasts         []notice // expiring notices shown, kept until they expire
 	noticeDeadline time.Time
 	ctx            context.Context
 	tabs           []*tab
