@@ -19,7 +19,7 @@ Everything Route22 does, section by section. For a quick tour, start with the [R
 
 ## The screen
 
-The sidebar on the left lists your sessions; the main pane shows the selected one. `●` marks a connected session, `◌` one connecting and `○` one disconnected; `⇢` means a tunnel is open. Click a session or use `↑` `↓`, and `←` `→` to move between the sidebar and the session's actions.
+The sidebar on the left lists your sessions; the main pane shows the selected one. `●` marks a connected session, `◌` one connecting and `○` one disconnected; `⇢` means a tunnel is open. Click a session or use `↑` `↓` (or `j` `k`; `PgUp` `PgDn` `Home` `End` jump in any list), and `←` `→` to move between the sidebar and the session's actions.
 
 The footer always shows the shortcuts for where you are, with a **Help** button at the end. Notices appear as toasts in the bottom-right corner and fade after three seconds, except while work is running. Several stack up, the newest at the bottom. A stronger border marks the focused pane.
 
@@ -103,7 +103,7 @@ Inside a terminal, every key goes to the remote program except `Ctrl+]`, which s
 | `Ctrl+]` `n` / `p` (or `→` / `←`) | Next / previous terminal |
 | `Ctrl+]` `1`…`9` | Go to a terminal by number |
 | `Ctrl+]` `x` | Close the terminal, after confirming |
-| `Ctrl+]` `[` | Scroll back with `↑ ↓ PgUp PgDn Home`; `Esc` returns |
+| `Ctrl+]` `[` | Scroll back with `↑ ↓ PgUp PgDn Home`; `End` or `Esc` returns |
 | `Ctrl+]` `/` | Search the history; `n` / `N` go to older / newer matches |
 | `Ctrl+]` `s` | Snippets: `Enter` runs one, `Tab` types it, `Ctrl+N` new, `Ctrl+E` edit, `Delete` |
 | `Ctrl+]` `l` | Start or stop logging to a file |
@@ -205,7 +205,7 @@ With a **Lock password**, Route22 asks for it when it opens and after `Ctrl+L` (
 | `e` | Edit it, or a copy of a built-in one |
 | `r` / `Delete` | Rename / delete one of your themes |
 
-The editor lists every color by group, with a swatch and its value or the color it inherits from. `Enter` changes a color, with one value for dark terminals and optionally another for light ones; `Backspace` makes it inherit again. Colors below 3:1 against your terminal's background show a warning. Changes preview at once; `s` saves and `Esc` leaves, asking first about unsaved changes.
+The editor lists every color by group, with a swatch and its value or the color it inherits from. `Enter` changes a color, with one value for dark terminals and optionally another for light ones; `Backspace` or `Delete` makes it inherit again. Colors below 3:1 against your terminal's background show a warning. Changes preview at once; `s` saves and `Esc` leaves, asking first about unsaved changes.
 
 Your own themes are TOML files in `route22/themes/`, next to the settings, and may also be written by hand. A color left out inherits, so a theme can be as short as a name and an accent. Values are `#RRGGBB`, `#RGB`, an ANSI index from 0 to 255 (0 to 15 follow your terminal's palette) or `default`; `{ dark = "...", light = "..." }` picks one per background. Files that fail to load are listed in the manager.
 

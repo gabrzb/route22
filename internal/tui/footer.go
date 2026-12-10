@@ -75,7 +75,7 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Run"), components.Shortcut("←", "Connections")}, "?"
 	case m.browsing() && m.focus == localPane:
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Open"), components.Shortcut("F5", "Upload"), parentFolder,
-			nextPane, components.Shortcut("r", "Refresh")}, "?"
+			nextPane, components.Shortcut("Space", "Mark"), components.Shortcut("r", "Refresh")}, "?"
 	case m.browsing() && m.focus == remotePane:
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Open"), components.Shortcut("F5", "Download"), parentFolder,
 			nextPane, components.Shortcut("Space", "Mark"), components.Shortcut("F2", "Rename"), components.Shortcut("Delete", "Delete")}, "?"

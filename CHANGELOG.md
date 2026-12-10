@@ -11,6 +11,9 @@ of this file as the GitHub release notes.
 
 - Notices stack in the bottom-right corner, the newest at the bottom, instead
   of hiding one another; the transfer progress stacks with them.
+- The help lists the shortcuts it was missing: `Ctrl+C`, `PgUp` `PgDn` `Home`
+  `End`, `j` `k`, `Backspace` for the parent folder, `Tab` in snippets and more.
+  The Local pane's footer shows `Space` to mark.
 
 ## [0.2.1] - 2026-12-08
 
