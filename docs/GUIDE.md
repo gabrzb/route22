@@ -21,7 +21,7 @@ Everything Route22 does, section by section. For a quick tour, start with the [R
 
 The sidebar on the left lists your sessions; the main pane shows the selected one. `●` marks a connected session, `◌` one connecting and `○` one disconnected; `⇢` means a tunnel is open. Click a session or use `↑` `↓`, and `←` `→` to move between the sidebar and the session's actions.
 
-The footer always shows the shortcuts for where you are, with a **Help** button at the end. Notices appear as toasts in the bottom-right corner and fade after three seconds, except while work is running. A stronger border marks the focused pane.
+The footer always shows the shortcuts for where you are, with a **Help** button at the end. Notices appear as toasts in the bottom-right corner and fade after three seconds, except while work is running. Several stack up, the newest at the bottom. A stronger border marks the focused pane.
 
 Dialogs open over the screen:
 

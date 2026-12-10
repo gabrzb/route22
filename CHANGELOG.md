@@ -7,6 +7,11 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- Notices stack in the bottom-right corner, the newest at the bottom, instead
+  of hiding one another; the transfer progress stacks with them.
+
 ## [0.2.1] - 2026-12-08
 
 ### Changed

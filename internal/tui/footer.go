@@ -2,6 +2,8 @@ package tui
 
 import (
 	"image"
+	"slices"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/key"
@@ -125,15 +127,36 @@ func (m *Model) footerHelpClicked(mouse tea.Mouse) bool {
 	return mouse.X >= start && mouse.X < end
 }
 
-// noticeLayer shows the current notice as a toast over the bottom right of the
-// workspace, so no rows stay reserved for it while nothing is reported.
-func (m *Model) noticeLayer(l layout) *lipgloss.Layer {
-	n := m.footerNotice(time.Now())
-	if n.text == "" {
+// toastLayer stacks the notices and the transfer's progress over the bottom
+// right of the workspace, the newest at the bottom, so no rows stay reserved
+// for them while nothing is reported.
+func (m *Model) toastLayer(l layout, now time.Time) *lipgloss.Layer {
+	area := m.toastArea(l)
+	width := toastTextWidth(area)
+	type toast struct {
+		shown time.Time
+		view  string
+	}
+	var toasts []toast
+	for _, n := range m.footerNotices(now) {
+		toasts = append(toasts, toast{n.shown, components.Toast(m.colors(), n.text, n.failed, width)})
+	}
+	if view := m.transferToast(width, now); view != "" {
+		toasts = append(toasts, toast{m.current().transfer.started, view})
+	}
+	slices.SortStableFunc(toasts, func(a, b toast) int { return a.shown.Compare(b.shown) })
+	views := make([]string, len(toasts))
+	for i, t := range toasts {
+		views[i] = t.view
+	}
+	// The oldest give way when the stack outgrows the pane.
+	for len(views) > 1 && lipgloss.Height(strings.Join(views, "\n")) > area.Dy()-3 {
+		views = views[1:]
+	}
+	if len(views) == 0 {
 		return nil
 	}
-	area := m.toastArea(l)
-	return placeToast(area, components.Toast(m.colors(), n.text, n.failed, toastTextWidth(area)))
+	return placeToast(area, lipgloss.JoinVertical(lipgloss.Right, views...))
 }
 
 // toastArea is the pane toasts sit over: Remote while browsing files, so they
