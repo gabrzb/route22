@@ -135,8 +135,11 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 }
 
 func (m *Model) Init() tea.Cmd {
-	m.launchFrame = 1
-	cmds := []tea.Cmd{nextLaunchFrame()}
+	var cmds []tea.Cmd
+	if !m.prefs.noLaunch {
+		m.launchFrame = 1
+		cmds = append(cmds, nextLaunchFrame())
+	}
 	if m.currentTheme().FollowsBackground() {
 		cmds = append(cmds, tea.RequestBackgroundColor)
 	}

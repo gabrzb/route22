@@ -19,6 +19,8 @@ type preferences struct {
 	reconnect bool          // reconnect by itself when a connection drops
 	keepalive time.Duration // overrides ServerAliveInterval when not 0; negative turns it off
 	history   int           // rows each terminal keeps after they scroll off
+	// noLaunch skips the launch animation; its zero value shows it.
+	noLaunch bool
 }
 
 var defaultPreferences = preferences{reconnect: true, history: terminal.HistoryLimit}
@@ -33,7 +35,7 @@ const (
 func loadPreferences(store *settings.Store) (preferences, error) {
 	p := defaultPreferences
 	values := map[string]string{}
-	for _, key := range []string{"reconnect", "keepalive", "history"} {
+	for _, key := range []string{"reconnect", "keepalive", "history", "launch"} {
 		value, err := store.Setting(key)
 		if err != nil {
 			return p, err
@@ -43,6 +45,7 @@ func loadPreferences(store *settings.Store) (preferences, error) {
 	if v := values["reconnect"]; v != "" {
 		p.reconnect = v == "1"
 	}
+	p.noLaunch = values["launch"] == "0"
 	if keepalive, err := parseKeepalive(values["keepalive"]); err == nil {
 		p.keepalive = keepalive
 	}
@@ -53,12 +56,15 @@ func loadPreferences(store *settings.Store) (preferences, error) {
 }
 
 func (p preferences) save(store *settings.Store) error {
-	reconnect := "0"
-	if p.reconnect {
-		reconnect = "1"
+	flag := func(on bool) string {
+		if on {
+			return "1"
+		}
+		return "0"
 	}
 	return errors.Join(
-		store.SaveSetting("reconnect", reconnect),
+		store.SaveSetting("reconnect", flag(p.reconnect)),
+		store.SaveSetting("launch", flag(!p.noLaunch)),
 		store.SaveSetting("keepalive", keepaliveField(p.keepalive)),
 		store.SaveSetting("history", strconv.Itoa(p.history)),
 	)
@@ -99,6 +105,7 @@ func (m *Model) preferencesForm() tea.Cmd {
 			form.Input("Terminal history", strconv.Itoa(p.history), false).WithPlaceholder("Rows, 100 to 100000"),
 			form.Input("Keepalive (seconds)", keepaliveField(p.keepalive), false).WithPlaceholder("~/.ssh/config or 15; 0 turns it off"),
 			form.Checkbox("Reconnect automatically", p.reconnect),
+			form.Checkbox("Show the launch animation", !p.noLaunch),
 			form.Input("Lock password", "", true).WithPlaceholder(lockPlaceholder(m.lockHash)),
 			form.Checkbox("Remove the lock password", false),
 		},
@@ -111,15 +118,15 @@ func (m *Model) preferencesForm() tea.Cmd {
 			if err != nil {
 				return nil, err
 			}
-			next := preferences{history: rows, keepalive: keepalive, reconnect: values[2] != ""}
+			next := preferences{history: rows, keepalive: keepalive, reconnect: values[2] != "", noLaunch: values[3] == ""}
 			lockHash := m.lockHash
 			switch {
-			case values[4] != "":
+			case values[5] != "":
 				lockHash = ""
-			case values[3] != "" && len([]rune(values[3])) < 4:
+			case values[4] != "" && len([]rune(values[4])) < 4:
 				return nil, errors.New("the lock password needs at least 4 characters")
-			case values[3] != "":
-				lockHash = lockpass.Hash(values[3])
+			case values[4] != "":
+				lockHash = lockpass.Hash(values[4])
 			}
 			if m.store != nil {
 				if err := errors.Join(next.save(m.store), m.store.SaveSetting(lockSetting, lockHash)); err != nil {
