@@ -15,8 +15,8 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 		start := time.Now()
 		cmd := m.Init()
 		opening := m.View().Content
-		if strings.Contains(opening, "Connections") || strings.Contains(ansi.Strip(opening), "██") {
-			t.Fatal("the opening should start with the city, before the logo and the session workspace")
+		if strings.Contains(opening, "Connections") || strings.Contains(ansi.Strip(opening), "╚══██╔══╝") {
+			t.Fatal("the opening should start with the road, before the logo and the session workspace")
 		}
 
 		lastFrame := ""

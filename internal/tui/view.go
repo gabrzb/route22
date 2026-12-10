@@ -28,7 +28,7 @@ func (m *Model) View() tea.View {
 		return terminalView(m.lockView(), false)
 	}
 	if m.launchFrame != 0 {
-		return terminalView(components.Launch(m.colors(), m.launchFrame, m.width, m.height, AppName), false)
+		return terminalView(components.Launch(m.colors(), m.lightTerminal, m.launchFrame, m.width, m.height, AppName), false)
 	}
 	p := m.colors()
 	if !m.fitsTerminal() {

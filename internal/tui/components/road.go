@@ -1,19 +1,20 @@
 package components
 
-import (
-	"math"
-	"math/rand/v2"
-)
+import "math"
 
 // What a canvas cell holds; the launch animation picks a style for each kind.
 const (
 	kindEmpty uint8 = iota
 	kindStar
-	kindStreet
-	kindTower      // edges in the logo's color
-	kindTowerOther // edges in the second color, for some towers
+	kindSky
+	kindSun
+	kindMesa
+	kindGrid
+	kindRoadEdge
+	kindRoadLine
 	kindCar
 	kindTaillight
+	kindDust
 	kindNoiseFaint
 	kindNoise
 	kindMark
@@ -22,7 +23,8 @@ const (
 	kindTagline
 )
 
-// depthLevels is how many steps of brightness a tower edge has, by distance.
+// depthLevels is how many steps of color a kind has: by distance for the grid,
+// by height for the sky and the sun.
 const depthLevels = 10
 
 type cell struct {
@@ -112,7 +114,7 @@ func (c *canvas) line(a, b point, r rune, kind uint8, level int, bias float64) {
 	}
 }
 
-// triangle fills a triangle with blanks, so a tower hides what is behind it.
+// triangle fills a triangle with blanks, so a box hides what is behind it.
 func (c *canvas) triangle(a, b, d point) {
 	area := (b[0]-a[0])*(d[1]-a[1]) - (b[1]-a[1])*(d[0]-a[0])
 	if math.Abs(area) < 1e-6 {
@@ -153,51 +155,30 @@ func slopeChar(dx, dy float64) rune {
 	}
 }
 
-type tower struct {
-	x, z, w, d, h float64
-	other         bool
+// mesa is a flat-topped butte on the horizon, w wide at its foot and top
+// wide on top. It keeps its place in view space, so it stays far off while
+// the road runs under the camera.
+type mesa struct{ x, z, w, top, h float64 }
+
+var mesas = []mesa{
+	{-36, 46, 22, 13, 13}, {-17, 40, 10, 6, 18}, {19, 44, 14, 8, 15}, {38, 38, 18, 13, 9},
 }
-
-const (
-	blockLength = 7.0
-	blocks      = 24
-	stripLength = blockLength * blocks // the city repeats after this distance
-	farthest    = 95.0
-)
-
-// towers line both sides of the avenue, three rows deep, the same on every
-// run so the flight always looks alike.
-var towers = func() []tower {
-	r := rand.New(rand.NewPCG(22, 22))
-	var list []tower
-	for j := range blocks {
-		for _, side := range []float64{-1, 1} {
-			for row := range 3 {
-				w, d := 2+r.Float64()*2.2, 2.4+r.Float64()*2.8
-				h := 6 + r.Float64()*16
-				if row == 0 {
-					h = 3 + r.Float64()*9
-				}
-				list = append(list, tower{
-					x: side * (5 + float64(row)*6.5 + r.Float64()*1.5),
-					z: float64(j)*blockLength + r.Float64()*2,
-					w: w, d: d, h: h,
-					other: r.Float64() < 0.3,
-				})
-			}
-		}
-	}
-	return list
-}()
 
 var (
 	boxFaces = [][4]int{{0, 1, 2, 3}, {4, 5, 6, 7}, {0, 1, 5, 4}, {3, 2, 6, 7}, {1, 2, 6, 5}, {0, 3, 7, 4}}
 	boxEdges = [][2]int{{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}}
 )
 
-// drawCity draws the city t seconds into a night flight down its avenue.
+// roadHalf is half the road's width; the grid stays off it.
+const roadHalf = 3.5
+
+// gridLevel is how bright the grid is z away: brightest near the camera.
+func gridLevel(z float64) int { return max(0, min(depthLevels-1, int(depthLevels-z/5))) }
+
+// drawRoad draws a desert road at dusk t seconds into a drive down it: a
+// striped sun setting behind mesas, the ground a neon grid.
 // View space has x to the right, y up and z away from the camera.
-func drawCity(c *canvas, t float64) {
+func drawRoad(c *canvas, t float64) {
 	camZ := t * 8
 	camX, camY := 0.8*math.Sin(t*0.3), 3.2+0.6*math.Sin(t*0.4)
 	tilt := 0.04 * math.Sin(t*0.3) // the camera banks a little as it sways
@@ -208,20 +189,42 @@ func drawCity(c *canvas, t float64) {
 		return point{float64(c.w)/2 + x/z*focal, horizon - y/z*focal*0.5, 1 / z}
 	}
 
-	// Stars sit behind everything.
-	for y := 0; y < int(horizon)-1; y++ {
+	// The sky glows toward the horizon; stars show where it is dark.
+	for y := 0; y < int(horizon); y++ {
+		f := float64(y+1) / horizon
+		level := int(f * (depthLevels - 1))
 		for x := range c.w {
-			switch scramble(x, y, 99) % 97 {
-			case 0:
+			if float64(scramble(x, y, 7)%100) < math.Pow(f, 4)*100 {
+				c.plot(x, y, 1e-9, '░', kindSky, level)
+			} else if scramble(x, y, 99)%61 == 0 {
 				c.plot(x, y, 1e-9, '·', kindStar, 0)
-			case 1:
-				c.plot(x, y, 1e-9, '.', kindStar, 0)
 			}
 		}
 	}
 
-	// The street's grid lies under the towers.
-	const street = 1e-3
+	// The sun sits on the horizon, cut by stripes that widen as it sinks.
+	radius := horizon * 0.8 // in rows; a cell is twice as tall as wide
+	for y := int(horizon - radius); y < int(horizon); y++ {
+		dy := (horizon - float64(y)) / radius // 1 at the top, 0 at the horizon
+		r := '█'
+		if dy < 0.6 && int(horizon-float64(y))%2 == 1 {
+			r = '▀' // a thin stripe
+			if dy < 0.35 {
+				continue // a wide one
+			}
+		}
+		half := radius * 2 * math.Sqrt(max(0, 1-dy*dy))
+		for x := int(float64(c.w)/2 - half); x < int(float64(c.w)/2+half); x++ {
+			c.plot(x, y, 2e-9, r, kindSun, int((1-dy)*(depthLevels-1)))
+		}
+	}
+
+	for _, m := range mesas {
+		drawMesa(c, project, m.x-camX, -camY, m)
+	}
+
+	// The grid lies on the ground on both sides of the road.
+	const ground = 1e-3
 	// Far off the crossing lines crowd into a solid band, so one is drawn
 	// only a few rows past the last.
 	lastRow := math.Inf(1)
@@ -230,56 +233,42 @@ func drawCity(c *canvas, t float64) {
 		if z < 0.6 {
 			continue
 		}
-		a, b := project(-60-camX, -camY, z), project(60-camX, -camY, z)
-		if lastRow-(a[1]+b[1])/2 < 2.5 {
+		a, b := project(-60-camX, -camY, z), project(-roadHalf-camX, -camY, z)
+		d, e := project(roadHalf-camX, -camY, z), project(60-camX, -camY, z)
+		if lastRow-(a[1]+e[1])/2 < 2.5 {
 			continue
 		}
-		lastRow = (a[1] + b[1]) / 2
-		c.line(a, b, '─', kindStreet, 0, street)
+		lastRow = (a[1] + e[1]) / 2
+		c.line(a, b, '─', kindGrid, gridLevel(z), ground)
+		c.line(d, e, '─', kindGrid, gridLevel(z), ground)
 	}
-	for lane := -36.0; lane <= 36; lane += 4 {
-		a, b := project(lane-camX, -camY, 0.8), project(lane-camX, -camY, 90)
-		r := slopeChar(b[0]-a[0], b[1]-a[1])
-		if lane == 0 {
-			r = '┊'
+	// Lines along the road are drawn in pieces, each as bright as its distance.
+	pieces := []float64{0.8, 2, 4, 8, 16, 32, 90}
+	along := func(x float64, r rune, kind uint8, level func(float64) int) {
+		for i := range len(pieces) - 1 {
+			a, b := project(x-camX, -camY, pieces[i]), project(x-camX, -camY, pieces[i+1])
+			if r == 0 {
+				r = slopeChar(b[0]-a[0], b[1]-a[1])
+			}
+			c.line(a, b, r, kind, level(pieces[i]), ground)
 		}
-		c.line(a, b, r, kindStreet, 0, street)
 	}
-
-	// A tower shows only while its inner wall stays clear of the screen's
-	// middle, so the far end of the avenue stays open; it brightens from
-	// nothing as it comes into view.
-	const corridor = 0.25 // half the open middle, in units of focal
-	for _, tw := range towers {
-		z := math.Mod(math.Mod(tw.z-camZ, stripLength)+stripLength, stripLength)
-		inner := math.Abs(tw.x-camX) - tw.w/2
-		visibleFrom := min(farthest, inner/corridor)
-		if z < 1.2 || z > visibleFrom {
+	for lane := 6.0; lane <= 36; lane += 4 {
+		along(-lane, 0, kindGrid, gridLevel)
+		along(lane, 0, kindGrid, gridLevel)
+	}
+	edge := func(float64) int { return 0 }
+	along(-roadHalf, 0, kindRoadEdge, edge)
+	along(roadHalf, 0, kindRoadEdge, edge)
+	// The dashes down the middle run toward the camera.
+	for k := range 30 {
+		z := math.Ceil(camZ/5)*5 + float64(k)*5 - camZ
+		if z < 0.8 {
 			continue
 		}
-		kind := kindTower
-		if tw.other {
-			kind = kindTowerOther
-		}
-		level := min(depthLevels-1, int(depthLevels-z/9), int((visibleFrom-z)/1.5))
-		// A tower coming into view rises out of the street, easing to a stop,
-		// while its edges fill in from scattered dots.
-		grown := min(1, (visibleFrom-z)/12)
-		height := tw.h * max(0.05, 1-math.Pow(1-grown, 3))
-		c.density = min(1, 0.2+grown*1.6)
-		x0, y0 := tw.x-camX-tw.w/2, -camY
-		drawBox(c, project, x0, x0+tw.w, y0, height-camY, z, z+tw.d, kind, max(0, level))
-		// Floors, on the side that faces the avenue.
-		side := x0 + tw.w
-		if tw.x > 0 {
-			side = x0
-		}
-		for fy := 2.5; fy < height-0.5; fy += 2.5 {
-			c.line(project(side, fy-camY, z), project(side, fy-camY, z+tw.d), '·', kind, max(0, level-3), 1.008)
-		}
+		c.line(project(-camX, -camY, z), project(-camX, -camY, z+2), '┃', kindRoadLine, 0, ground*2)
 	}
 
-	c.density = 1
 	drawCar(c, project, t, -camX, -camY)
 }
 
@@ -299,15 +288,40 @@ func drawBox(c *canvas, project func(x, y, z float64) point, x0, x1, y0, y1, z0,
 	}
 }
 
+// drawMesa draws a mesa's outline, hiding what lies behind it, with a ledge
+// a third of the way down its face.
+func drawMesa(c *canvas, project func(x, y, z float64) point, x, y float64, m mesa) {
+	a, b := project(x-m.w/2, y, m.z), project(x+m.w/2, y, m.z)
+	d, e := project(x+m.top/2, y+m.h, m.z), project(x-m.top/2, y+m.h, m.z)
+	c.triangle(a, b, d)
+	c.triangle(a, d, e)
+	for _, edge := range [][2]point{{a, e}, {e, d}, {d, b}} {
+		c.line(edge[0], edge[1], slopeChar(edge[1][0]-edge[0][0], edge[1][1]-edge[0][1]), kindMesa, 0, 1.015)
+	}
+	ledge := y + m.h*0.65
+	inset := (m.w - m.top) / 2 * 0.65
+	c.line(project(x-m.w/2+inset, ledge, m.z), project(x+m.w/2-inset, ledge, m.z), '·', kindMesa, 0, 1.015)
+}
+
 // drawCar draws a car driving ahead of the camera down the middle of the
-// avenue, whose ground is at y; x is the avenue's middle.
+// road, whose ground is at y, kicking up dust; x is the road's middle.
 func drawCar(c *canvas, project func(x, y, z float64) point, t, x, y float64) {
 	const z = 4.5
-	y += 0.25 + 0.03*math.Sin(t*11) // a little bounce on the road
-	drawBox(c, project, x-1, x+1, y, y+0.6, z, z+3.8, kindCar, 0)
-	drawBox(c, project, x-0.8, x+0.8, y+0.6, y+1.05, z+0.9, z+2.6, kindCar, 0)
+	bounce := 0.25 + 0.03*math.Sin(t*11) // a little bounce on the road
+	drawBox(c, project, x-1, x+1, y+bounce, y+bounce+0.6, z, z+3.8, kindCar, 0)
+	drawBox(c, project, x-0.8, x+0.8, y+bounce+0.6, y+bounce+1.05, z+0.9, z+2.6, kindCar, 0)
 	for _, side := range []float64{-0.75, 0.75} {
-		p := project(x+side, y+0.4, z)
+		p := project(x+side, y+bounce+0.4, z)
 		c.plot(int(p[0]), int(p[1]), p[2]*1.05, '▪', kindTaillight, 0)
+	}
+	// Dust swirls behind the wheels, thinning as it trails off.
+	frame := int(t * 20)
+	for i := range 14 {
+		dz := 0.3 + float64(i%7)*0.25
+		dx := (float64(scramble(i, frame/2, 11)%100)/100 - 0.5) * (1.6 + dz)
+		p := project(x+dx, y+0.15+dz*0.15, z-dz)
+		if scramble(i, frame, 13)%3 != 0 {
+			c.plot(int(p[0]), int(p[1]), p[2]*0.5, '░', kindDust, 0)
+		}
 	}
 }

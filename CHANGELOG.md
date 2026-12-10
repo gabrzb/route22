@@ -7,6 +7,12 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The launch animation drives down a desert road at dusk instead of a city:
+  a neon grid, mesas and a striped setting sun, in synthwave colors on dark
+  terminals and the theme's on light ones.
+
 ## [0.2.1] - 2026-12-08
 
 ### Changed
