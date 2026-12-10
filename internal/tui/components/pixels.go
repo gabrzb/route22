@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"math"
 	"strings"
+
+	"charm.land/lipgloss/v2"
 )
 
 // The road on dark terminals is painted in pixels: each cell shows two, the
@@ -164,7 +166,7 @@ func toRGB(c color.Color) *rgb {
 	if c == nil {
 		return nil
 	}
-	if _, isNo := c.(interface{ IsNoColor() bool }); isNo {
+	if _, none := c.(lipgloss.NoColor); none {
 		return nil
 	}
 	r, g, b, _ := c.RGBA()

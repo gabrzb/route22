@@ -6,6 +6,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -13,7 +14,17 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := &Model{width: 80, height: 24}
 		start := time.Now()
-		cmd := m.Init()
+		// Init also asks for the background; follow only the animation.
+		var first tea.Msg
+		batch, _ := m.Init()().(tea.BatchMsg)
+		for _, c := range batch {
+			if c != nil {
+				if msg, frame := c().(launchTick); frame {
+					first = msg
+				}
+			}
+		}
+		cmd := func() tea.Msg { return first }
 		opening := m.View().Content
 		if strings.Contains(opening, "Connections") || strings.Contains(ansi.Strip(opening), "╚══██╔══╝") {
 			t.Fatal("the opening should start with the road, before the logo and the session workspace")
@@ -35,4 +46,19 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 			t.Fatal("the workspace should become visible when the animation finishes")
 		}
 	})
+}
+
+func TestLaunchAsksForTheBackgroundWithAnyTheme(t *testing.T) {
+	m := &Model{width: 80, height: 24}
+	if m.currentTheme().FollowsBackground() {
+		t.Fatal("the default theme should not follow the background, or this test checks nothing")
+	}
+	want := tea.RequestBackgroundColor()
+	batch, _ := m.Init()().(tea.BatchMsg)
+	for _, cmd := range batch {
+		if cmd != nil && cmd() == want {
+			return
+		}
+	}
+	t.Fatal("the launch should ask whether the terminal is light, to pick its look")
 }

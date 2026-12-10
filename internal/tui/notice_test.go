@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -46,4 +47,18 @@ func TestNoticesStackOldestOnTopAndExpireInTurn(t *testing.T) {
 			t.Fatal("the new notice should disappear after three seconds")
 		}
 	})
+}
+
+func TestNoticesThatOutgrowThePaneDropTheOldest(t *testing.T) {
+	m := &Model{width: 80, height: 24, tabs: []*tab{{}}}
+	now := time.Now()
+	for i := range 8 {
+		m.toasts = append(m.toasts, notice{text: fmt.Sprintf("notice %d", i), expires: now.Add(time.Minute),
+			shown: now.Add(time.Duration(i) * time.Millisecond)})
+	}
+	stack := ansi.Strip(m.toastLayer(m.layout(), now).GetContent())
+	if strings.Contains(stack, "notice 0") || !strings.Contains(stack, "notice 7") ||
+		strings.Index(stack, "notice 6") > strings.Index(stack, "notice 7") {
+		t.Fatalf("the newest should stay at the bottom and the oldest give way:\n%s", stack)
+	}
 }
