@@ -18,7 +18,7 @@ of this file as the GitHub release notes.
   a neon grid, mesas and a striped setting sun, in synthwave colors on dark
   terminals and the theme's on light ones. On dark terminals the road is
   painted in full-color pixels, two to a cell, and the logo takes the
-  sunset's colors too.
+  sunset's colors too. The car is a race car, with a rear wing and fat tires.
 
 ## [0.2.1] - 2026-12-08
 

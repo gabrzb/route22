@@ -144,52 +144,60 @@ func drawRoadPixels(p *pixels, t float64) {
 	drawCarPixels(p, project, t, -camX, -camY)
 }
 
-// drawCarPixels paints the car ahead of the camera, painter's style: faces
-// that look away first, the back last, then the dust in front of it.
+// drawCarPixels paints a race car ahead of the camera, as wide and tall as
+// a road car would be, painter's style: the farthest parts first, faces that
+// look away before the ones that face the camera, the dust last.
 func drawCarPixels(p *pixels, project func(x, y, z float64) [2]float64, t, x, y float64) {
 	const z = 4.5
-	y += 0.25 + 0.03*math.Sin(t*11)
+	y += 0.03 * math.Sin(t*11) // y is the ground, with a little bounce
 	box := func(x0, x1, y0, y1, z0, z1 float64, c rgb) {
-		at := func(x, y, z float64) [2]float64 { return project(x, y, z) }
+		x0, x1, y0, y1, z0, z1 = x+x0, x+x1, y+y0, y+y1, z+z0, z+z1
 		if x0 > 0 {
-			p.fillPoly([][2]float64{at(x0, y0, z0), at(x0, y1, z0), at(x0, y1, z1), at(x0, y0, z1)}, c.scale(0.6))
+			p.fillPoly([][2]float64{project(x0, y0, z0), project(x0, y1, z0), project(x0, y1, z1), project(x0, y0, z1)}, c.scale(0.6))
 		}
 		if x1 < 0 {
-			p.fillPoly([][2]float64{at(x1, y0, z0), at(x1, y1, z0), at(x1, y1, z1), at(x1, y0, z1)}, c.scale(0.6))
+			p.fillPoly([][2]float64{project(x1, y0, z0), project(x1, y1, z0), project(x1, y1, z1), project(x1, y0, z1)}, c.scale(0.6))
 		}
-		top := [][2]float64{at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1)}
+		top := [][2]float64{project(x0, y1, z0), project(x1, y1, z0), project(x1, y1, z1), project(x0, y1, z1)}
 		p.fillPoly(top, mix(c, gridNear, 0.25))
-		back := [][2]float64{at(x0, y0, z0), at(x1, y0, z0), at(x1, y1, z0), at(x0, y1, z0)}
+		back := [][2]float64{project(x0, y0, z0), project(x1, y0, z0), project(x1, y1, z0), project(x0, y1, z0)}
 		p.fillPoly(back, c)
 		p.line(back[3][0], back[3][1], back[2][0], back[2][1], mix(c, starWhite, 0.4), 1, 0)
 	}
-	// The tires, under the body's corners.
+	tire := hexRGB("#4a3a66") // lighter than the road, so the wheels stand out
 	for _, side := range []float64{-1, 1} {
-		box(x+side*0.95-0.25, x+side*0.95+0.25, y-0.25, y+0.15, z+0.2, z+1, glassDark)
+		box(side*0.82-0.14, side*0.82+0.14, 0, 0.4, 2.9, 3.5, tire) // front tires, narrower
 	}
-	box(x-1, x+1, y, y+0.6, z, z+3.8, carRed)
-	box(x-0.8, x+0.8, y+0.6, y+1.05, z+0.9, z+2.6, carRed.scale(0.85))
-	// The rear window.
-	win := func(x, y float64) [2]float64 { return project(x, y, z+0.9) }
-	p.fillPoly([][2]float64{win(x-0.6, y+0.68), win(x+0.6, y+0.68), win(x+0.6, y+0.98), win(x-0.6, y+0.98)}, glassDark)
-	// Taillights, with a glow.
+	box(-0.3, 0.3, 0.12, 0.3, 2.6, 4.1, carRed.scale(0.85))   // the nose
+	box(-0.62, 0.62, 0.1, 0.42, 0.1, 2.8, carRed)             // the body, low between the wheels
+	box(-0.28, 0.28, 0.42, 0.72, 0.4, 2.2, carRed.scale(0.9)) // the engine cover
+	box(-0.14, 0.14, 0.62, 0.86, 1.9, 2.25, starWhite)        // the driver's helmet
 	for _, side := range []float64{-1, 1} {
-		a, b := project(x+side*0.85, y+0.32, z), project(x+side*0.45, y+0.48, z)
-		lx0, lx1 := min(a[0], b[0]), max(a[0], b[0])
-		ly0, ly1 := min(a[1], b[1]), max(a[1], b[1])
+		box(side*0.8-0.2, side*0.8+0.2, 0, 0.55, 0.15, 1.0, tire)            // fat rear tires
+		box(side*0.3-0.03, side*0.3+0.03, 0.42, 0.88, 0.05, 0.25, glassDark) // the wing's posts
+		box(side*0.97-0.03, side*0.97+0.03, 0.72, 1.05, -0.1, 0.4, carRed)   // its end plates
+	}
+	box(-1, 1, 0.86, 1.05, -0.1, 0.4, mix(carRed, starWhite, 0.15)) // the rear wing
+	// Taillights at the corners and a rain light in the middle, with a glow.
+	lamp := func(x0, x1, y0, y1 float64) {
+		a, b := project(x+x0, y+y0, z+0.1), project(x+x1, y+y1, z+0.1)
+		lx0, lx1, ly0, ly1 := min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
 		for gy := int(ly0) - 2; gy <= int(ly1)+2; gy++ {
 			for gx := int(lx0) - 3; gx <= int(lx1)+3; gx++ {
-				p.blend(gx, gy, lightRed, 0.25)
+				p.blend(gx, gy, lightRed, 0.22)
 			}
 		}
 		p.fillPoly([][2]float64{{lx0, ly0}, {lx1, ly0}, {lx1, ly1}, {lx0, ly1}}, lightRed)
 	}
+	lamp(-0.58, -0.36, 0.2, 0.34)
+	lamp(0.36, 0.58, 0.2, 0.34)
+	lamp(-0.07, 0.07, 0.16, 0.3)
 
 	frame := int(t * 20)
 	for i := range 24 {
 		dz := 0.2 + float64(i%8)*0.15
 		spread := (float64(scramble(i, frame/2, 11)%100)/100 - 0.5) * (1.8 + dz)
-		q := project(x+spread, y-0.2+dz*0.12, z-dz)
+		q := project(x+spread, y+0.05+dz*0.12, z-dz)
 		if scramble(i, frame, 13)%3 == 0 {
 			continue
 		}
