@@ -9,6 +9,11 @@ of this file as the GitHub release notes.
 
 ### Changed
 
+- Notices stack in the bottom-right corner, the newest at the bottom, instead
+  of hiding one another; the transfer progress stacks with them.
+- The help lists the shortcuts it was missing: `Ctrl+C`, `PgUp` `PgDn` `Home`
+  `End`, `j` `k`, `Backspace` for the parent folder, `Tab` in snippets and more.
+  The Local pane's footer shows `Space` to mark.
 - The launch animation drives down a desert road at dusk instead of a city:
   a neon grid, mesas and a striped setting sun, in synthwave colors on dark
   terminals and the theme's on light ones.

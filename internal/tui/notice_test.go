@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func TestFooterNoticeExpiresWithoutHidingANewerNotice(t *testing.T) {
+func TestNoticesStackOldestOnTopAndExpireInTurn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		session := &tab{}
 		m := &Model{width: 80, height: 24, tabs: []*tab{session}}
@@ -17,25 +17,33 @@ func TestFooterNoticeExpiresWithoutHidingANewerNotice(t *testing.T) {
 		session.report("First action", nil)
 		_, firstTimer := m.Update(nil)
 		if firstTimer == nil || !strings.Contains(ansi.Strip(m.View().Content), "First action") {
-			t.Fatal("the first completed action should appear in the footer")
+			t.Fatal("the first completed action should appear")
 		}
 
 		time.Sleep(2 * time.Second)
 		session.report("New action", nil)
 		start := time.Now()
-		_, secondTimer := m.Update(nil)
-		if secondTimer == nil {
-			t.Fatal("a new alert should get its own timer")
+		time.Sleep(time.Millisecond)
+		m.settingsNotice = newNotice("App notice", nil)
+		m.Update(nil)
+		screen := ansi.Strip(m.View().Content)
+		first, second, third := strings.Index(screen, "First action"), strings.Index(screen, "New action"), strings.Index(screen, "App notice")
+		if first < 0 || second < 0 || third < 0 || !(first < second && second < third) {
+			t.Fatalf("the notices should stack, the newest at the bottom:\n%s", screen)
 		}
 
-		m.Update(firstTimer())
-		if !strings.Contains(ansi.Strip(m.View().Content), "New action") {
-			t.Fatal("an earlier timer hid the new alert")
+		_, secondTimer := m.Update(firstTimer())
+		screen = ansi.Strip(m.View().Content)
+		if strings.Contains(screen, "First action") || !strings.Contains(screen, "New action") {
+			t.Fatal("the first timer should hide only the first notice")
+		}
+		if secondTimer == nil {
+			t.Fatal("the newer notices should get their own timer")
 		}
 
 		m.Update(secondTimer())
 		if time.Since(start) != 3*time.Second || strings.Contains(ansi.Strip(m.View().Content), "New action") {
-			t.Fatal("the new alert should disappear after three seconds")
+			t.Fatal("the new notice should disappear after three seconds")
 		}
 	})
 }
