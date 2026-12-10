@@ -7,6 +7,10 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Show the launch animation** in the preferences turns the animation off.
+
 ### Changed
 
 - Notices stack in the bottom-right corner, the newest at the bottom, instead
