@@ -195,7 +195,7 @@ func drawCarPixels(p *pixels, project func(x, y, z float64) [2]float64, t, z, x,
 		lx0, lx1, ly0, ly1 := min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
 		for gy := int(ly0) - 2; gy <= int(ly1)+2; gy++ {
 			for gx := int(lx0) - 3; gx <= int(lx1)+3; gx++ {
-				p.blend(gx, gy, lightRed, 0.22)
+				p.blend(gx, gy, lightRed, 0.22*min(1, 10/z)) // the glow thins with distance
 			}
 		}
 		p.fillPoly([][2]float64{{lx0, ly0}, {lx1, ly0}, {lx1, ly1}, {lx0, ly1}}, lightRed)

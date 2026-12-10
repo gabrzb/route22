@@ -38,6 +38,12 @@ func TestLaunchFillsTheScreenOnEveryFrame(t *testing.T) {
 	}
 }
 
+func TestLaunchCarIsGoneBeforeTheSceneFades(t *testing.T) {
+	if _, _, ok := carPlace(float64(roadFrames-1) * LaunchInterval.Seconds()); ok {
+		t.Fatal("the car should reach the horizon before the scene fades")
+	}
+}
+
 func TestLaunchDrivesDownTheRoadThenShowsTheLogo(t *testing.T) {
 	p := theme.BuiltIn()[1].Palette(false)
 	if start := ansi.Strip(Launch(p, false, 1, 100, 34, "Route22")); strings.TrimSpace(start) != "" {

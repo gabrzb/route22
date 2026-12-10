@@ -287,9 +287,9 @@ func sunRise(t float64) float64 { return 1 - math.Pow(1-min(1, t/(2*revealTime))
 
 // carPlace is where the car is t seconds in: it overtakes the camera from the
 // right, slows into the middle of the road and holds there, then speeds off
-// toward the horizon. ok is false before it arrives.
+// toward the horizon. ok is false before it arrives and once it is gone.
 func carPlace(t float64) (z, x float64, ok bool) {
-	const arrive, settled, leave = 0.5, 1.4, 2.3
+	const arrive, settled, leave, gone = 0.5, 1.3, 1.9, 250
 	switch {
 	case t < arrive:
 		return 0, 0, false
@@ -300,7 +300,8 @@ func carPlace(t float64) (z, x float64, ok bool) {
 	case t < leave:
 		return 5.5 + 0.25*math.Sin((t-settled)*4), 0, true
 	}
-	return 5.5 + 90*(t-leave)*(t-leave), 0, true
+	z = 5.5 + 160*(t-leave)*(t-leave)
+	return z, 0, z < gone
 }
 
 // openAt says whether the point x, y of a w by h screen whose horizon is at
