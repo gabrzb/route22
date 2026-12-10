@@ -140,7 +140,9 @@ func (m *Model) Init() tea.Cmd {
 		m.launchFrame = 1
 		cmds = append(cmds, nextLaunchFrame())
 	}
-	if m.currentTheme().FollowsBackground() {
+	// The launch picks its look by the background too, even when the theme
+	// does not.
+	if m.currentTheme().FollowsBackground() || !m.prefs.noLaunch {
 		cmds = append(cmds, tea.RequestBackgroundColor)
 	}
 	if m.open != nil {
