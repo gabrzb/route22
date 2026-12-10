@@ -29,7 +29,7 @@ Dialogs open over the screen:
 - In forms, `Tab` and `Shift+Tab` move between fields and buttons, `↑` `↓` change fields, and `↓` on the last field reaches the submit button. `Enter` submits from a field.
 - Everything also takes clicks. **Cancel** and **No** are red in every theme.
 
-On launch you drive down a desert road at dusk, past mesas and under a striped setting sun, until it fades into the Route22 logo, for about 4.4 seconds; `Esc` skips it. On a dark terminal the road has its own neon colors; on a light one it takes the theme's.
+On launch you drive down a desert road at dusk, past mesas and under a striped setting sun, until it fades into the Route22 logo, for about 4.4 seconds; `Esc` skips it. On a dark terminal it is painted in full color, the one moment Route22 paints the terminal's background; on a light one it is drawn in lines, in the theme's colors.
 
 ## Sessions and saved servers
 
