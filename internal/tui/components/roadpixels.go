@@ -52,17 +52,18 @@ func drawRoadPixels(p *pixels, t float64) {
 		}
 	}
 
-	// The sun glows, then sets with stripes that widen toward the horizon.
+	// The sun rises and glows, cut by stripes that widen toward the horizon.
 	radius, cx := horizon*0.78, w/2
-	for y := int(horizon - radius*1.4); y < int(horizon); y++ {
+	cy := horizon + radius*(1-sunRise(t))
+	for y := int(cy - radius*1.4); y < int(horizon); y++ {
 		for x := int(cx - radius*1.4); x <= int(cx+radius*1.4); x++ {
-			dx, dy := float64(x)+0.5-cx, horizon-float64(y)-0.5
+			dx, dy := float64(x)+0.5-cx, cy-float64(y)-0.5
 			d := math.Hypot(dx, dy)
 			if d > radius {
 				p.blend(x, y, sunStops[2], 0.35*max(0, 1-(d-radius)/(radius*0.4)))
 				continue
 			}
-			v := dy / radius // 1 at the top, 0 at the horizon
+			v := dy / radius // 1 at the top, 0 at the middle
 			if v < 0.55 {
 				band := (0.55 - v) / 0.11
 				if band-math.Floor(band) < 0.2+0.1*math.Floor(band) {
@@ -141,14 +142,24 @@ func drawRoadPixels(p *pixels, t float64) {
 		p.blend(x, int(horizon)-1, neonPink, 0.15)
 	}
 
-	drawCarPixels(p, project, t, -camX, -camY)
+	if z, x, ok := carPlace(t); ok {
+		drawCarPixels(p, project, t, z, x-camX, -camY)
+	}
+	if progress := reveal(t); progress < 1 {
+		for y := range p.h {
+			for x := range p.w {
+				if !openAt(x, y, p.w, p.h, horizon, progress) {
+					p.px[y*p.w+x].set = false
+				}
+			}
+		}
+	}
 }
 
-// drawCarPixels paints a race car ahead of the camera, as wide and tall as
+// drawCarPixels paints a race car z ahead of the camera, as wide and tall as
 // a road car would be, painter's style: the farthest parts first, faces that
 // look away before the ones that face the camera, the dust last.
-func drawCarPixels(p *pixels, project func(x, y, z float64) [2]float64, t, x, y float64) {
-	const z = 4.5
+func drawCarPixels(p *pixels, project func(x, y, z float64) [2]float64, t, z, x, y float64) {
 	y += 0.03 * math.Sin(t*11) // y is the ground, with a little bounce
 	box := func(x0, x1, y0, y1, z0, z1 float64, c rgb) {
 		x0, x1, y0, y1, z0, z1 = x+x0, x+x1, y+y0, y+y1, z+z0, z+z1

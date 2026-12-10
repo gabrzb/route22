@@ -24,8 +24,8 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 			lastFrame = m.View().Content
 			_, cmd = m.Update(cmd())
 		}
-		if elapsed := time.Since(start); elapsed != 4400*time.Millisecond {
-			t.Fatalf("opening took %s, want 4.4s", elapsed)
+		if elapsed := time.Since(start); elapsed != 4900*time.Millisecond {
+			t.Fatalf("opening took %s, want 4.9s", elapsed)
 		}
 		last := ansi.Strip(lastFrame)
 		if !strings.Contains(last, "╚══██╔══╝") || !strings.Contains(last, "Connect. Browse. Tunnel.") {

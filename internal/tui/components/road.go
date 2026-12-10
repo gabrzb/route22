@@ -202,10 +202,11 @@ func drawRoad(c *canvas, t float64) {
 		}
 	}
 
-	// The sun sits on the horizon, cut by stripes that widen as it sinks.
+	// The sun rises onto the horizon, cut by stripes that widen as it sinks.
 	radius := horizon * 0.8 // in rows; a cell is twice as tall as wide
-	for y := int(horizon - radius); y < int(horizon); y++ {
-		dy := (horizon - float64(y)) / radius // 1 at the top, 0 at the horizon
+	cy := horizon + radius*(1-sunRise(t))
+	for y := int(cy - radius); y < int(horizon); y++ {
+		dy := (cy - float64(y)) / radius // 1 at the top, 0 at the middle
 		r := '█'
 		if dy < 0.6 && int(horizon-float64(y))%2 == 1 {
 			r = '▀' // a thin stripe
@@ -269,7 +270,61 @@ func drawRoad(c *canvas, t float64) {
 		c.line(project(-camX, -camY, z), project(-camX, -camY, z+2), '┃', kindRoadLine, 0, ground*2)
 	}
 
-	drawCar(c, project, t, -camX, -camY)
+	if z, x, ok := carPlace(t); ok {
+		drawCar(c, project, t, z, x-camX, -camY)
+	}
+	c.open(reveal(t), horizon)
+}
+
+// The scene opens for revealTime, while the sun rises for twice as long.
+const revealTime = 0.8
+
+// reveal is how far the scene has opened t seconds in, from 0 to 1.
+func reveal(t float64) float64 { return min(1, t/revealTime) }
+
+// sunRise is how far the sun has risen t seconds in, easing to a stop.
+func sunRise(t float64) float64 { return 1 - math.Pow(1-min(1, t/(2*revealTime)), 3) }
+
+// carPlace is where the car is t seconds in: it overtakes the camera from the
+// right, slows into the middle of the road and holds there, then speeds off
+// toward the horizon. ok is false before it arrives.
+func carPlace(t float64) (z, x float64, ok bool) {
+	const arrive, settled, leave = 0.5, 1.4, 2.3
+	switch {
+	case t < arrive:
+		return 0, 0, false
+	case t < settled:
+		f := (t - arrive) / (settled - arrive)
+		ease := 1 - (1-f)*(1-f)
+		return 2.2 + 3.3*ease, 1.6 * (1 - ease), true
+	case t < leave:
+		return 5.5 + 0.25*math.Sin((t-settled)*4), 0, true
+	}
+	return 5.5 + 90*(t-leave)*(t-leave), 0, true
+}
+
+// openAt says whether the point x, y of a w by h screen whose horizon is at
+// horizon shows when the scene has opened progress of the way: it opens
+// out of the middle of the horizon, its edge broken up.
+func openAt(x, y, w, h int, horizon, progress float64) bool {
+	if progress >= 1 {
+		return true
+	}
+	span := max(horizon, float64(h)-horizon)
+	d := math.Abs(float64(y)+0.5-horizon)/span + 0.5*math.Abs(float64(x)+0.5-float64(w)/2)/(float64(w)/2) +
+		float64(scramble(x, y, 17)%100)/100*0.25
+	return d < progress*1.75
+}
+
+// open hides what has not yet opened of the scene.
+func (c *canvas) open(progress, horizon float64) {
+	for y := range c.h {
+		for x := range c.w {
+			if !openAt(x, y, c.w, c.h, horizon, progress) {
+				*c.at(x, y) = cell{r: ' '}
+			}
+		}
+	}
 }
 
 // drawBox draws a solid box with lit edges, hiding what lies behind it.
@@ -303,10 +358,9 @@ func drawMesa(c *canvas, project func(x, y, z float64) point, x, y float64, m me
 	c.line(project(x-m.w/2+inset, ledge, m.z), project(x+m.w/2-inset, ledge, m.z), '·', kindMesa, 0, 1.015)
 }
 
-// drawCar draws a car driving ahead of the camera down the middle of the
-// road, whose ground is at y, kicking up dust; x is the road's middle.
-func drawCar(c *canvas, project func(x, y, z float64) point, t, x, y float64) {
-	const z = 4.5
+// drawCar draws a car z ahead of the camera, at x on the road whose ground
+// is at y, kicking up dust.
+func drawCar(c *canvas, project func(x, y, z float64) point, t, z, x, y float64) {
 	bounce := 0.25 + 0.03*math.Sin(t*11) // a little bounce on the road
 	drawBox(c, project, x-1, x+1, y+bounce, y+bounce+0.6, z, z+3.8, kindCar, 0)
 	drawBox(c, project, x-0.8, x+0.8, y+bounce+0.6, y+bounce+1.05, z+0.9, z+2.6, kindCar, 0)

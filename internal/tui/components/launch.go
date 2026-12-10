@@ -18,7 +18,7 @@ const (
 	// fadeFrames while the logo decrypts in its place. A shine sweeps
 	// across the logo and the tagline types in under it before the animation
 	// holds and ends.
-	roadFrames    = 40
+	roadFrames    = 50
 	fadeFrames    = 20
 	decryptFrames = 24
 	shineFrames   = 14
