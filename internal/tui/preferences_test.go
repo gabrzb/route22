@@ -34,13 +34,17 @@ func TestPreferencesAreSavedAndApplied(t *testing.T) {
 	m.form.Fields[0].SetValue("200")
 	m.form.Fields[1].SetValue("0")
 	m.form.Click(2) // uncheck Reconnect automatically
+	m.form.Click(3) // uncheck Show the launch animation
 	m.submit(m.form)
-	want := preferences{history: 200, keepalive: -1, reconnect: false}
+	want := preferences{history: 200, keepalive: -1, reconnect: false, noLaunch: true}
 	if m.form != nil || m.prefs != want || pane.screen.History() != 200 {
 		t.Fatalf("prefs = %+v, history = %d, form open = %v", m.prefs, pane.screen.History(), m.form != nil)
 	}
 	if p, _ := loadPreferences(store); p != want {
 		t.Fatalf("saved prefs = %+v", p)
+	}
+	if m.Init(); m.launchFrame != 0 {
+		t.Fatal("with the animation turned off, the app should open straight to the workspace")
 	}
 	if d, err := parseKeepalive("30"); err != nil || d != 30*time.Second || keepaliveField(d) != "30" {
 		t.Fatalf("keepalive = %v, %v", d, err)

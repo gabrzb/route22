@@ -7,6 +7,10 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Show the launch animation** in the preferences turns the animation off.
+
 ### Changed
 
 - Notices stack in the bottom-right corner, the newest at the bottom, instead
@@ -19,6 +23,10 @@ of this file as the GitHub release notes.
   terminals and the theme's on light ones. On dark terminals the road is
   painted in full-color pixels, two to a cell, and the logo takes the
   sunset's colors too. The car is a race car, with a rear wing and fat tires.
+- The launch scene opens out of the horizon as the sun rises, and the car
+  overtakes the camera, holds in the middle of the road and speeds off until it
+  vanishes on the horizon before the scene fades. The animation lasts about
+  5.6 seconds.
 
 ## [0.2.1] - 2026-12-08
 

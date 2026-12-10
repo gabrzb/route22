@@ -34,12 +34,12 @@ func TestLockPasswordHidesTheAppUntilTyped(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Update(tea.KeyPressMsg(tea.Key{Code: 'o', Text: "o"}))
-	m.form.Fields[3].SetValue("abc")
+	m.form.Fields[4].SetValue("abc")
 	m.submit(m.form)
 	if m.form == nil || m.form.Err == nil {
 		t.Fatal("a lock password shorter than 4 characters should be refused")
 	}
-	m.form.Fields[3].SetValue("hunter22")
+	m.form.Fields[4].SetValue("hunter22")
 	m.submit(m.form)
 	if m.form != nil || m.lockHash == "" {
 		t.Fatal("the lock password should be saved")

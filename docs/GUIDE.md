@@ -29,7 +29,7 @@ Dialogs open over the screen:
 - In forms, `Tab` and `Shift+Tab` move between fields and buttons, `↑` `↓` change fields, and `↓` on the last field reaches the submit button. `Enter` submits from a field.
 - Everything also takes clicks. **Cancel** and **No** are red in every theme.
 
-On launch you drive down a desert road at dusk, past mesas and under a striped setting sun, until it fades into the Route22 logo, for about 4.4 seconds; `Esc` skips it. On a dark terminal it is painted in full color, the one moment Route22 paints the terminal's background; on a light one it is drawn in lines, in the theme's colors.
+On launch a desert road at dusk opens out of the horizon while a striped sun rises behind the mesas; a race car overtakes you, holds in the middle of the road and speeds off until it vanishes on the horizon, then the scene fades into the Route22 logo, for about 5.6 seconds in all. `Esc` skips it, and the preferences can turn it off. On a dark terminal it is painted in full color, the one moment Route22 paints the terminal's background; on a light one it is drawn in lines, in the theme's colors.
 
 ## Sessions and saved servers
 
@@ -189,7 +189,7 @@ The export holds each server's destination, alias, group, key path, tunnels, env
 
 ## Preferences and the lock
 
-`o` opens the preferences: terminal history, the keepalive interval (empty follows `~/.ssh/config`, `0` turns it off), automatic reconnection and the lock password.
+`o` opens the preferences: terminal history, the keepalive interval (empty follows `~/.ssh/config`, `0` turns it off), automatic reconnection, the launch animation and the lock password.
 
 With a **Lock password**, Route22 asks for it when it opens and after `Ctrl+L` (outside terminals, where `Ctrl+L` clears the screen), and shows nothing else until it is typed; connections and transfers keep running behind it. Only an Argon2id hash is saved. The lock keeps someone at your keyboard out of Route22, but it encrypts nothing: saved passwords are protected by the system keychain, and anyone who can use your account can read them there.
 

@@ -38,13 +38,23 @@ func TestLaunchFillsTheScreenOnEveryFrame(t *testing.T) {
 	}
 }
 
+func TestLaunchCarIsGoneBeforeTheSceneFades(t *testing.T) {
+	if _, _, ok := carPlace(float64(roadFrames-1) * LaunchInterval.Seconds()); ok {
+		t.Fatal("the car should reach the horizon before the scene fades")
+	}
+}
+
 func TestLaunchDrivesDownTheRoadThenShowsTheLogo(t *testing.T) {
 	p := theme.BuiltIn()[1].Palette(false)
-	dark := ansi.Strip(Launch(p, false, 1, 100, 34, "Route22"))
+	if start := ansi.Strip(Launch(p, false, 1, 100, 34, "Route22")); strings.TrimSpace(start) != "" {
+		t.Fatalf("the scene should open from nothing:\n%s", start)
+	}
+	open := 1 + int(revealTime/LaunchInterval.Seconds())
+	dark := ansi.Strip(Launch(p, false, open, 100, 34, "Route22"))
 	if !strings.Contains(dark, "▀") || strings.Contains(dark, "╚══██╔══╝") {
 		t.Fatalf("on a dark terminal the first frame should paint the road alone:\n%s", dark)
 	}
-	first := ansi.Strip(Launch(p, true, 1, 100, 34, "Route22"))
+	first := ansi.Strip(Launch(p, true, 2*open, 100, 34, "Route22"))
 	if !strings.ContainsAny(first, "╱╲") || !strings.Contains(first, "┃") || !strings.Contains(first, "███") ||
 		strings.Contains(first, "╚══██╔══╝") {
 		t.Fatalf("on a light terminal the first frame should draw the road, its dashes and the sun alone:\n%s", first)
