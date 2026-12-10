@@ -63,9 +63,9 @@ func (c *canvas) plot(x, y int, depth float64, r rune, kind uint8, level int) {
 }
 
 // put draws r at x, y over whatever is there.
-func (c *canvas) put(x, y int, r rune, kind uint8) {
+func (c *canvas) put(x, y int, r rune, kind uint8, level int) {
 	if x >= 0 && y >= 0 && x < c.w && y < c.h {
-		*c.at(x, y) = cell{r: r, kind: kind, depth: math.Inf(1)}
+		*c.at(x, y) = cell{r: r, kind: kind, level: int8(level), depth: math.Inf(1)}
 	}
 }
 

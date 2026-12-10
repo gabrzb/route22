@@ -107,7 +107,7 @@ func drawLogo(c *canvas, frame int, app string) {
 			if r == ' ' {
 				continue
 			}
-			at := func(r rune, kind uint8) { c.put(left+x, top+y, r, kind) }
+			at := func(r rune, kind uint8) { c.put(left+x, top+y, r, kind, 0) }
 			// Cells decrypt in a wave from the left, each a little early or late.
 			reveal := x*(decryptFrames-8)/max(1, artWidth) + scramble(x, y, 0)%8
 			switch {
@@ -121,7 +121,8 @@ func drawLogo(c *canvas, frame int, app string) {
 			case frame >= decryptFrames && x+y >= shineAt-shineWidth && x+y < shineAt:
 				at(r, kindShine)
 			case r == '█' || len(art) == 1:
-				at(r, kindMark)
+				// Each row a step down the sunset, like the sun above it.
+				c.put(left+x, top+y, r, kindMark, y*(depthLevels-1)/max(1, len(art)-1))
 			default:
 				at(r, kindShadow) // the logo's shadow
 			}
@@ -131,12 +132,13 @@ func drawLogo(c *canvas, frame int, app string) {
 	typed := max(0, min(len(tagline), (frame-decryptFrames+4)*2))
 	start := (c.w - len(tagline)) / 2
 	for i, r := range tagline[:typed] {
-		c.put(start+i, top+len(art)+1, r, kindTagline)
+		c.put(start+i, top+len(art)+1, r, kindTagline, 0)
 	}
 }
 
 type launchStyles struct {
-	accent, muted, shine        lipgloss.Style
+	muted, shine, tagline       lipgloss.Style
+	mark                        []lipgloss.Style
 	star, mesa, edge, line, car lipgloss.Style
 	taillight, dust             lipgloss.Style
 	sky, sun, grid              []lipgloss.Style
@@ -144,14 +146,19 @@ type launchStyles struct {
 
 func newLaunchStyles(p theme.Palette, light bool) launchStyles {
 	s := launchStyles{
-		accent: theme.Style(p.LogoMark).Bold(true),
-		muted:  theme.Style(p.LogoShadow),
-		shine:  lipgloss.NewStyle().Bold(true),
+		muted: theme.Style(p.LogoShadow),
+		shine: lipgloss.NewStyle().Bold(true),
 	}
+	accent := theme.Style(p.LogoMark).Bold(true)
 	if light {
 		// Neon washes out on a light background, so the road takes the theme's.
 		s.star, s.dust = s.muted.Faint(true), s.muted.Faint(true)
-		s.mesa, s.edge, s.line = theme.Style(p.LogoMark), theme.Style(p.Text), s.accent
+		s.mesa, s.edge, s.line = theme.Style(p.LogoMark), theme.Style(p.Text), accent
+		s.tagline = s.muted
+		s.mark = make([]lipgloss.Style, depthLevels)
+		for i := range s.mark {
+			s.mark[i] = accent
+		}
 		s.car, s.taillight = theme.Style(p.Text).Bold(true), theme.Style(p.Error).Bold(true)
 		s.sky = depthRamp(p.Muted, p.Muted)
 		s.sun = depthRamp(p.LogoMark, p.LogoMark)
@@ -168,6 +175,15 @@ func newLaunchStyles(p theme.Palette, light bool) launchStyles {
 	s.sky = gradient(hex("#1e0a44"), hex("#4a0e6a"), hex("#8a1a7a"), hex("#d0307a"))
 	s.sun = gradient(hex("#ffe85a"), hex("#ff9a5a"), hex("#d0108a"))
 	s.grid = gradient(hex("#4a0e6a"), hex("#8a1a7a"), hex("#ffb0ff"))
+	// The logo takes the sunset too: the sun's colors, a purple shadow, a
+	// cyan shine like the mesas' edges.
+	s.mark = gradient(hex("#ffe85a"), hex("#ff9a5a"), hex("#d0108a"))
+	for i := range s.mark {
+		s.mark[i] = s.mark[i].Bold(true)
+	}
+	s.muted = lipgloss.NewStyle().Foreground(hex("#8a1a7a"))
+	s.shine = s.mesa
+	s.tagline = lipgloss.NewStyle().Foreground(hex("#ffb0ff"))
 	return s
 }
 
@@ -217,10 +233,12 @@ func (s launchStyles) style(c cell) lipgloss.Style {
 		return s.dust
 	case kindNoiseFaint:
 		return s.muted.Faint(true)
-	case kindNoise, kindShadow, kindTagline:
+	case kindNoise, kindShadow:
 		return s.muted
+	case kindTagline:
+		return s.tagline
 	case kindMark:
-		return s.accent
+		return s.mark[c.level]
 	case kindShine:
 		return s.shine
 	case kindCar:

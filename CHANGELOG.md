@@ -16,7 +16,8 @@ of this file as the GitHub release notes.
   The Local pane's footer shows `Space` to mark.
 - The launch animation drives down a desert road at dusk instead of a city:
   a neon grid, mesas and a striped setting sun, in synthwave colors on dark
-  terminals and the theme's on light ones.
+  terminals and the theme's on light ones. On dark terminals the logo takes
+  the sunset's colors too.
 
 ## [0.2.1] - 2026-12-08
 
