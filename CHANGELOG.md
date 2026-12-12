@@ -17,6 +17,7 @@ of this file as the GitHub release notes.
 - Recent tunnels show in the tunnel list instead of as **Reopen tunnel**
   actions in the session panel.
 - Dialogs are up to 80 columns wide, so longer tunnels fit.
+- **Delete session** sits apart from the other actions, in the danger color.
 
 ## [0.3.0] - 2026-12-09
 
