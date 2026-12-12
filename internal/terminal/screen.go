@@ -364,13 +364,31 @@ func (s *Screen) scroll(top, n int) {
 // The alternate screen, used by full-screen programs, keeps no history.
 func (s *Screen) keep(rows []uv.Line) {
 	for _, row := range rows {
-		s.history = append(s.history, slices.Clone(row))
+		s.history = append(s.history, slices.Clone(row[:usedWidth(row)]))
 		s.logRow(row)
 	}
 	s.pushed += len(rows)
 	if extra := len(s.history) - s.historyLimit; extra > 0 {
-		s.history = slices.Delete(s.history, 0, extra)
+		// Slicing off the front, instead of shifting every row on each line of
+		// output, keeps a full history cheap; append later drops the old array.
+		clear(s.history[:extra])
+		s.history = s.history[extra:]
 	}
+}
+
+// usedWidth is the length of row without its trailing blank cells. Each cell
+// takes over a hundred bytes, and most rows end well before the screen does.
+func usedWidth(row uv.Line) int {
+	end := len(row)
+	for end > 0 {
+		// Cell.Equal compares colors one by one and took a third of the time spent on output.
+		c := &row[end-1]
+		if c.Content != " " || c.Width != 1 || !c.Style.IsZero() || !c.Link.IsZero() {
+			break
+		}
+		end--
+	}
+	return end
 }
 
 // SetHistoryLimit changes how many rows the history keeps, dropping the
