@@ -179,10 +179,30 @@ func TestRecentTunnelsGoWithTheirSession(t *testing.T) {
 	if got, err := store.RecentTunnels(id); err != nil || !slices.Equal(got, specs) {
 		t.Fatalf("RecentTunnels = %q, %v", got, err)
 	}
+	if err := store.SaveTunnel(Tunnel{SessionID: id, Name: "db", Spec: specs[0]}); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := store.Tunnels(id)
+	if err != nil || len(saved) != 1 || saved[0].Name != "db" {
+		t.Fatalf("Tunnels = %+v, %v", saved, err)
+	}
+	if err := store.SaveTunnel(Tunnel{SessionID: id, Name: "DB", Spec: specs[1]}); err == nil {
+		t.Fatal("a session should not keep two tunnels with the same name")
+	}
+	saved[0].Name = "database"
+	if err := store.SaveTunnel(saved[0]); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Tunnels(id); err != nil || len(got) != 1 || got[0].Name != "database" {
+		t.Fatalf("an edited tunnel should replace the old one: %+v, %v", got, err)
+	}
 	if err := store.DeleteSession(Session{ID: id, Profile: p}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := store.RecentTunnels(id); err != nil || got != nil {
 		t.Fatalf("a deleted session should leave no recent tunnels: %q, %v", got, err)
+	}
+	if got, err := store.Tunnels(id); err != nil || got != nil {
+		t.Fatalf("a deleted session should leave no saved tunnels: %+v, %v", got, err)
 	}
 }

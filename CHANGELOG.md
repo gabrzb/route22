@@ -7,6 +7,17 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Saved tunnels: `l` opens a list of the session's tunnels, where they are
+  saved by name, edited, deleted, opened and closed.
+
+### Changed
+
+- Recent tunnels show in the tunnel list instead of as **Reopen tunnel**
+  actions in the session panel.
+- Dialogs are up to 80 columns wide, so longer tunnels fit.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

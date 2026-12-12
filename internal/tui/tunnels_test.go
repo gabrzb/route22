@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/settings"
 )
@@ -56,22 +58,45 @@ func TestSessionsKeepSeveralTunnels(t *testing.T) {
 		t.Fatal("closing a tunnel should keep the others")
 	}
 
-	// The closed tunnel is offered again, the open one is not, and both are saved.
+	// Both tunnels are remembered; the closed one is offered again in the list.
 	if saved, err := store.RecentTunnels(7); err != nil || !slices.Equal(saved, []string{socks, local}) {
 		t.Fatalf("saved recent tunnels = %q, %v", saved, err)
 	}
-	var reopen []sessionAction
-	for _, a := range m.sessionActions() {
-		if strings.HasPrefix(a.key, "recent:") {
-			reopen = append(reopen, a)
-		}
+	m.openTunnelList(session)
+	press := func(code rune, mod tea.KeyMod) { m.tunnelListKey(tea.KeyPressMsg{Code: code, Mod: mod}) }
+	items := m.tunnelList.visible(session)
+	if len(items) != 2 || !items[0].open || !items[1].recent || items[1].open || items[1].Spec != local {
+		t.Fatalf("the list should hold the open tunnel, then the closed one: %+v", items)
 	}
-	if len(reopen) != 1 || reopen[0].label != "Reopen tunnel "+local {
-		t.Fatalf("only the closed tunnel should be offered again: %+v", reopen)
+	press(tea.KeyDown, 0)
+	press(tea.KeyEnter, 0)
+	if len(session.tunnels) != 2 || session.recentTunnels[0] != local || m.tunnelList.index != 0 {
+		t.Fatalf("Enter should open the tunnel, make it the latest and follow it: %q", session.recentTunnels)
 	}
-	m.activateSessionAction(reopen[0])
-	if len(session.tunnels) != 2 || session.recentTunnels[0] != local {
-		t.Fatalf("reopening should open the tunnel and make it the latest: %q", session.recentTunnels)
+
+	// Ctrl+E saves a recent tunnel under a name, and the list shows it saved.
+	press('e', tea.ModCtrl)
+	m.form.Fields[0].SetValue("database")
+	m.submit(m.form)
+	items = m.tunnelList.visible(session)
+	if len(items) != 2 || items[0].Name != "database" || items[0].ID == 0 || !items[0].open || m.tunnelList.index != 0 {
+		t.Fatalf("the saved tunnel should replace the recent one: %+v", items)
+	}
+	press(tea.KeyEnter, 0)
+	if session.tunnelOpen(local) {
+		t.Fatal("Enter on an open tunnel should close it")
+	}
+
+	// Delete asks before forgetting a saved tunnel.
+	press(tea.KeyDelete, 0)
+	m.form.Key(tea.KeyPressMsg{Code: tea.KeyRight})
+	m.submit(m.form)
+	if saved, err := store.Tunnels(7); err != nil || saved != nil || session.savedTunnels != nil {
+		t.Fatalf("Delete should remove the saved tunnel: %+v, %v", saved, err)
+	}
+	m.tunnelList.search.SetValue("db:5432")
+	if items = m.tunnelList.visible(session); len(items) != 1 || !items[0].recent {
+		t.Fatalf("the search should keep only the matching recent tunnel: %+v", items)
 	}
 }
 
@@ -90,5 +115,38 @@ func TestFormTunnelsAndVariablesAreSeparatedBySemicolons(t *testing.T) {
 	values[tunnelsField] = "L 8080"
 	if _, _, err := connection(values); err == nil {
 		t.Fatal("an invalid tunnel should be refused")
+	}
+}
+
+func TestTunnelNamesAreUniqueInASession(t *testing.T) {
+	store, err := settings.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	session := &tab{generation: 1, savedID: 7}
+	m := &Model{ctx: context.Background(), store: store, width: 96, height: 30, tabs: []*tab{session}}
+	m.openTunnelList(session)
+	save := func(name, spec string) error {
+		m.form.Fields[0].SetValue(name)
+		m.form.Fields[1].SetValue(spec)
+		m.submit(m.form)
+		if m.form != nil {
+			defer m.closeForm(m.form, true)
+			return m.form.Err
+		}
+		return nil
+	}
+	m.tunnelListKey(tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl})
+	if err := save("db", "D 1080"); err != nil {
+		t.Fatal(err)
+	}
+	m.tunnelListKey(tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl})
+	if err := save("DB", "D 1081"); err == nil || !strings.Contains(err.Error(), "already has a tunnel named") {
+		t.Fatalf("a second tunnel named db should be refused: %v", err)
+	}
+	m.tunnelListKey(tea.KeyPressMsg{Code: 'e', Mod: tea.ModCtrl})
+	if err := save("db", "D 1082"); err != nil || session.savedTunnels[0].Spec != "D 127.0.0.1:1082" {
+		t.Fatalf("editing a tunnel should keep its own name: %v, %+v", err, session.savedTunnels)
 	}
 }

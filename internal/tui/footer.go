@@ -46,6 +46,10 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 			components.Shortcut("Ctrl+O", "Import ~/.ssh/config")}, "?"
 	case knownHostsOverlay:
 		return []key.Binding{moveSelection, components.Shortcut("Delete", "Forget"), components.Shortcut("Esc", "Clear/Back")}, "?"
+	case tunnelsOverlay:
+		return []key.Binding{moveSelection, components.Shortcut("Enter", "Open/Close"), components.Shortcut("Ctrl+N", "New"),
+			components.Shortcut("Ctrl+E", "Edit/Save"), components.Shortcut("Ctrl+O", "Open once"), components.Shortcut("Delete", "Delete"),
+			components.Shortcut("Esc", "Clear/Back")}, "?"
 	case snippetsOverlay:
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Run"), components.Shortcut("Tab", "Type"),
 			components.Shortcut("Ctrl+N", "New"), components.Shortcut("Ctrl+E", "Edit"), components.Shortcut("Delete", "Delete"),

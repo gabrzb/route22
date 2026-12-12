@@ -128,6 +128,8 @@ func (m *Model) mainView(l layout) string {
 		return m.profilesView(l.main)
 	case snippetsOverlay:
 		return m.snippetsView(l.main)
+	case tunnelsOverlay:
+		return m.tunnelListView(l.main)
 	case knownHostsOverlay:
 		return m.knownHostsView(l.main)
 	}

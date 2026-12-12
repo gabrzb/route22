@@ -25,7 +25,8 @@ const tunnelHelp = "L [bind:]port:host:port reaches host through the server, R [
 	"opens a port on the server that reaches host from here, and D [bind:]port is a SOCKS5 proxy. " +
 	"Without a bind address the port is open on loopback only; * opens it on every address."
 
-// tunnelForm asks for a tunnel and opens it, connecting first when needed.
+// tunnelForm asks for a tunnel and opens it once, without saving it,
+// connecting first when needed.
 func (m *Model) tunnelForm(t *tab) tea.Cmd {
 	if t == nil || t.busy {
 		return nil
@@ -42,8 +43,8 @@ func (m *Model) tunnelForm(t *tab) tea.Cmd {
 // maxRecentTunnels is how many tunnels opened by hand a session remembers.
 const maxRecentTunnels = 5
 
-// openTunnel opens a tunnel typed or picked from the recent ones, connecting
-// first when needed, and puts it first among the session's recent tunnels.
+// openTunnel opens a tunnel, connecting first when needed, and puts it first
+// among the session's recent tunnels.
 func (m *Model) openTunnel(t *tab, spec string) (tea.Cmd, error) {
 	forward, err := remote.ParseForward(spec)
 	if err != nil {
@@ -61,25 +62,6 @@ func (m *Model) openTunnel(t *tab, spec string) (tea.Cmd, error) {
 	t.recentTunnels = append([]string{forward.Spec()}, recent[:min(len(recent), maxRecentTunnels-1)]...)
 	m.reportSettings(m.store.SaveRecentTunnels(t.savedID, t.recentTunnels))
 	return cmd, nil
-}
-
-// recentTunnelAction is the session action that reopens the recent tunnel at index i.
-func recentTunnelAction(i int) string { return "recent:" + strconv.Itoa(i) }
-
-// reopenTunnelAction opens the recent tunnel a session action names,
-// reporting false for any other action.
-func (m *Model) reopenTunnelAction(key string) (tea.Cmd, bool) {
-	index, ok := strings.CutPrefix(key, "recent:")
-	i, err := strconv.Atoi(index)
-	t := m.current()
-	if !ok || err != nil || t == nil || i < 0 || i >= len(t.recentTunnels) {
-		return nil, false
-	}
-	cmd, err := m.openTunnel(t, t.recentTunnels[i])
-	if err != nil {
-		t.report("", err)
-	}
-	return cmd, true
 }
 
 // tunnelOpen reports whether the session has a tunnel open for spec.
