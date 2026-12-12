@@ -117,6 +117,13 @@ func migrate(tx *sql.Tx) error {
 			name TEXT NOT NULL,
 			command TEXT NOT NULL
 		);
+		CREATE TABLE IF NOT EXISTS tunnels (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			session_id INTEGER NOT NULL,
+			name TEXT NOT NULL,
+			spec TEXT NOT NULL
+		);
+		CREATE UNIQUE INDEX IF NOT EXISTS tunnels_name ON tunnels (session_id, name COLLATE NOCASE);
 		CREATE TABLE IF NOT EXISTS profiles (
 			host TEXT NOT NULL,
 			port TEXT NOT NULL,
