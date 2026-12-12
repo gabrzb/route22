@@ -7,6 +7,10 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- Dialogs are up to 80 columns wide, so longer tunnels fit.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

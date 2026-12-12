@@ -10,7 +10,9 @@ import (
 	"github.com/gabrzb/route22/internal/tui/components"
 )
 
-func (m *Model) modalWidth() int { return min(58, m.width-4) }
+// modalWidth leaves fields about 50 columns beside their labels, enough for a
+// tunnel with a bind address and a long host name.
+func (m *Model) modalWidth() int { return min(80, m.width-4) }
 
 // modalLayout centers the dialog. fieldAt maps each body line to its field, or -1.
 func (m *Model) modalLayout(l layout) (rect image.Rectangle, lines []string, fieldAt []int) {
