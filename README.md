@@ -1,8 +1,25 @@
-# Route22
+<h1 align="center">Route22</h1>
 
-**SSH, SFTP and tunnels in one terminal app.**
+<p align="center">
+  <img src="docs/media/intro.gif" alt="Route22's launch animation: a desert road at dusk that ends in the Route22 logo" width="800">
+</p>
+
+<p align="center"><strong>SSH, SFTP and tunnels in one terminal app.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/gabrzb/route22/actions/workflows/ci.yml"><img src="https://github.com/gabrzb/route22/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/gabrzb/route22/releases/latest"><img src="https://img.shields.io/github/v/release/gabrzb/route22" alt="Latest release"></a>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/gabrzb/route22" alt="Go version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/gabrzb/route22" alt="License"></a>
+</p>
 
 Route22 keeps your servers in a sidebar and gives each one a full workspace: tabbed terminals, a two-pane file browser and port forwarding, all over a single connection. It reads your `~/.ssh/config`, keeps passwords in the system keychain, and runs as one static binary on Linux, macOS and Windows.
+
+## A quick tour
+
+![Connecting to a server, opening two terminals, downloading a file over SFTP, previewing a README, browsing themes and the shortcut list](docs/media/tour.gif)
+
+In under a minute: add a server with `n`, open terminals with `s` and switch between them, browse both machines with `f` and download a 120 MiB file with a live progress bar, preview a text file, try themes with `t`, and see every shortcut with `?`.
 
 ## Highlights
 
