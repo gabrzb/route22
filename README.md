@@ -80,8 +80,8 @@ Press `?` at any time to see every shortcut. The footer always shows the ones fo
 ## Learn more
 
 - **[User guide](docs/GUIDE.md)**: every feature and shortcut, sign-in options, `~/.ssh/config` support, themes and where data is stored.
-- **[Architecture](ARCHITECTURE.md)**: how the code is organized, for contributors.
-- **[Security](SECURITY.md)**: how to report a vulnerability privately.
+- **[Architecture](docs/ARCHITECTURE.md)**: how the code is organized, for contributors.
+- **[Security](docs/SECURITY.md)**: how to report a vulnerability privately.
 
 ## Development
 
@@ -91,7 +91,7 @@ go test ./...          # tests; the SFTP ones use OpenSSH's sftp-server when ins
 go vet ./...
 ```
 
-To contribute, fork the repository, make your change on its own branch (`feat/…`, `fix/…`, `docs/…`) and open a pull request. Before you push, make sure `gofmt -l .` prints nothing and that `go vet ./...` and `go test ./...` pass; run `go run ./tools/thirdparty` after changing dependencies. Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org/), and user-visible changes get a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) explain the rules of the code.
+To contribute, fork the repository, make your change on its own branch (`feat/…`, `fix/…`, `docs/…`) and open a pull request. Before you push, make sure `gofmt -l .` prints nothing and that `go vet ./...` and `go test ./...` pass; run `go run ./tools/thirdparty` after changing dependencies. Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org/), and user-visible changes get a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](docs/ARCHITECTURE.md) explain the rules of the code.
 
 CI runs the same checks on Linux, macOS and Windows for every pull request. Releases are published by the maintainer.
 

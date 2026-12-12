@@ -10,7 +10,7 @@ else in `internal/`, one package per concern.
 
 - [README.md](README.md): what the app does and how to run it.
 - [docs/GUIDE.md](docs/GUIDE.md): every shortcut and feature.
-- [ARCHITECTURE.md](ARCHITECTURE.md): packages, data flow and the rules that
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): packages, data flow and the rules that
   keep them apart. Read it before moving code between packages.
 
 ## Before every commit
