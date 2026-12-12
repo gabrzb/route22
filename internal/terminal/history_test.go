@@ -64,3 +64,14 @@ func TestHistoryIsBounded(t *testing.T) {
 		t.Fatalf("history = %d, pushed = %d", s.History(), s.Pushed())
 	}
 }
+
+func TestHistoryDropsTrailingBlanksButKeepsStyledOnes(t *testing.T) {
+	s := New(40, 2, nil)
+	s.Write([]byte("ab\r\nab\x1b[41m  \x1b[0m\r\n\r\n"))
+	if len(s.history) != 2 || len(s.history[0]) != 2 || len(s.history[1]) != 4 {
+		t.Fatalf("history row widths = %d, %d", len(s.history[0]), len(s.history[1]))
+	}
+	if got := scrolledRows(s, 2); got[0] != "ab" || got[1] != "ab" {
+		t.Fatalf("trimmed rows should still render: %q", got)
+	}
+}
