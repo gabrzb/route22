@@ -13,6 +13,7 @@ of this file as the GitHub release notes.
   app is locked.
 - Transfers show in the terminal's own progress bar, in its tab or taskbar,
   where the terminal has one.
+- The notice of a dropped connection counts down to the next attempt.
 - Saved tunnels: `l` opens a list of the session's tunnels, where they are
   saved by name, edited, deleted, opened and closed.
 

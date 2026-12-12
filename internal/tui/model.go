@@ -10,6 +10,7 @@ import (
 
 	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/timer"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
@@ -281,7 +282,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.finishSFTPOpen(msg)
 	case disconnected:
 		return m.finishDisconnect(msg)
-	case reconnectTick:
+	case timer.TickMsg:
+		return m.countReconnect(msg)
+	case timer.TimeoutMsg:
 		return m.retryConnect(msg)
 	case editorClosed:
 		return m.finishEditing(msg)

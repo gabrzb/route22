@@ -3,7 +3,11 @@ package tui
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
+
+	"charm.land/bubbles/v2/timer"
 
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/settings"
@@ -28,29 +32,46 @@ func TestDroppedConnectionReconnectsAndReopensTerminals(t *testing.T) {
 	if cmd := m.update(disconnected{id: 7, err: errors.New("broken pipe")}); cmd == nil || session.reconnect.waiting != 1 {
 		t.Fatalf("a dropped connection should schedule a reconnection, waiting = %d", session.reconnect.waiting)
 	}
-	m.update(reconnectTick{session, 2})
+	m.update(timer.TimeoutMsg{ID: timer.New(time.Second).ID()})
 	if session.busy {
-		t.Fatal("a tick for another attempt should be ignored")
+		t.Fatal("another countdown running out should be ignored")
 	}
-	m.update(reconnectTick{session, 1})
+	m.update(timer.TimeoutMsg{ID: session.reconnect.countdown.ID()})
 	if !session.busy || session.reconnect.attempt != 1 {
-		t.Fatalf("the due tick should connect, attempt = %d", session.reconnect.attempt)
+		t.Fatalf("the countdown running out should connect, attempt = %d", session.reconnect.attempt)
 	}
 	m.update(connected{id: session.generation, err: errors.New("timeout")})
 	if session.busy || session.reconnect.waiting != 2 {
 		t.Fatalf("a failed attempt should schedule the next, waiting = %d", session.reconnect.waiting)
 	}
-	m.update(reconnectTick{session, 2})
+	m.update(timer.TimeoutMsg{ID: session.reconnect.countdown.ID()})
 	m.update(connected{id: session.generation, conn: &remote.Connection{}})
 	if session.conn == nil || len(session.shells) != 2 || session.reconnect.waiting != 0 || session.reconnect.attempt != 0 {
 		t.Fatalf("reconnecting should reopen both terminals, shells = %d", len(session.shells))
 	}
 }
 
+func TestReconnectNoticeCountsDown(t *testing.T) {
+	m, session := reconnectModel(t)
+	m.update(disconnected{id: 7, err: errors.New("broken pipe")})
+	if !strings.Contains(session.notice.text, "reconnecting in 2s") {
+		t.Fatalf("notice = %q", session.notice.text)
+	}
+	m.update(timer.TickMsg{ID: session.reconnect.countdown.ID()})
+	if !strings.Contains(session.notice.text, "reconnecting in 1s") {
+		t.Fatalf("a tick should count the notice down: %q", session.notice.text)
+	}
+	session.report("Something else", nil)
+	m.update(timer.TickMsg{ID: session.reconnect.countdown.ID()})
+	if session.notice.text != "Something else" {
+		t.Fatalf("the countdown should not replace a newer notice: %q", session.notice.text)
+	}
+}
+
 func TestReconnectingStopsWhenItNeedsThePassword(t *testing.T) {
 	m, session := reconnectModel(t)
 	m.update(disconnected{id: 7, err: errors.New("broken pipe")})
-	m.update(reconnectTick{session, 1})
+	m.update(timer.TimeoutMsg{ID: session.reconnect.countdown.ID()})
 	m.update(connected{id: session.generation, err: remote.ErrPasswordRequired, promptOnFailure: true})
 	if session.reconnect.waiting != 0 || m.form != nil || !session.notice.failed {
 		t.Fatalf("a missing password should stop quietly, waiting = %d, form = %v", session.reconnect.waiting, m.form != nil)
@@ -61,7 +82,7 @@ func TestUserDisconnectDoesNotReconnect(t *testing.T) {
 	m, session := reconnectModel(t)
 	m.update(disconnected{id: 7, err: errors.New("broken pipe")})
 	session.disconnect() // the user pressed x while it waited
-	m.update(reconnectTick{session, 1})
+	m.update(timer.TimeoutMsg{ID: session.reconnect.countdown.ID()})
 	if session.busy {
 		t.Fatal("a disconnect by the user should cancel the reconnection")
 	}
