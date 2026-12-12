@@ -1,42 +1,12 @@
 # Route22 architecture
 
-Route22 is a terminal SSH and SFTP client written in Go. This document explains how the code is divided, how data flows through it and which rules keep that division in place. What the app does for the user is in the [README](README.md) and the [guide](docs/GUIDE.md).
+Route22 is a terminal SSH and SFTP client written in Go. This document explains how the code is divided, how data flows through it and which rules keep that division in place. What the app does for the user is in the [README](../README.md) and the [guide](GUIDE.md).
 
 ## Overview
 
-```mermaid
-graph TD
-    cmd[cmd/route22] --> tui
-    cmd --> settings
-    cmd --> keychain
-    cmd --> profile
+![Import graph of Route22's packages](media/architecture.svg)
 
-    tui[internal/tui] --> remote
-    tui --> localfs
-    tui --> settings
-    tui --> profile[internal/profile]
-    tui --> lockpass[internal/lockpass]
-    tui --> terminal
-    tui --> components[tui/components]
-    tui --> form[tui/form]
-    tui --> theme[tui/theme]
-    tui --> shellkeys[tui/shellkeys]
-    tui --> filelist[tui/filelist]
-
-    components --> form
-    components --> theme
-    components --> filelist
-    form --> theme
-
-    remote[internal/remote] --> sftp[internal/sftp]
-    remote --> localfs[internal/localfs]
-    filelist --> sftp
-    filelist --> profile
-    profile --> remote
-    profile --> settings
-```
-
-Arrows are imports. The graph has no cycles, and lower packages know nothing about the ones above them: `sftp`, `localfs`, `terminal`, `settings`, `keychain` and `lockpass` import nothing from the project.
+Arrows are imports. The yellow box is `internal/tui`: it imports every subpackage drawn inside it, and an arrow leaving its border starts at `internal/tui` itself. The arrow into the dashed box means `internal/tui` imports each package inside it. The graph has no cycles, and lower packages know nothing about the ones above them: `sftp`, `localfs`, `terminal`, `settings`, `keychain` and `lockpass` import nothing from the project. To change the drawing, open [`media/architecture.excalidraw`](media/architecture.excalidraw) in [Excalidraw](https://excalidraw.com) and export it over `architecture.svg`.
 
 ## Packages
 
