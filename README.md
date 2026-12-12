@@ -93,9 +93,9 @@ go test ./...          # tests; the SFTP ones use OpenSSH's sftp-server when ins
 go vet ./...
 ```
 
-CI runs vet, the build and the tests on Linux, macOS and Windows for every push to `main` and every pull request, and checks `gofmt`, `go.mod` and `THIRD_PARTY_LICENSES` on Linux. Run `go run ./tools/thirdparty` after changing dependencies.
+To contribute, fork the repository, make your change on its own branch (`feat/…`, `fix/…`, `docs/…`) and open a pull request. Before you push, make sure `gofmt -l .` prints nothing and that `go vet ./...` and `go test ./...` pass; run `go run ./tools/thirdparty` after changing dependencies. Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org/), and user-visible changes get a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) explain the rules of the code.
 
-To publish a release, move the changes under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) to a section for the new version, then push a tag such as `v0.1.0`; that section becomes the release notes. The release workflow builds static binaries for Linux, macOS and Windows on amd64 and arm64 and publishes them with `checksums.txt` and its cosign signature. A tag with a hyphen, such as `v0.1.0-beta.1`, becomes a pre-release.
+CI runs the same checks on Linux, macOS and Windows for every pull request. Releases are published by the maintainer.
 
 ## License
 
