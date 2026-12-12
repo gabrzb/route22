@@ -41,7 +41,7 @@ func TestDataFormOverlaysWorkspaceAndKeepsButtonsAfterResize(t *testing.T) {
 	m := &Model{width: 80, height: 28}
 	m.connectForm(settings.Profile{Port: "22"})
 	screen := ansi.Strip(m.View().Content)
-	if !strings.Contains(screen, "SSH sessions") || !strings.Contains(screen, "New SSH connection") {
+	if !strings.Contains(screen, "No open sessions") || !strings.Contains(screen, "New SSH connection") {
 		t.Fatal("the connection form should open over the sessions screen")
 	}
 

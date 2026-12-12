@@ -18,6 +18,8 @@ of this file as the GitHub release notes.
   actions in the session panel.
 - Dialogs are up to 80 columns wide, so longer tunnels fit.
 - **Delete session** sits apart from the other actions, in the danger color.
+- The sidebar and the session panel both speak of sessions, where one said
+  Connections and the other SSH sessions.
 
 ## [0.3.0] - 2026-12-09
 

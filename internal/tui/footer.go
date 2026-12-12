@@ -76,7 +76,7 @@ func (m *Model) footerBindings() ([]key.Binding, string) {
 
 	switch {
 	case m.focus == sessionActionsFocus:
-		return []key.Binding{moveSelection, components.Shortcut("Enter", "Run"), components.Shortcut("←", "Connections")}, "?"
+		return []key.Binding{moveSelection, components.Shortcut("Enter", "Run"), components.Shortcut("←", "Sessions")}, "?"
 	case m.browsing() && m.focus == localPane:
 		return []key.Binding{moveSelection, components.Shortcut("Enter", "Open"), components.Shortcut("F5", "Upload"), parentFolder,
 			nextPane, components.Shortcut("Space", "Mark"), components.Shortcut("r", "Refresh")}, "?"

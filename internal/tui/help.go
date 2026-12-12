@@ -8,7 +8,7 @@ import (
 )
 
 var shortcutGroups = []components.ShortcutGroup{
-	{Title: "SSH sessions", Bindings: []key.Binding{
+	{Title: "Sessions", Bindings: []key.Binding{
 		components.Shortcut("Tab / Shift+Tab", "Next / previous session"),
 		components.Shortcut("[ / ]", "Previous / next session"),
 		components.Shortcut("← / → / F6", "Move focus between connections and actions"),
@@ -50,7 +50,7 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("a", "Change the permissions of a remote item"),
 		components.Shortcut("E", "Edit a remote file locally; changes upload when the editor closes"),
 		components.Shortcut("/ / S / .", "Filter by name / sort by name, size or date / hide dotfiles"),
-		components.Shortcut("Esc", "Back to the SSH session"),
+		components.Shortcut("Esc", "Back to the session"),
 	}},
 	{Title: "Forms and lists", Bindings: []key.Binding{
 		components.Shortcut("↑ ↓", "Change field; ↓ on the last one goes to the buttons"),

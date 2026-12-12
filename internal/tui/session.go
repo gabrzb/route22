@@ -138,9 +138,8 @@ func (m *Model) activateSessionAction(action sessionAction) tea.Cmd {
 
 func (m *Model) sessionView(rect image.Rectangle) string {
 	t := m.current()
-	title, status, detail := "SSH sessions", "No open sessions", ""
+	title, status, detail := "Session", "No open sessions", ""
 	if t != nil {
-		title = "SSH session"
 		status = m.sessionIcon(t) + " " + t.state().String()
 		detail = profile.Endpoint(t.profile)
 		switch len(t.tunnels) {

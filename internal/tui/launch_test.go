@@ -26,7 +26,7 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 		}
 		cmd := func() tea.Msg { return first }
 		opening := m.View().Content
-		if strings.Contains(opening, "Connections") || strings.Contains(ansi.Strip(opening), "╚══██╔══╝") {
+		if strings.Contains(opening, "Sessions") || strings.Contains(ansi.Strip(opening), "╚══██╔══╝") {
 			t.Fatal("the opening should start with the road, before the logo and the session workspace")
 		}
 
@@ -42,7 +42,7 @@ func TestLaunchAnimationReturnsToTheWorkspace(t *testing.T) {
 		if !strings.Contains(last, "╚══██╔══╝") || !strings.Contains(last, "Connect. Browse. Tunnel.") {
 			t.Fatalf("the logo and tagline should be whole before the workspace opens:\n%s", last)
 		}
-		if !strings.Contains(m.View().Content, "Connections") {
+		if !strings.Contains(m.View().Content, "Sessions") {
 			t.Fatal("the workspace should become visible when the animation finishes")
 		}
 	})
