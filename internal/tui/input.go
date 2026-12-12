@@ -68,6 +68,8 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 		return m.profileKey(msg)
 	case snippetsOverlay:
 		return m.snippetKey(msg)
+	case tunnelsOverlay:
+		return m.tunnelListKey(msg)
 	case knownHostsOverlay:
 		return m.knownHostsKey(msg)
 	}
@@ -129,6 +131,8 @@ func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
 			return m.updateProfileSearch(msg)
 		case snippetsOverlay:
 			return updateSearch(&m.snippets.search, &m.snippets.index, msg)
+		case tunnelsOverlay:
+			return updateSearch(&m.tunnelList.search, &m.tunnelList.index, msg)
 		case knownHostsOverlay:
 			return updateSearch(&m.knownHosts.search, &m.knownHosts.index, msg)
 		}
@@ -216,7 +220,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "c":
 		return m.newShell(t)
 	case "l":
-		return m.tunnelForm(t)
+		return m.openTunnelList(t)
 	case "ctrl+x":
 		return m.cancelTransfer(t)
 	default:

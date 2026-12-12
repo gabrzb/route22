@@ -155,7 +155,7 @@ The panes show size, date and permissions as the width allows. Dates follow `ls`
 
 ## TCP tunnels
 
-Select a session and press `l`, then type the tunnel the way `ssh` takes it:
+Select a session and press `l` to see its tunnels. Tunnels are written the way `ssh` takes them:
 
 | Tunnel | Like | What it does |
 | --- | --- | --- |
@@ -167,7 +167,18 @@ Tunnels listen on loopback only unless they name an address first, such as `L 0.
 
 A session keeps several tunnels; each has its own **Close tunnel** action. They close with the connection and reopen when it reconnects. Tunnels in the session's **Tunnels** field, and the config's `LocalForward`, `RemoteForward` and `DynamicForward`, open with every connection.
 
-The last five tunnels opened with `l` stay with the session between runs. Those not open show as **Reopen tunnel** actions, which open them again, connecting first when needed.
+The list shows the session's saved tunnels by name, then the last five opened by hand, then any other open tunnel; `⇢` marks the open ones. Typing filters it by name or tunnel.
+
+| Key | Action |
+| --- | --- |
+| `Enter` | Open the tunnel, or close it if open |
+| `Ctrl+N` | Save a new tunnel with a name |
+| `Ctrl+E` | Edit a saved tunnel, or save a recent or open one |
+| `Ctrl+O` | Open a tunnel once, without saving it |
+| `Delete` | Delete a saved tunnel, or forget a recent one |
+| `Esc` | Clear the search, then go back |
+
+Each saved tunnel in a session has its own name, whatever the case. Saved and recent tunnels stay with the session between runs and are deleted with it.
 
 ## Command line
 
@@ -256,7 +267,7 @@ unread = "#F1FA8C"
 | `Enter` | Connect, or open the terminal of a connected session |
 | `s` / `c` | Open or resume the terminal / open another |
 | `f` | Files (SFTP) |
-| `l` | Open a TCP tunnel |
+| `l` | TCP tunnels |
 | `e` / `x` / `Delete` | Edit / disconnect / delete the session |
 | `K` | Known hosts |
 | `t` / `o` | Themes / preferences |

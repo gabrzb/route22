@@ -42,6 +42,7 @@ type tab struct {
 	tunnels    []*remote.Tunnel
 	// recentTunnels are the tunnels last opened by hand, the latest first.
 	recentTunnels []string
+	savedTunnels  []settings.Tunnel
 	browser       remoteBrowser
 	busy          bool
 	notice        notice
@@ -95,6 +96,7 @@ type Model struct {
 	broadcast      bool              // typing reaches every open terminal
 	mouseHeld      int               // the button held in a terminal for its program, plus one; 0 for none
 	snippets       *snippetPicker    // nil while the snippets are closed
+	tunnelList     *tunnelPicker     // nil while the tunnels are closed
 	knownHosts     *knownHostsPicker // nil while known_hosts is closed
 	lockHash       string            // the lock password's hash; "" without one
 	locked         bool              // the lock screen hides the app
@@ -125,7 +127,12 @@ func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Mode
 		if err != nil {
 			return nil, err
 		}
-		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile), recentTunnels: recent})
+		saved, err := store.Tunnels(session.ID)
+		if err != nil {
+			return nil, err
+		}
+		m.tabs = append(m.tabs, &tab{savedID: session.ID, profile: session.Profile, name: profileName(session.Profile),
+			recentTunnels: recent, savedTunnels: saved})
 	}
 	m.lockHash = lockHash
 	m.themesDir = store.ThemesDir()
