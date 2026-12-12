@@ -125,6 +125,23 @@ func (m *Model) transferShown(t *tab, now time.Time) bool {
 	return t.transfer != nil && now.Sub(t.transfer.started) >= transferDelay
 }
 
+// terminalProgress shows a transfer in the terminal's own progress bar, such
+// as its tab or taskbar, so it can be followed from another window. The
+// current tab's comes first, as that bar holds one.
+func (m *Model) terminalProgress(now time.Time) *tea.ProgressBar {
+	for _, t := range append([]*tab{m.current()}, m.tabs...) {
+		if t == nil || !m.transferShown(t, now) {
+			continue
+		}
+		done, total := t.transfer.progress.Done.Load(), t.transfer.progress.Total.Load()
+		if total <= 0 {
+			return tea.NewProgressBar(tea.ProgressBarIndeterminate, 0)
+		}
+		return tea.NewProgressBar(tea.ProgressBarDefault, int(done*100/total))
+	}
+	return nil
+}
+
 // transferToast draws the current tab's transfer, if it shows.
 func (m *Model) transferToast(textWidth int, now time.Time) string {
 	t := m.current()

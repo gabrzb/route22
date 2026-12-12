@@ -141,6 +141,9 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 	title, status, detail := "Session", "No open sessions", ""
 	if t != nil {
 		status = m.sessionIcon(t) + " " + t.state().String()
+		if up := uptime(t.uptime.Elapsed()); t.conn != nil && up != "" {
+			status += " for " + up
+		}
 		detail = profile.Endpoint(t.profile)
 		switch len(t.tunnels) {
 		case 0:

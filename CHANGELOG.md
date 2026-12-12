@@ -9,6 +9,12 @@ of this file as the GitHub release notes.
 
 ### Added
 
+- The terminal's title names the current session, and only Route22 while the
+  app is locked.
+- Transfers show in the terminal's own progress bar, in its tab or taskbar,
+  where the terminal has one.
+- The notice of a dropped connection counts down to the next attempt.
+- The session panel says how long the connection has been up.
 - Saved tunnels: `l` opens a list of the session's tunnels, where they are
   saved by name, edited, deleted, opened and closed.
 
@@ -17,6 +23,8 @@ of this file as the GitHub release notes.
 - Recent tunnels show in the tunnel list instead of as **Reopen tunnel**
   actions in the session panel.
 - Dialogs are up to 80 columns wide, so longer tunnels fit.
+- The rule under the header fades from the logo's color to the muted one.
+- The transfer bar fills from the muted color to the accent at its edge.
 - **Delete session** sits apart from the other actions, in the danger color.
 - The sidebar and the session panel both speak of sessions, where one said
   Connections and the other SSH sessions.

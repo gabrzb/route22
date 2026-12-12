@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/progress"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -39,12 +40,7 @@ func TransferToast(p theme.Palette, s TransferStatus, textWidth int) string {
 	amount := filelist.Size(uint64(done))
 	if s.Total > 0 {
 		done = min(done, s.Total)
-		percent := fmt.Sprintf(" %3d%%", done*100/s.Total)
-		barWidth := textWidth - len(percent)
-		filled := int(int64(barWidth) * done / s.Total)
-		bar := theme.Style(p.Accent).Render(strings.Repeat("█", filled)) +
-			muted.Render(strings.Repeat("░", barWidth-filled))
-		lines = append(lines, bar+percent)
+		lines = append(lines, transferBar(p, textWidth).ViewAs(float64(done)/float64(s.Total)))
 		amount += " of " + filelist.Size(uint64(s.Total))
 	}
 
@@ -100,4 +96,16 @@ func Duration(d time.Duration) string {
 		return fmt.Sprintf("%dm %ds", seconds/60, seconds%60)
 	}
 	return fmt.Sprintf("%dh %dm", seconds/3600, seconds%3600/60)
+}
+
+// transferBar fills from the muted color to the accent at its leading edge,
+// or in the accent alone for themes that keep the terminal's own colors.
+func transferBar(p theme.Palette, width int) progress.Model {
+	colors := progress.WithColors(p.Accent)
+	if p.Accent != nil && p.Muted != nil {
+		colors = progress.WithColors(p.Muted, p.Accent)
+	}
+	bar := progress.New(progress.WithWidth(width), progress.WithFillCharacters('█', '░'), progress.WithScaled(true), colors)
+	bar.EmptyColor = p.Muted
+	return bar
 }

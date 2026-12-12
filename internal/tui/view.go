@@ -24,6 +24,23 @@ func (m *Model) colors() theme.Palette {
 }
 
 func (m *Model) View() tea.View {
+	v := m.screen()
+	v.WindowTitle = m.windowTitle()
+	v.ProgressBar = m.terminalProgress(time.Now())
+	return v
+}
+
+// windowTitle names the current session for the terminal's tab, except while
+// locked, when the screen hides which servers are open.
+func (m *Model) windowTitle() string {
+	t := m.current()
+	if m.locked || t == nil {
+		return AppName
+	}
+	return components.SafeLine(t.name) + " · " + AppName
+}
+
+func (m *Model) screen() tea.View {
 	if m.locked {
 		return terminalView(m.lockView(), false)
 	}

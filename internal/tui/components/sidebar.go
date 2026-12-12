@@ -13,8 +13,20 @@ import (
 // above a rule across the width.
 func Header(p theme.Palette, width int, app string) string {
 	title := " " + theme.Style(p.LogoMark).Bold(true).Render(">_") + " " + lipgloss.NewStyle().Bold(true).Render(app)
-	rule := theme.Style(p.Muted).Faint(true).Render(strings.Repeat("─", width))
-	return Clip(title, width) + "\n" + rule
+	return Clip(title, width) + "\n" + headerRule(p, width)
+}
+
+// headerRule fades from the logo's color under it to the muted one, or stays
+// muted for themes that keep the terminal's own colors.
+func headerRule(p theme.Palette, width int) string {
+	if p.LogoMark == nil || p.Muted == nil || width <= 0 {
+		return theme.Style(p.Muted).Faint(true).Render(strings.Repeat("─", width))
+	}
+	var rule strings.Builder
+	for _, c := range lipgloss.Blend1D(width, p.LogoMark, p.Muted, p.Muted) {
+		rule.WriteString(lipgloss.NewStyle().Foreground(c).Faint(true).Render("─"))
+	}
+	return rule.String()
 }
 
 const NewSessionLabel = "+ New"

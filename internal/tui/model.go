@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/stopwatch"
 	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/timer"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
@@ -49,6 +51,7 @@ type tab struct {
 	transfer      *transfer     // the download or upload running, if any
 	queue         []transferJob // transfers waiting for the one running
 	reconnect     reconnection
+	uptime        stopwatch.Model // since the connection opened, ticking each minute to redraw
 	// startup is set when a connection opens with a startup command for its
 	// first terminal to run.
 	startup bool
@@ -281,7 +284,13 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.finishSFTPOpen(msg)
 	case disconnected:
 		return m.finishDisconnect(msg)
-	case reconnectTick:
+	case timer.TickMsg:
+		return m.countReconnect(msg)
+	case stopwatch.StartStopMsg:
+		return m.countUptime(msg.ID, msg)
+	case stopwatch.TickMsg:
+		return m.countUptime(msg.ID, msg)
+	case timer.TimeoutMsg:
 		return m.retryConnect(msg)
 	case editorClosed:
 		return m.finishEditing(msg)
