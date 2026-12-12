@@ -41,3 +41,16 @@ func TestTerminalProgressFollowsTheTransfer(t *testing.T) {
 		t.Fatal("a transfer should not show before transferDelay, like its toast")
 	}
 }
+
+func TestUptimeReadsInMinutesHoursAndDays(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		30 * time.Second:           "",
+		12 * time.Minute:           "12m",
+		72 * time.Minute:           "1h 12m",
+		50*time.Hour + time.Minute: "2d 2h",
+	} {
+		if got := uptime(d); got != want {
+			t.Errorf("uptime(%s) = %q, want %q", d, got, want)
+		}
+	}
+}

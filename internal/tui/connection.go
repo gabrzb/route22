@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
+	"charm.land/bubbles/v2/stopwatch"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/gabrzb/route22/internal/profile"
@@ -68,7 +70,8 @@ func (m *Model) finishConnect(msg connected) tea.Cmd {
 		m.loadProfiles()
 	}
 	id, conn := t.generation, t.conn
-	wait := func() tea.Msg { return disconnected{id, conn.Wait()} }
+	t.uptime = stopwatch.New(stopwatch.WithInterval(time.Minute))
+	wait := tea.Batch(func() tea.Msg { return disconnected{id, conn.Wait()} }, t.uptime.Init())
 	t.startup = t.profile.Command != ""
 	if attempt > 0 {
 		return tea.Batch(wait, m.restoreSession(t))
@@ -349,4 +352,33 @@ func (m *Model) authPromptForm(msg authPrompt) tea.Cmd {
 		},
 		OnCancel: func() { msg.reply <- nil },
 	})
+}
+
+// countUptime moves on the stopwatch of the connected tab it belongs to. A
+// tab that disconnected drops its ticks, which stops them.
+func (m *Model) countUptime(id int, msg tea.Msg) tea.Cmd {
+	for _, t := range m.tabs {
+		if t.conn != nil && t.uptime.ID() == id {
+			var cmd tea.Cmd
+			t.uptime, cmd = t.uptime.Update(msg)
+			return cmd
+		}
+	}
+	return nil
+}
+
+// uptime is how long a connection has been up, in minutes at least, or ""
+// for the first minute.
+func uptime(d time.Duration) string {
+	minutes := int(d / time.Minute)
+	switch {
+	case minutes < 1:
+		return ""
+	case minutes < 60:
+		return fmt.Sprintf("%dm", minutes)
+	case minutes < 24*60:
+		return fmt.Sprintf("%dh %dm", minutes/60, minutes%60)
+	default:
+		return fmt.Sprintf("%dd %dh", minutes/(24*60), minutes/60%24)
+	}
 }
