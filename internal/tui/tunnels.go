@@ -128,13 +128,15 @@ func (m *Model) tunnelListKey(msg tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 		id := item.ID
-		return m.start(&form.Form{Title: "Delete the tunnel " + item.Name,
+		return m.start(&form.Form{
+			Title: "Delete the tunnel " + item.Name,
 			OnSubmit: func([]string) (tea.Cmd, error) {
 				if err := m.store.DeleteTunnel(id); err != nil {
 					return nil, err
 				}
 				return nil, m.reloadTunnels(t)
-			}})
+			},
+		})
 	default:
 		return updateSearch(&l.search, &l.index, msg)
 	}
@@ -225,9 +227,7 @@ func (m *Model) tunnelListView(rect image.Rectangle) string {
 		}
 	}
 	title := "Tunnels"
-	if t != nil {
-		title += " · " + t.name
-	}
+
 	return components.SearchList(m.colors(), rect, title, l.search.View(), l.search.Value() != "",
 		rows, total, l.index, "No tunnels yet: press Ctrl+N to save one or Ctrl+O to open one", "No tunnels found")
 }
