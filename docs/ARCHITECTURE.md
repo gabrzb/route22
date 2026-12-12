@@ -6,7 +6,7 @@ Route22 is a terminal SSH and SFTP client written in Go. This document explains 
 
 ![Import graph of Route22's packages](media/architecture.svg)
 
-Arrows are imports. The arrow into the dashed box means `internal/tui` imports each package inside it. The graph has no cycles, and lower packages know nothing about the ones above them: `sftp`, `localfs`, `terminal`, `settings`, `keychain` and `lockpass` import nothing from the project. To change the drawing, open [`media/architecture.excalidraw`](media/architecture.excalidraw) in [Excalidraw](https://excalidraw.com) and export it over `architecture.svg`.
+Arrows are imports. The yellow box is `internal/tui`: it imports every subpackage drawn inside it, and an arrow leaving its border starts at `internal/tui` itself. The arrow into the dashed box means `internal/tui` imports each package inside it. The graph has no cycles, and lower packages know nothing about the ones above them: `sftp`, `localfs`, `terminal`, `settings`, `keychain` and `lockpass` import nothing from the project. To change the drawing, open [`media/architecture.excalidraw`](media/architecture.excalidraw) in [Excalidraw](https://excalidraw.com) and export it over `architecture.svg`.
 
 ## Packages
 
