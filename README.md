@@ -19,8 +19,6 @@ Route22 keeps your servers in a sidebar and gives each one a full workspace: tab
 
 ![Connecting to a server, opening two terminals, downloading a file over SFTP, previewing a README, browsing themes and the shortcut list](docs/media/tour.gif)
 
-In under a minute: add a server with `n`, open terminals with `s` and switch between them, browse both machines with `f` and download a 120 MiB file with a live progress bar, preview a text file, try themes with `t`, and see every shortcut with `?`.
-
 ## Highlights
 
 - **Sessions that remember.** Your servers stay in the sidebar between runs, searchable and grouped. Connections survive flaky networks with keepalives and automatic reconnection.
