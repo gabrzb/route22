@@ -11,6 +11,8 @@ of this file as the GitHub release notes.
 
 - The terminal's title names the current session, and only Route22 while the
   app is locked.
+- Transfers show in the terminal's own progress bar, in its tab or taskbar,
+  where the terminal has one.
 - Saved tunnels: `l` opens a list of the session's tunnels, where they are
   saved by name, edited, deleted, opened and closed.
 

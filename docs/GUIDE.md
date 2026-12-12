@@ -143,7 +143,7 @@ Inside a terminal, every key goes to the remote program except `Ctrl+]`, which s
 
 **Transfers** copy files or whole folders. Downloads suggest the folder open in the Local pane; uploads go to the folder open in Remote. An existing file is kept unless **Replace if it exists** is checked; a folder merges into an existing one, leaving links and special files out. Files keep their modification time.
 
-- **Progress**: a transfer that takes more than half a second shows a toast with a bar, the amount copied, the speed and the time left.
+- **Progress**: a transfer that takes more than half a second shows a toast with a bar, the amount copied, the speed and the time left. Terminals with a progress bar of their own, such as Windows Terminal, Ghostty or WezTerm, show it there too.
 - **Queue**: you don't have to wait; while one runs, up to five more wait in line per session. Other remote actions wait for the queue, since the SFTP channel serves one request at a time.
 - **Resume**: a file transfers to a `.route22-part` file next to its destination. If the transfer fails, the part stays, and transferring the same file to the same place again resumes where it stopped. `Ctrl+X` cancels, after confirming, and removes the part.
 

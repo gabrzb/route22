@@ -1,6 +1,13 @@
 package tui
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/gabrzb/route22/internal/remote"
+)
 
 func TestWindowTitleNamesTheSessionUnlessLocked(t *testing.T) {
 	m := &Model{width: 100, height: 30}
@@ -14,5 +21,23 @@ func TestWindowTitleNamesTheSessionUnlessLocked(t *testing.T) {
 	m.locked = true
 	if got := m.View().WindowTitle; got != AppName {
 		t.Fatalf("a locked screen should not name the session: %q", got)
+	}
+}
+
+func TestTerminalProgressFollowsTheTransfer(t *testing.T) {
+	now := time.Now()
+	running := &tab{transfer: &transfer{progress: &remote.Progress{}, started: now.Add(-time.Second)}}
+	m := &Model{tabs: []*tab{{}, running}}
+	if bar := m.terminalProgress(now); bar == nil || bar.State != tea.ProgressBarIndeterminate {
+		t.Fatalf("a transfer of unknown size should be indeterminate: %+v", bar)
+	}
+	running.transfer.progress.Total.Store(200)
+	running.transfer.progress.Done.Store(50)
+	if bar := m.terminalProgress(now); bar == nil || bar.State != tea.ProgressBarDefault || bar.Value != 25 {
+		t.Fatalf("progress = %+v, want 25%%", bar)
+	}
+	running.transfer.started = now
+	if bar := m.terminalProgress(now); bar != nil {
+		t.Fatal("a transfer should not show before transferDelay, like its toast")
 	}
 }

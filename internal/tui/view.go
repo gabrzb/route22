@@ -26,6 +26,7 @@ func (m *Model) colors() theme.Palette {
 func (m *Model) View() tea.View {
 	v := m.screen()
 	v.WindowTitle = m.windowTitle()
+	v.ProgressBar = m.terminalProgress(time.Now())
 	return v
 }
 
