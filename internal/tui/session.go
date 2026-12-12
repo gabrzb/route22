@@ -138,9 +138,8 @@ func (m *Model) activateSessionAction(action sessionAction) tea.Cmd {
 
 func (m *Model) sessionView(rect image.Rectangle) string {
 	t := m.current()
-	title, status, detail := "SSH sessions", "No open sessions", ""
+	title, status, detail := "Session", "No open sessions", ""
 	if t != nil {
-		title = "SSH session"
 		status = m.sessionIcon(t) + " " + t.state().String()
 		detail = profile.Endpoint(t.profile)
 		switch len(t.tunnels) {
@@ -152,10 +151,14 @@ func (m *Model) sessionView(rect image.Rectangle) string {
 		}
 	}
 	actions := m.sessionActions()
+	return components.SessionPanel(m.colors(), rect, title, status, detail, t != nil && len(t.tunnels) > 0,
+		actionItems(actions), m.selectedAction(actions), m.focus == sessionActionsFocus)
+}
+
+func actionItems(actions []sessionAction) []components.ActionItem {
 	items := make([]components.ActionItem, len(actions))
 	for i, action := range actions {
-		items[i] = components.ActionItem{Icon: action.icon, Label: action.label}
+		items[i] = components.ActionItem{Icon: action.icon, Label: action.label, Danger: action.key == "delete"}
 	}
-	return components.SessionPanel(m.colors(), rect, title, status, detail, t != nil && len(t.tunnels) > 0,
-		items, m.selectedAction(actions), m.focus == sessionActionsFocus)
+	return items
 }

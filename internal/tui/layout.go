@@ -128,7 +128,6 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 	case !m.browsing() && point.In(l.main):
 		actions := m.sessionActions()
-		rows := components.SessionActionRows(l.main)
 		selected := m.selectedAction(actions)
 		if _, ok := msg.(tea.MouseWheelMsg); ok {
 			switch mouse.Button {
@@ -140,10 +139,8 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			m.focus, m.actionKey = sessionActionsFocus, actions[selected].key
 		}
 		if _, ok := msg.(tea.MouseClickMsg); ok && point.X > l.main.Min.X && point.X < l.main.Max.X-1 {
-			row := point.Y - l.main.Min.Y - components.SessionActionRow
-			index := components.WindowStart(selected, rows) + row
-			if row >= 0 && row < rows && index < len(actions) {
-				return m.activateSessionAction(actions[index])
+			if i := components.SessionActionAt(l.main, actionItems(actions), selected, point.Y); i >= 0 {
+				return m.activateSessionAction(actions[i])
 			}
 		}
 	case m.browsing() && point.In(l.local):

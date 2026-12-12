@@ -65,7 +65,7 @@ func stateColor(p theme.Palette, state SessionState) lipgloss.Style {
 // Sidebar lists the sessions, followed by NewSessionLabel once there is one.
 func Sidebar(p theme.Palette, rect image.Rectangle, items []SidebarItem, active int, focused bool) string {
 	width, rows := rect.Dx()-4, SidebarRows(rect)
-	lines := []string{Heading(p, "Connections", focused), ""}
+	lines := []string{Heading(p, "Sessions", focused), ""}
 	if len(items) == 0 {
 		lines = append(lines, Placeholder(p, "None"))
 	}

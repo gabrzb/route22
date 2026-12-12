@@ -17,7 +17,41 @@ const SessionActionRow = 5
 // SessionActionRows is how many actions fit in the session panel.
 func SessionActionRows(rect image.Rectangle) int { return rect.Dy() - SessionActionRow - 1 }
 
-type ActionItem struct{ Icon, Label string }
+type ActionItem struct {
+	Icon, Label string
+	Danger      bool // drawn apart, in the danger color
+}
+
+// sessionActionLines maps each action line of the panel to its action, or -1
+// for the gap before the first danger action, which shows only when every
+// action fits.
+func sessionActionLines(actions []ActionItem, selected, rows int) []int {
+	var lines []int
+	if len(actions) < rows {
+		for i, action := range actions {
+			if action.Danger && i > 0 && !actions[i-1].Danger {
+				lines = append(lines, -1)
+			}
+			lines = append(lines, i)
+		}
+		return lines
+	}
+	start := WindowStart(selected, rows)
+	for i := start; i < min(len(actions), start+rows); i++ {
+		lines = append(lines, i)
+	}
+	return lines
+}
+
+// SessionActionAt is the index of the action drawn at row y of a
+// SessionPanel at rect, or -1.
+func SessionActionAt(rect image.Rectangle, actions []ActionItem, selected, y int) int {
+	lines := sessionActionLines(actions, selected, SessionActionRows(rect))
+	if row := y - rect.Min.Y - SessionActionRow; row >= 0 && row < len(lines) {
+		return lines[row]
+	}
+	return -1
+}
 
 // SessionPanel shows a session's state and the actions available for it.
 func SessionPanel(p theme.Palette, rect image.Rectangle, title, status, detail string, tunnel bool,
@@ -28,18 +62,26 @@ func SessionPanel(p theme.Palette, rect image.Rectangle, title, status, detail s
 		lines[1] += theme.Style(p.Success).Bold(true).Render(" · Tunnel active")
 	}
 	rows := SessionActionRows(rect)
-	start := WindowStart(selected, rows)
 	if len(actions) > rows {
 		position := strconv.Itoa(selected+1) + "/" + strconv.Itoa(len(actions))
 		lines[0] = Align(lines[0], muted.Render(position), rect.Dx()-4)
 	}
-	for i := start; i < min(len(actions), start+rows); i++ {
+	for _, i := range sessionActionLines(actions, selected, rows) {
+		if i < 0 {
+			lines = append(lines, "")
+			continue
+		}
 		action := actions[i]
 		label := action.Icon + " "
 		if action.Icon != ">_" {
 			label += " "
 		}
-		lines = append(lines, Row(p, label+action.Label, rect.Dx()-4, focused && i == selected, focused))
+		highlighted := focused && i == selected
+		line := Row(p, label+action.Label, rect.Dx()-4, highlighted, focused)
+		if action.Danger && !highlighted {
+			line = theme.Style(p.ButtonDanger).Render(line)
+		}
+		lines = append(lines, line)
 	}
 	return Box(p, rect, lines, focused)
 }
