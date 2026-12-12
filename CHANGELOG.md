@@ -24,6 +24,7 @@ of this file as the GitHub release notes.
   actions in the session panel.
 - Dialogs are up to 80 columns wide, so longer tunnels fit.
 - The rule under the header fades from the logo's color to the muted one.
+- The transfer bar fills from the muted color to the accent at its edge.
 - **Delete session** sits apart from the other actions, in the danger color.
 - The sidebar and the session panel both speak of sessions, where one said
   Connections and the other SSH sessions.
