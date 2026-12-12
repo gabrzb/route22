@@ -9,6 +9,8 @@ of this file as the GitHub release notes.
 
 ### Added
 
+- The terminal's title names the current session, and only Route22 while the
+  app is locked.
 - Saved tunnels: `l` opens a list of the session's tunnels, where they are
   saved by name, edited, deleted, opened and closed.
 
