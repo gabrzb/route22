@@ -116,8 +116,7 @@ func (m *Model) paste(msg tea.PasteMsg) tea.Cmd {
 		return nil
 	}
 	if m.shellFocused() {
-		m.pasteShell(msg.Content)
-		return nil
+		return m.pasteShell(msg.Content)
 	}
 	for o := top; o != noOverlay; o = m.overlayBelow(o) {
 		switch o {

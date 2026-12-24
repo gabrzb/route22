@@ -10,6 +10,8 @@ of this file as the GitHub release notes.
 ### Added
 
 - `x` and **Stop reconnecting** end the wait for an automatic reconnection.
+- Pasting text with line breaks into a program that would run each line at once
+  shows the text and asks first.
 
 ### Changed
 
@@ -30,6 +32,8 @@ of this file as the GitHub release notes.
   longer overwrites their version; the edit is kept on this computer.
 - When an edited file cannot be uploaded for lack of permission, the notice says
   where the edit is kept.
+- Pasting sends line breaks as Enter, as terminals do, and while broadcasting
+  each terminal gets the paste the way its own program asked for.
 
 ### Security
 
@@ -47,6 +51,8 @@ of this file as the GitHub release notes.
 - Automatic reconnection stops when the server's key changed, instead of trying
   the same server again.
 - Leaving a shell whose last command failed no longer shows an error notice.
+- Pasted text can no longer end the terminal's bracketed paste early and run
+  commands, as escape characters are left out.
 
 ## [0.3.1] - 2026-12-11
 
