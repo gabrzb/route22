@@ -7,6 +7,15 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- A line of `known_hosts` that cannot be read is skipped, as OpenSSH does,
+  instead of blocking every connection.
+
+### Removed
+
+- DSA (`ssh-dss`) keys no longer work for signing in. OpenSSH dropped them too.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added
