@@ -48,7 +48,7 @@ func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, 
 		// A server that refuses it still opens the terminal, as with ssh -A.
 		_ = agent.RequestAgentForwarding(session)
 	}
-	if err := session.RequestPty("xterm", height, width, ssh.TerminalModes{ssh.ECHO: 1}); err != nil {
+	if err := session.RequestPty("xterm-256color", height, width, ssh.TerminalModes{ssh.ECHO: 1}); err != nil {
 		_ = session.Close()
 		return nil, err
 	}

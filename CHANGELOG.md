@@ -9,6 +9,8 @@ of this file as the GitHub release notes.
 
 ### Changed
 
+- Terminals open as `xterm-256color`, so programs use 256 colors and shells such
+  as Ubuntu's turn on their color prompt.
 - Terminal history takes less memory: rows drop their trailing blanks, and a
   full history no longer slows down heavy output.
 
