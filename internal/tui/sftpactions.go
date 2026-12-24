@@ -66,14 +66,21 @@ func eachTransfer(items []string, progress *remote.Progress, transfer func(strin
 	return nil
 }
 
+// remoteFolders says which names of the remote folder are folders, including
+// those a filter hides, which may still be marked.
+func remoteFolders(t *tab) map[string]bool {
+	isDir := map[string]bool{}
+	for _, e := range t.browser.all {
+		isDir[e.Name] = e.IsDir()
+	}
+	return isDir
+}
+
 // markedRemoteKey downloads or deletes every marked remote entry.
 func (m *Model) markedRemoteKey(t *tab, key string) tea.Cmd {
 	names := slices.Sorted(maps.Keys(t.browser.marked))
 	dir := t.browser.dir
-	isDir := map[string]bool{}
-	for _, e := range t.browser.entries {
-		isDir[e.Name] = e.IsDir()
-	}
+	isDir := remoteFolders(t)
 	if key == "delete" {
 		return m.start(&form.Form{Title: fmt.Sprintf("Delete %d items, with everything in the folders among them", len(names)),
 			OnSubmit: func([]string) (tea.Cmd, error) {
