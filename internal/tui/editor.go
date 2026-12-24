@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 
 	tea "charm.land/bubbletea/v2"
@@ -20,6 +21,12 @@ type editing struct {
 	remoteDir string // where it goes back
 	local     string // the copy, named like the remote file
 	sum       [32]byte
+	original  sftp.Entry // the remote file when it was copied
+}
+
+// changedSince reports whether the remote file is no longer the one copied.
+func (e editing) changedSince(now sftp.Entry) bool {
+	return now.Size != e.original.Size || !now.Modified.Equal(e.original.Modified)
 }
 
 type editorClosed struct {
@@ -36,6 +43,10 @@ func (m *Model) editRemote(t *tab, e sftp.Entry, target string) tea.Cmd {
 	}
 	dir := t.browser.dir
 	return t.operation(func(c *remote.Connection) result {
+		original, err := c.Files.Stat(target)
+		if err != nil {
+			return result{err: err}
+		}
 		tmp, err := os.MkdirTemp("", "route22-edit-*")
 		if err != nil {
 			return result{err: err}
@@ -50,7 +61,7 @@ func (m *Model) editRemote(t *tab, e sftp.Entry, target string) tea.Cmd {
 			_ = os.RemoveAll(tmp)
 			return result{err: err}
 		}
-		return result{label: "Editing " + e.Name, edit: &editing{remoteDir: dir, local: local, sum: sha256.Sum256(data)}}
+		return result{label: "Editing " + e.Name, edit: &editing{remoteDir: dir, local: local, sum: sha256.Sum256(data), original: original}}
 	})
 }
 
@@ -68,13 +79,18 @@ func (m *Model) finishEditing(msg editorClosed) tea.Cmd {
 	cleanup := func() { _ = os.RemoveAll(filepath.Dir(edit.local)) }
 	data, err := os.ReadFile(edit.local)
 	switch {
+	case err != nil:
+		cleanup()
+		t.report("", errors.Join(msg.err, err))
+		return nil
+	case msg.err != nil && !bytes.Equal(edit.sum[:], sha256Sum(data)):
+		// It may have failed after saving. Uploading is not safe, as vim's :cq
+		// fails on purpose, but neither is dropping the changes.
+		t.report("", fmt.Errorf("the editor failed, your edit is kept at %s: %w", edit.local, msg.err))
+		return nil
 	case msg.err != nil:
 		cleanup()
 		t.report("", fmt.Errorf("the editor failed: %w", msg.err))
-		return nil
-	case err != nil:
-		cleanup()
-		t.report("", err)
 		return nil
 	case bytes.Equal(edit.sum[:], sha256Sum(data)):
 		cleanup()
@@ -88,19 +104,30 @@ func (m *Model) finishEditing(msg editorClosed) tea.Cmd {
 	}
 	cmd, err := m.queueTransfer(t, transferJob{name: filepath.Base(edit.local), upload: true,
 		work: func(c *remote.Connection, progress *remote.Progress) result {
-			err := c.Upload(edit.local, edit.remoteDir, progress, true)
+			now, err := c.Files.Stat(path.Join(edit.remoteDir, filepath.Base(edit.local)))
+			if err == nil && edit.changedSince(now) {
+				err = errors.New("the file changed on the server while you edited it")
+			}
+			if err == nil {
+				err = c.Upload(edit.local, edit.remoteDir, progress, true)
+			}
 			if err == nil {
 				cleanup()
 			} else {
-				err = fmt.Errorf("%w; your edit is kept at %s", err, edit.local)
+				err = keptEdit(edit, err)
 			}
 			files, refreshErr := c.Files.ReadDir(edit.remoteDir)
 			return result{dir: edit.remoteDir, entries: files, label: "Saved " + filepath.Base(edit.local), err: err, refreshErr: refreshErr}
 		}})
 	if err != nil {
-		t.report("", fmt.Errorf("%w; your edit is kept at %s", err, edit.local))
+		t.report("", keptEdit(edit, err))
 	}
 	return cmd
+}
+
+// keptEdit names the local copy before the cause, where plainError keeps it.
+func keptEdit(edit editing, err error) error {
+	return fmt.Errorf("your edit is kept at %s: %w", edit.local, err)
 }
 
 func sha256Sum(data []byte) []byte {

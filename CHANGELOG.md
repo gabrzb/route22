@@ -20,6 +20,12 @@ of this file as the GitHub release notes.
   by its owner, which broke scripts and files that services read.
 - A transfer starts over when its source changed after the attempt that left a
   part, instead of joining two versions of the file.
+- An edit is kept on this computer when the editor exits with an error after
+  saving, instead of being deleted.
+- Saving a remote file that someone else changed while it was being edited no
+  longer overwrites their version; the edit is kept on this computer.
+- When an edited file cannot be uploaded for lack of permission, the notice says
+  where the edit is kept.
 
 ## [0.3.1] - 2026-12-11
 
