@@ -53,6 +53,10 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      - name: Check for known vulnerabilities
+        if: runner.os == 'Linux'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
       - name: Build
         run: go build ./...
 
