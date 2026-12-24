@@ -15,6 +15,8 @@ of this file as the GitHub release notes.
 ### Fixed
 
 - Deleting marked folders works while a filter hides them from the listing.
+- The confirmation to delete a folder counts the links in it; a folder with
+  only links was called empty.
 
 ## [0.3.1] - 2026-12-11
 

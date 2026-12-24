@@ -144,3 +144,21 @@ func TestFolderTransfersResumeAndReplace(t *testing.T) {
 		t.Fatal("RemoveAll should delete the folder and its contents")
 	}
 }
+
+func TestCountTreeCountsLinks(t *testing.T) {
+	dir := t.TempDir()
+	c := openSSHFiles(t, dir)
+	home, err := c.Files.RealPath(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "links", "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("nowhere", filepath.Join(dir, "links", "sub", "link")); err != nil {
+		t.Skip("symbolic links are unavailable:", err)
+	}
+	if n, err := c.CountTree(path.Join(home, "links")); err != nil || n != 2 {
+		t.Fatalf("CountTree = %d, %v", n, err)
+	}
+}
