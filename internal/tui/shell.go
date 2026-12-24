@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -169,6 +170,8 @@ func (m *Model) updateShell(msg shellOutput) tea.Cmd {
 	}
 	var copy tea.Cmd
 	if msg.pane.copied != "" {
+		// Said aloud, since a server could swap a command the user is about to paste.
+		m.settingsNotice = newNotice(fmt.Sprintf("%s copied %d characters to your clipboard", t.name, utf8.RuneCountInString(msg.pane.copied)), nil)
 		copy, msg.pane.copied = tea.SetClipboard(msg.pane.copied), ""
 	}
 	if msg.err != nil {

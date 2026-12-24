@@ -12,6 +12,11 @@ of this file as the GitHub release notes.
 - Terminal history takes less memory: rows drop their trailing blanks, and a
   full history no longer slows down heavy output.
 
+### Security
+
+- A notice says when a remote program changes your clipboard, and from which
+  session, so a server cannot swap what you are about to paste unseen.
+
 ## [0.3.1] - 2026-12-11
 
 ### Added
