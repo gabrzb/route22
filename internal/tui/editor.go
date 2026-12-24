@@ -68,13 +68,18 @@ func (m *Model) finishEditing(msg editorClosed) tea.Cmd {
 	cleanup := func() { _ = os.RemoveAll(filepath.Dir(edit.local)) }
 	data, err := os.ReadFile(edit.local)
 	switch {
+	case err != nil:
+		cleanup()
+		t.report("", errors.Join(msg.err, err))
+		return nil
+	case msg.err != nil && !bytes.Equal(edit.sum[:], sha256Sum(data)):
+		// It may have failed after saving. Uploading is not safe, as vim's :cq
+		// fails on purpose, but neither is dropping the changes.
+		t.report("", fmt.Errorf("the editor failed: %w; your edit is kept at %s", msg.err, edit.local))
+		return nil
 	case msg.err != nil:
 		cleanup()
 		t.report("", fmt.Errorf("the editor failed: %w", msg.err))
-		return nil
-	case err != nil:
-		cleanup()
-		t.report("", err)
 		return nil
 	case bytes.Equal(edit.sum[:], sha256Sum(data)):
 		cleanup()
