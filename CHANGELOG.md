@@ -31,6 +31,9 @@ of this file as the GitHub release notes.
 
 - On Windows, a server can no longer place downloaded files outside the chosen
   folder with names that hold a backslash or a drive letter.
+- Deleting marked folders works while a filter hides them from the listing.
+- The confirmation to delete a folder counts the links in it; a folder with
+  only links was called empty.
 
 ## [0.3.1] - 2026-12-11
 

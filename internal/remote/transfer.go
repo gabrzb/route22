@@ -333,12 +333,23 @@ func (c *Connection) RemoveAll(p string, isDir bool) error {
 	return c.Files.Remove(p, true)
 }
 
-// CountTree counts the files and folders below a remote folder, up to
+// CountTree counts everything below a remote folder, links included, up to
 // maxTreeEntries, to say what deleting it removes.
 func (c *Connection) CountTree(dir string) (int, error) {
-	files, dirs, _, err := c.remoteTree(dir)
-	if err != nil {
-		return 0, err
+	count := 0
+	for dirs := []string{dir}; len(dirs) > 0; dirs = dirs[1:] {
+		entries, err := c.Files.ReadDir(dirs[0])
+		if err != nil {
+			return 0, err
+		}
+		if count += len(entries); count > maxTreeEntries {
+			return 0, fmt.Errorf("the folder has more than %d entries", maxTreeEntries)
+		}
+		for _, e := range entries {
+			if e.IsDir() {
+				dirs = append(dirs, path.Join(dirs[0], e.Name))
+			}
+		}
 	}
-	return len(files) + len(dirs) - 1, nil
+	return count, nil
 }

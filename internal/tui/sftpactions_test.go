@@ -76,3 +76,13 @@ func TestPermissionsAreTypedInOctal(t *testing.T) {
 		t.Fatal("a valid mode should be applied")
 	}
 }
+
+func TestMarkedFoldersHiddenByAFilterAreStillFolders(t *testing.T) {
+	m, session := browsingModel()
+	press(m, tea.Key{Code: tea.KeySpace}) // the folder app
+	session.browser.view.Filter = "log"
+	session.browser.rearrange()
+	if got := remoteFolders(session); !got["app"] || got["a.log"] {
+		t.Fatalf("folders = %v", got)
+	}
+}
