@@ -84,7 +84,10 @@ func (m *Model) sessionActions() []sessionAction {
 	for i, tunnel := range t.tunnels {
 		actions = append(actions, sessionAction{"Close tunnel " + tunnel.String(), tunnelAction(i), "⊘"})
 	}
-	if t.conn != nil || t.busy {
+	switch {
+	case t.reconnect.waiting != 0:
+		actions = append(actions, sessionAction{"Stop reconnecting", "x", "−"})
+	case t.conn != nil || t.busy:
 		actions = append(actions, sessionAction{"Disconnect", "x", "−"})
 	}
 	return append(actions, sessionAction{"Delete session", "delete", "×"})

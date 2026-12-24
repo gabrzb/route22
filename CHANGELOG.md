@@ -7,6 +7,10 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- `x` and **Stop reconnecting** end the wait for an automatic reconnection.
+
 ### Changed
 
 - Terminal history takes less memory: rows drop their trailing blanks, and a
@@ -40,6 +44,8 @@ of this file as the GitHub release notes.
   size, as the one of saved servers does.
 - Forgetting or replacing a server key keeps a `known_hosts` that is a symbolic
   link, and changes the file it points to.
+- Automatic reconnection stops when the server's key changed, instead of trying
+  the same server again.
 
 ## [0.3.1] - 2026-12-11
 

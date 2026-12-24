@@ -89,7 +89,7 @@ Server keys are checked against `~/.ssh/known_hosts` and the system's (`/etc/ssh
 
 Connections send a keepalive every 15 seconds and close after three go unanswered, so a connection lost behind a NAT or firewall shows up within a minute. `ServerAliveInterval` and `ServerAliveCountMax` change both, and `ServerAliveInterval 0` turns them off; the preferences can override them.
 
-When a connection drops by itself, Route22 reconnects after 2, 5, 10 and 30 seconds, then gives up. It reopens the tunnels and as many terminals as were open; they start new shells, so what ran in them is lost. It stops when it needs a password that is not saved or when the server's key is unknown, and anything you do with the tab stops it too. Automatic reconnection can be turned off in the preferences.
+When a connection drops by itself, Route22 reconnects after 2, 5, 10 and 30 seconds, then gives up. It reopens the tunnels and as many terminals as were open; they start new shells, so what ran in them is lost. It stops when it needs a password that is not saved or when the server's key is unknown or changed, and `x` or **Stop reconnecting** ends the wait. Automatic reconnection can be turned off in the preferences.
 
 ## Terminals
 

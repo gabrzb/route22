@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -89,5 +90,30 @@ func TestUserDisconnectDoesNotReconnect(t *testing.T) {
 	m, session = reconnectModel(t)
 	if cmd := m.update(disconnected{id: 7}); cmd != nil || session.reconnect.waiting != 0 {
 		t.Fatal("a clean close should not reconnect")
+	}
+}
+
+func TestReconnectingStopsWhenTheServerKeyChanged(t *testing.T) {
+	m, session := reconnectModel(t)
+	m.update(disconnected{id: 7, err: errors.New("broken pipe")})
+	m.update(timer.TimeoutMsg{ID: session.reconnect.countdown.ID()})
+	m.update(connected{id: session.generation, err: &remote.ChangedHostError{Host: "h.test:22", Key: fakeKey(t)}})
+	if session.reconnect.waiting != 0 || !strings.Contains(session.notice.text, "needs you") {
+		t.Fatalf("a changed key should stop the attempts, notice = %q", session.notice.text)
+	}
+}
+
+func TestTheCountdownCanBeStopped(t *testing.T) {
+	m, session := reconnectModel(t)
+	m.update(disconnected{id: 7, err: errors.New("broken pipe")})
+	offered := func() bool {
+		return slices.ContainsFunc(m.sessionActions(), func(a sessionAction) bool { return a.label == "Stop reconnecting" })
+	}
+	if !offered() {
+		t.Fatal("the session should offer to stop reconnecting")
+	}
+	m.key("x")
+	if session.reconnect.waiting != 0 || offered() || session.notice.text != "Reconnection stopped" {
+		t.Fatalf("x should stop the countdown, notice = %q", session.notice.text)
 	}
 }

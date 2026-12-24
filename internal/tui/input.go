@@ -207,6 +207,11 @@ func (m *Model) key(key string) tea.Cmd {
 			m.focus = remotePane
 		}
 	case "x":
+		if t != nil && t.reconnect.waiting != 0 {
+			t.disconnect()
+			t.report("Reconnection stopped", nil)
+			return nil
+		}
 		if t != nil && (t.conn != nil || t.busy) {
 			return m.start(&form.Form{Title: "Disconnect session",
 				OnSubmit: func([]string) (tea.Cmd, error) {
