@@ -24,6 +24,9 @@ type Screen struct {
 	saved, main                       image.Point
 	top, bottom                       int
 	wrap, hidden                      bool
+	last                              rune    // the last character printed, which CSI b repeats
+	drawing                           [2]bool // whether G0 and G1 hold the line-drawing set
+	charset                           int     // which of them is in use
 	ApplicationCursor, BracketedPaste bool
 	mouse                             MouseMode // what mouse events the remote program asked for
 	mouseSGR                          bool      // and whether it reads them in the SGR encoding
@@ -96,10 +99,18 @@ var ascii = func() (table [utf8.RuneSelf]string) {
 	return table
 }()
 
+// lineDrawing is the DEC special character set from ` to ~, with which programs
+// such as dialog and mc draw boxes.
+var lineDrawing = []rune("◆▒␉␌␍␊°±␤␋┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·")
+
 func (s *Screen) print(r rune) {
 	if !unicode.IsPrint(r) {
 		return
 	}
+	if s.drawing[s.charset] && r >= '`' && r <= '~' {
+		r = lineDrawing[r-'`']
+	}
+	s.last = r
 	text, width := "", 1
 	if r < utf8.RuneSelf {
 		text = ascii[r]
@@ -144,10 +155,18 @@ func (s *Screen) execute(b byte) {
 		s.move(x-1, y)
 	case '\t':
 		s.move((x/8+1)*8, y)
+	case 0x0e, 0x0f: // shift out to G1, shift in to G0
+		s.charset = int(0x0f - b)
 	}
 }
 
 func (s *Screen) escape(cmd ansi.Cmd) {
+	switch cmd.Intermediate() {
+	case '(':
+		s.drawing[0] = cmd.Final() == '0'
+	case ')':
+		s.drawing[1] = cmd.Final() == '0'
+	}
 	if cmd.Intermediate() != 0 {
 		return
 	}
@@ -174,6 +193,7 @@ func (s *Screen) escape(cmd ansi.Cmd) {
 		s.top, s.bottom = 0, s.grid.Height()
 		s.ApplicationCursor, s.BracketedPaste, s.hidden = false, false, false
 		s.mouse, s.mouseSGR = 0, false
+		s.drawing, s.charset = [2]bool{}, 0
 		s.move(0, 0)
 	}
 }
@@ -315,6 +335,15 @@ func (s *Screen) csi(cmd ansi.Cmd, params ansi.Params) {
 		s.grid.DeleteCell(x, y, n, nil)
 	case 'X':
 		s.grid.ClearArea(uv.Rect(x, y, min(n, w-x), 1))
+	case 'b':
+		if s.last != 0 {
+			drawing := s.drawing
+			s.drawing = [2]bool{} // last is already translated
+			for range n {
+				s.print(s.last)
+			}
+			s.drawing = drawing
+		}
 	case 's':
 		s.saved = s.position
 	case 'u':

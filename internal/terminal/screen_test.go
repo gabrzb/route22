@@ -43,6 +43,12 @@ func TestScreenInterpretsOutput(t *testing.T) {
 		{"delete lines", 4, 3, "a\r\nb\r\nc\x1b[1;1H\x1b[2M", []string{"c"}},
 		{"reverse index at top", 4, 3, "a\r\nb\x1b[1;1H\x1bM", []string{"", "a", "b"}},
 		{"scroll down", 4, 3, "a\r\nb\r\nc\x1b[2T", []string{"", "", "a"}},
+		{"line drawing", 10, 3, "\x1b(0lqk\x1b(Bq", []string{"┌─┐q"}},
+		{"line drawing in G1", 10, 3, "\x1b)0q\x0eq\x0fq", []string{"q─q"}},
+		{"line drawing after a reset", 10, 3, "\x1b(0\x1bcq", []string{"q"}},
+		{"repeat", 10, 3, "a-\x1b[4bz", []string{"a-----z"}},
+		{"repeat a drawn line", 10, 3, "\x1b(0q\x1b[2b", []string{"───"}},
+		{"repeat nothing", 10, 3, "\x1b[4bz", []string{"z"}},
 		{"control characters dropped", 10, 3, "a\x1b]0;title\x07b", []string{"ab"}},
 	}
 	for _, tt := range tests {
