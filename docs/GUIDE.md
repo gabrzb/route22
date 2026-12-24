@@ -116,6 +116,8 @@ Inside a terminal, every key goes to the remote program except `Ctrl+]`, which s
 
 **Copying.** Drag over the text to select it; releasing copies it, and a double click copies a word. Copying uses OSC 52, so it reaches your clipboard even through tmux or another SSH session, when your terminal allows it (tmux needs `set-clipboard on`). Remote programs can copy the same way, as vim and tmux do when they yank, but they can never read the clipboard.
 
+**Pasting.** When the program in the terminal does not support bracketed paste, as older shells do not, each pasted line would run at once, so Route22 shows the text and asks first.
+
 **Mouse.** Programs that use the mouse, such as `vim`, `htop` and `mc`, get clicks, drags and the wheel; hold `Shift` to select text instead.
 
 **Logs** go to the `logs` folder next to the settings, one file per terminal named after the session and the time, as plain text without colors: the rows that scroll off and, when logging stops, the rows still on screen. The alternate screen is not logged. The tab bar shows `● REC` while logging and `BROADCAST` while broadcasting.

@@ -22,6 +22,11 @@ of this file as the GitHub release notes.
 - Pasting sends line breaks as Enter, as terminals do, and while broadcasting
   each terminal gets the paste the way its own program asked for.
 
+### Added
+
+- Pasting text with line breaks into a program that would run each line at once
+  shows the text and asks first.
+
 ## [0.3.1] - 2026-12-11
 
 ### Added

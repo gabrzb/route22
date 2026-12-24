@@ -331,17 +331,39 @@ func (m *Model) confirmCloseShell(t *tab, pane *shellPane) tea.Cmd {
 		}})
 }
 
-func (m *Model) pasteShell(text string) {
+// pasteShell pastes into the terminal. A program without bracketed paste, such
+// as an older shell, runs each line as it arrives, so those ask first.
+func (m *Model) pasteShell(text string) tea.Cmd {
 	t := m.current()
 	screen := t.shell().screen
 	if screen == nil || !m.fitsTerminal() {
-		return
+		return nil
 	}
 	if len(text) > 64<<10 {
 		t.report("", errors.New("the text to paste into the terminal exceeds 64 KiB"))
-		return
+		return nil
 	}
-	for _, pane := range m.broadcastTargets() {
+	text = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text) // terminals send either
+	targets := m.broadcastTargets()
+	runs := slices.ContainsFunc(targets, func(p *shellPane) bool { return p.screen != nil && !p.screen.BracketedPaste })
+	if lines := strings.Count(strings.TrimRight(text, "\n"), "\n") + 1; runs && strings.Contains(text, "\n") {
+		title := "Paste a line that runs at once"
+		if lines > 1 {
+			title = fmt.Sprintf("Paste %d lines that run at once", lines)
+		}
+		return m.start(&form.Form{Title: title, Details: strings.Split(text, "\n"),
+			OnSubmit: func([]string) (tea.Cmd, error) {
+				sendPaste(t, targets, text)
+				return nil, nil
+			}})
+	}
+	sendPaste(t, targets, text)
+	return nil
+}
+
+// sendPaste pastes text into each terminal, reporting failures on t.
+func sendPaste(t *tab, targets []*shellPane, text string) {
+	for _, pane := range targets {
 		if pane.screen == nil {
 			continue
 		}
