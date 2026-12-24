@@ -38,6 +38,8 @@ of this file as the GitHub release notes.
   crashes Route22.
 - The search fields of snippets, tunnels and known hosts follow the window's
   size, as the one of saved servers does.
+- Forgetting or replacing a server key keeps a `known_hosts` that is a symbolic
+  link, and changes the file it points to.
 
 ## [0.3.1] - 2026-12-11
 

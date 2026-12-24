@@ -90,3 +90,23 @@ func TestKnownHostsCanBeListedForgottenAndReplaced(t *testing.T) {
 		t.Fatalf("known_hosts = %q", data)
 	}
 }
+
+func TestForgettingAKeyKeepsALinkedKnownHosts(t *testing.T) {
+	dir := t.TempDir()
+	file, link := filepath.Join(dir, "dotfiles"), filepath.Join(dir, "known_hosts")
+	if err := os.WriteFile(file, []byte("first\nsecond\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(file, link); err != nil {
+		t.Skip("symbolic links are unavailable:", err)
+	}
+	if err := removeLines(link, []KnownHost{{Line: 1, Text: "first"}}); err != nil {
+		t.Fatal(err)
+	}
+	if target, err := os.Readlink(link); err != nil || target != file {
+		t.Fatalf("known_hosts should stay a link: %q, %v", target, err)
+	}
+	if data, _ := os.ReadFile(file); string(data) != "second\n" {
+		t.Fatalf("the linked file = %q", data)
+	}
+}
