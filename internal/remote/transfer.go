@@ -244,14 +244,19 @@ func (c *Connection) uploadFile(src, dest string, progress *Progress, replace, s
 		return err
 	}
 	if err := c.publish(part, dest, replace); err != nil {
-		return errors.Join(err, c.Files.Remove(part, false))
+		_ = c.Files.Remove(part, false)
+		return err
 	}
 	_ = c.Files.Chtimes(dest, info.ModTime())
 	return nil
 }
 
+// backupSuffix ends the name an existing file has while a part takes its place.
+const backupSuffix = ".route22-old"
+
 // publish renames a finished part to dest. SFTP v3 renames never replace, so
-// replacing uses posix-rename when the server has it, or removes dest first.
+// replacing uses posix-rename when the server has it, or moves dest aside
+// first and back if the part cannot take its place.
 func (c *Connection) publish(part, dest string, replace bool) error {
 	if !replace {
 		return c.Files.Rename(part, dest)
@@ -260,11 +265,25 @@ func (c *Connection) publish(part, dest string, replace bool) error {
 	if !errors.Is(err, sftp.ErrUnsupported) {
 		return err
 	}
-	if info, err := c.Files.Stat(dest); err == nil && info.IsDir() {
+	info, err := c.Files.Stat(dest)
+	if err != nil {
+		return c.Files.Rename(part, dest) // nothing to replace
+	}
+	if info.IsDir() {
 		return fmt.Errorf("%s is a folder", dest)
 	}
-	_ = c.Files.Remove(dest, false) // it may not exist
-	return c.Files.Rename(part, dest)
+	backup := path.Join(path.Dir(dest), "."+path.Base(dest)+backupSuffix)
+	if err := c.Files.Rename(dest, backup); err != nil {
+		return err
+	}
+	if err := c.Files.Rename(part, dest); err != nil {
+		if restoreErr := c.Files.Rename(backup, dest); restoreErr != nil {
+			return fmt.Errorf("the previous file is kept at %s: %w", backup, err)
+		}
+		return err
+	}
+	_ = c.Files.Remove(backup, false)
+	return nil
 }
 
 // RemoveAll deletes a remote file, or a folder with everything in it.

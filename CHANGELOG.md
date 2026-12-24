@@ -12,6 +12,11 @@ of this file as the GitHub release notes.
 - Terminal history takes less memory: rows drop their trailing blanks, and a
   full history no longer slows down heavy output.
 
+### Fixed
+
+- Replacing a file on a server without `posix-rename` moves the old one aside
+  and back if the upload cannot finish, instead of deleting it first.
+
 ## [0.3.1] - 2026-12-11
 
 ### Added

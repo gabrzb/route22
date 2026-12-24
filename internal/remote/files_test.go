@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,12 @@ import (
 )
 
 func openSSHFiles(t *testing.T, dir string) *Connection {
+	t.Helper()
+	return openSSHFilesThrough(t, dir, func(r io.Reader) io.Reader { return r })
+}
+
+// openSSHFilesThrough reads the server's replies through wrap.
+func openSSHFilesThrough(t *testing.T, dir string, wrap func(io.Reader) io.Reader) *Connection {
 	t.Helper()
 	binary, err := exec.LookPath("sftp-server")
 	if err != nil {
@@ -51,7 +58,7 @@ func openSSHFiles(t *testing.T, dir string) *Connection {
 		_ = in.Close()
 		_ = cmd.Wait()
 	})
-	files, err := sftp.New(in, out, in)
+	files, err := sftp.New(in, wrap(out), in)
 	if err != nil {
 		t.Fatal(err)
 	}
