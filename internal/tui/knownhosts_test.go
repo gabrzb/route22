@@ -118,3 +118,17 @@ func TestForgettingTheLastMatchKeepsTheCursorInTheList(t *testing.T) {
 		t.Fatal("Delete should act on the match that is left")
 	}
 }
+
+func TestSearchFieldsFollowTheWindow(t *testing.T) {
+	m := &Model{width: 96, height: 24}
+	m.snippets = &snippetPicker{search: m.newSearch("")}
+	m.tunnelList = &tunnelPicker{search: m.newSearch("")}
+	m.knownHosts = &knownHostsPicker{search: m.newSearch("")}
+	before := m.searchWidth()
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	for _, got := range []int{m.snippets.search.Width(), m.tunnelList.search.Width(), m.knownHosts.search.Width()} {
+		if got != m.searchWidth() || got == before {
+			t.Fatalf("search width = %d, want %d", got, m.searchWidth())
+		}
+	}
+}

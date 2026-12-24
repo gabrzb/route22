@@ -25,15 +25,22 @@ var (
 	replaceHostKey   = remote.ReplaceHostKey
 )
 
+const searchPrompt = "/ "
+
 // newSearch is the search field above a list overlay.
 func (m *Model) newSearch(placeholder string) textinput.Model {
 	search := textinput.New()
-	search.Prompt = "/ "
+	search.Prompt = searchPrompt
 	search.Placeholder = placeholder
 	search.CharLimit = 256
 	search.SetStyles(theme.InputStyles(m.colors()))
-	search.SetWidth(max(1, m.layout().main.Dx()-4-ansi.StringWidth(search.Prompt)-1))
+	search.SetWidth(m.searchWidth())
 	return search
+}
+
+// searchWidth leaves room for the pane's borders, the prompt and the cursor.
+func (m *Model) searchWidth() int {
+	return max(1, m.layout().main.Dx()-4-ansi.StringWidth(searchPrompt)-1)
 }
 
 // updateSearch passes msg to a list's search field and moves the cursor back

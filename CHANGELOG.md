@@ -16,6 +16,8 @@ of this file as the GitHub release notes.
 
 - Forgetting two keys in a row from a filtered list of known hosts no longer
   crashes Route22.
+- The search fields of snippets, tunnels and known hosts follow the window's
+  size, as the one of saved servers does.
 
 ## [0.3.1] - 2026-12-11
 

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/gabrzb/route22/internal/profile"
 	"github.com/gabrzb/route22/internal/remote"
@@ -53,8 +52,21 @@ func (m *Model) openProfiles() tea.Cmd {
 	return m.profileSearch.Focus()
 }
 
-func (m *Model) resizeProfileSearch() {
-	m.profileSearch.SetWidth(max(1, m.layout().main.Dx()-4-ansi.StringWidth(m.profileSearch.Prompt)-1))
+// resizeSearches fits the search field of every open list to the window.
+func (m *Model) resizeSearches() {
+	width := m.searchWidth()
+	if m.showProfiles {
+		m.profileSearch.SetWidth(width)
+	}
+	if m.snippets != nil {
+		m.snippets.search.SetWidth(width)
+	}
+	if m.tunnelList != nil {
+		m.tunnelList.search.SetWidth(width)
+	}
+	if m.knownHosts != nil {
+		m.knownHosts.search.SetWidth(width)
+	}
 }
 
 // profileKey sends text to the search bar; arrows, Enter, Delete and Esc act on the list.
