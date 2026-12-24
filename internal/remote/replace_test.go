@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/gabrzb/route22/internal/sftp"
@@ -45,5 +47,40 @@ func TestReplacingWithoutPosixRenameNeverLosesTheFile(t *testing.T) {
 	}
 	if entries, err := c.Files.ReadDir(home); err != nil || len(entries) != 1 {
 		t.Fatalf("leftovers: %+v, %v", entries, err)
+	}
+}
+
+func TestReplacingKeepsPermissions(t *testing.T) {
+	c := openSSHFiles(t, t.TempDir())
+	home, err := c.Files.RealPath(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(t.TempDir(), "run.sh")
+	writeLocal(t, src, "old")
+	if err := c.Upload(src, home, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	dest := path.Join(home, "run.sh")
+	if err := c.Files.Chmod(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Upload(src, home, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := c.Files.Stat(dest); err != nil || info.Mode&0o777 != 0o755 {
+		t.Fatalf("uploaded mode = %o, %v", info.Mode, err)
+	}
+	if runtime.GOOS == "windows" {
+		return // it has no permission bits
+	}
+	if err := os.Chmod(src, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Download(dest, src, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(src); err != nil || info.Mode().Perm() != 0o640 {
+		t.Fatalf("downloaded mode = %v, %v", info.Mode(), err)
 	}
 }

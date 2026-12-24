@@ -103,6 +103,11 @@ func (c *Connection) downloadFile(remotePath, dest string, info sftp.Entry, prog
 	if err != nil {
 		return err
 	}
+	if replace {
+		if old, err := os.Stat(dest); err == nil {
+			_ = os.Chmod(part, old.Mode().Perm())
+		}
+	}
 	if err := os.Rename(part, dest); err != nil {
 		return err
 	}
@@ -242,6 +247,13 @@ func (c *Connection) uploadFile(src, dest string, progress *Progress, replace, s
 			_ = c.Files.Remove(part, false)
 		}
 		return err
+	}
+	if replace {
+		// The part starts private. The replacement keeps who may read or run
+		// the file, but not setuid, which a write clears too.
+		if old, err := c.Files.Stat(dest); err == nil && old.HasMode {
+			_ = c.Files.Chmod(part, old.Mode&0o777)
+		}
 	}
 	if err := c.publish(part, dest, replace); err != nil {
 		_ = c.Files.Remove(part, false)
