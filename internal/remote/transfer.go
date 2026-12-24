@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"time"
 
 	"github.com/gabrzb/route22/internal/localfs"
 	"github.com/gabrzb/route22/internal/sftp"
@@ -84,8 +85,9 @@ func (c *Connection) downloadFile(remotePath, dest string, info sftp.Entry, prog
 		return err
 	}
 	offset, err := file.Seek(0, io.SeekEnd)
-	if err == nil && info.HasSize && offset > int64(info.Size) {
-		// Larger than the file: not a part of it.
+	partInfo, statErr := file.Stat()
+	err = errors.Join(err, statErr)
+	if err == nil && (info.HasSize && offset > int64(info.Size) || !resumable(partInfo.ModTime(), info.Modified)) {
 		offset, err = 0, file.Truncate(0)
 		if err == nil {
 			_, err = file.Seek(0, io.SeekStart)
@@ -103,6 +105,11 @@ func (c *Connection) downloadFile(remotePath, dest string, info sftp.Entry, prog
 	if err != nil {
 		return err
 	}
+	if replace {
+		if old, err := os.Stat(dest); err == nil {
+			_ = os.Chmod(part, old.Mode().Perm())
+		}
+	}
 	if err := os.Rename(part, dest); err != nil {
 		return err
 	}
@@ -111,6 +118,12 @@ func (c *Connection) downloadFile(remotePath, dest string, info sftp.Entry, prog
 	}
 	return nil
 }
+
+// resumable reports whether a part last written at part can belong to a source
+// last changed at source, in the whole seconds SFTP has. A source changed since
+// would leave a file made of two versions.
+// shortcut: compares two computers' clocks, save the source's time with the part if skew causes trouble.
+func resumable(part, source time.Time) bool { return !part.Before(source.Truncate(time.Second)) }
 
 type treeFile struct {
 	rel   string // slash-separated, below the folder transferred
@@ -230,7 +243,8 @@ func (c *Connection) uploadFile(src, dest string, progress *Progress, replace, s
 	}
 	part := path.Join(path.Dir(dest), "."+path.Base(dest)+PartSuffix)
 	var offset int64
-	if existing, err := c.Files.Stat(part); err == nil && existing.HasSize && int64(existing.Size) <= size {
+	if existing, err := c.Files.Stat(part); err == nil && existing.HasSize && int64(existing.Size) <= size &&
+		resumable(existing.Modified, info.ModTime()) {
 		offset = int64(existing.Size)
 	}
 	if _, err := file.Seek(offset, io.SeekStart); err != nil {
@@ -243,15 +257,27 @@ func (c *Connection) uploadFile(src, dest string, progress *Progress, replace, s
 		}
 		return err
 	}
+	if replace {
+		// The part starts private. The replacement keeps who may read or run
+		// the file, but not setuid, which a write clears too.
+		if old, err := c.Files.Stat(dest); err == nil && old.HasMode {
+			_ = c.Files.Chmod(part, old.Mode&0o777)
+		}
+	}
 	if err := c.publish(part, dest, replace); err != nil {
-		return errors.Join(err, c.Files.Remove(part, false))
+		_ = c.Files.Remove(part, false)
+		return err
 	}
 	_ = c.Files.Chtimes(dest, info.ModTime())
 	return nil
 }
 
+// backupSuffix ends the name an existing file has while a part takes its place.
+const backupSuffix = ".route22-old"
+
 // publish renames a finished part to dest. SFTP v3 renames never replace, so
-// replacing uses posix-rename when the server has it, or removes dest first.
+// replacing uses posix-rename when the server has it, or moves dest aside
+// first and back if the part cannot take its place.
 func (c *Connection) publish(part, dest string, replace bool) error {
 	if !replace {
 		return c.Files.Rename(part, dest)
@@ -260,11 +286,25 @@ func (c *Connection) publish(part, dest string, replace bool) error {
 	if !errors.Is(err, sftp.ErrUnsupported) {
 		return err
 	}
-	if info, err := c.Files.Stat(dest); err == nil && info.IsDir() {
+	info, err := c.Files.Stat(dest)
+	if err != nil {
+		return c.Files.Rename(part, dest) // nothing to replace
+	}
+	if info.IsDir() {
 		return fmt.Errorf("%s is a folder", dest)
 	}
-	_ = c.Files.Remove(dest, false) // it may not exist
-	return c.Files.Rename(part, dest)
+	backup := path.Join(path.Dir(dest), "."+path.Base(dest)+backupSuffix)
+	if err := c.Files.Rename(dest, backup); err != nil {
+		return err
+	}
+	if err := c.Files.Rename(part, dest); err != nil {
+		if restoreErr := c.Files.Rename(backup, dest); restoreErr != nil {
+			return fmt.Errorf("the previous file is kept at %s: %w", backup, err)
+		}
+		return err
+	}
+	_ = c.Files.Remove(backup, false)
+	return nil
 }
 
 // RemoveAll deletes a remote file, or a folder with everything in it.
