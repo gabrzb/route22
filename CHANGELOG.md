@@ -63,6 +63,8 @@ of this file as the GitHub release notes.
 
 ### Security
 
+- Releases are built with an up-to-date Go, whose `net` and `encoding/asn1` fix
+  the vulnerabilities GO-2026-4971 and GO-2026-5972.
 - On Windows, a server can no longer place downloaded files outside the chosen
   folder with names that hold a backslash or a drive letter.
 - Automatic reconnection stops when the server's key changed, instead of trying
