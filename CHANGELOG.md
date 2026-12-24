@@ -34,6 +34,10 @@ of this file as the GitHub release notes.
 - Deleting marked folders works while a filter hides them from the listing.
 - The confirmation to delete a folder counts the links in it; a folder with
   only links was called empty.
+- Forgetting two keys in a row from a filtered list of known hosts no longer
+  crashes Route22.
+- The search fields of snippets, tunnels and known hosts follow the window's
+  size, as the one of saved servers does.
 
 ## [0.3.1] - 2026-12-11
 

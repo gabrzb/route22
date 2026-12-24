@@ -362,8 +362,6 @@ func (m *Model) resize(msg tea.WindowSizeMsg) {
 	if m.help != nil {
 		m.resizeHelp()
 	}
-	if m.showProfiles {
-		m.resizeProfileSearch()
-	}
+	m.resizeSearches()
 	m.resizeShells()
 }

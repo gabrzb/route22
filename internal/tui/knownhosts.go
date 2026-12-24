@@ -25,15 +25,22 @@ var (
 	replaceHostKey   = remote.ReplaceHostKey
 )
 
+const searchPrompt = "/ "
+
 // newSearch is the search field above a list overlay.
 func (m *Model) newSearch(placeholder string) textinput.Model {
 	search := textinput.New()
-	search.Prompt = "/ "
+	search.Prompt = searchPrompt
 	search.Placeholder = placeholder
 	search.CharLimit = 256
 	search.SetStyles(theme.InputStyles(m.colors()))
-	search.SetWidth(max(1, m.layout().main.Dx()-4-ansi.StringWidth(search.Prompt)-1))
+	search.SetWidth(m.searchWidth())
 	return search
+}
+
+// searchWidth leaves room for the pane's borders, the prompt and the cursor.
+func (m *Model) searchWidth() int {
+	return max(1, m.layout().main.Dx()-4-ansi.StringWidth(searchPrompt)-1)
 }
 
 // updateSearch passes msg to a list's search field and moves the cursor back
@@ -101,7 +108,8 @@ func (m *Model) knownHostsKey(msg tea.KeyPressMsg) tea.Cmd {
 				if err != nil {
 					return nil, err
 				}
-				k.items, k.index = items, min(k.index, max(0, len(items)-1))
+				k.items = items
+				k.index = min(k.index, max(0, len(k.visible())-1))
 				m.settingsNotice = newNotice("Forgot the key of "+entry.Hosts, nil)
 				return nil, nil
 			}})
