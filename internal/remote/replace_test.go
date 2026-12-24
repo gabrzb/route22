@@ -53,6 +53,9 @@ func TestReplacingWithoutPosixRenameNeverLosesTheFile(t *testing.T) {
 }
 
 func TestReplacingKeepsPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no permission bits, here or in its sftp-server")
+	}
 	c := openSSHFiles(t, t.TempDir())
 	home, err := c.Files.RealPath(".")
 	if err != nil {
@@ -72,9 +75,6 @@ func TestReplacingKeepsPermissions(t *testing.T) {
 	}
 	if info, err := c.Files.Stat(dest); err != nil || info.Mode&0o777 != 0o755 {
 		t.Fatalf("uploaded mode = %o, %v", info.Mode, err)
-	}
-	if runtime.GOOS == "windows" {
-		return // it has no permission bits
 	}
 	if err := os.Chmod(src, 0o640); err != nil {
 		t.Fatal(err)
