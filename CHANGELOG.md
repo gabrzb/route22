@@ -12,6 +12,11 @@ of this file as the GitHub release notes.
 - Terminal history takes less memory: rows drop their trailing blanks, and a
   full history no longer slows down heavy output.
 
+### Fixed
+
+- Forgetting two keys in a row from a filtered list of known hosts no longer
+  crashes Route22.
+
 ## [0.3.1] - 2026-12-11
 
 ### Added

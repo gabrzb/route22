@@ -101,7 +101,8 @@ func (m *Model) knownHostsKey(msg tea.KeyPressMsg) tea.Cmd {
 				if err != nil {
 					return nil, err
 				}
-				k.items, k.index = items, min(k.index, max(0, len(items)-1))
+				k.items = items
+				k.index = min(k.index, max(0, len(k.visible())-1))
 				m.settingsNotice = newNotice("Forgot the key of "+entry.Hosts, nil)
 				return nil, nil
 			}})

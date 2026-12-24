@@ -96,3 +96,25 @@ func TestChangedKeyCanBeReplacedAfterConfirming(t *testing.T) {
 		t.Fatal("confirming should replace the key and connect again")
 	}
 }
+
+func TestForgettingTheLastMatchKeepsTheCursorInTheList(t *testing.T) {
+	entries := []remote.KnownHost{{Line: 1, Hosts: "web1.test"}, {Line: 2, Hosts: "web2.test"}, {Line: 3, Hosts: "db.test"}}
+	previousList, previousForget := knownHosts, forgetKnownHosts
+	knownHosts = func() ([]remote.KnownHost, error) { return entries, nil }
+	forgetKnownHosts = func(...remote.KnownHost) error {
+		entries = []remote.KnownHost{entries[0], entries[2]}
+		return nil
+	}
+	t.Cleanup(func() { knownHosts, forgetKnownHosts = previousList, previousForget })
+
+	m := &Model{width: 96, height: 24}
+	m.Update(tea.KeyPressMsg(tea.Key{Code: 'K', Text: "K"}))
+	m.Update(tea.PasteMsg{Content: "web"})
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDelete}))
+	m.submit(m.form)
+	m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDelete})) // crashed past the last match
+	if m.form == nil || !strings.Contains(m.form.Title, "web1.test") {
+		t.Fatal("Delete should act on the match that is left")
+	}
+}
