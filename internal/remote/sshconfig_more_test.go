@@ -62,8 +62,11 @@ func TestCertificatesComeBeforeTheirKey(t *testing.T) {
 	}
 	// A certificate of another key is skipped.
 	other := writeKey(t, filepath.Join(dir, "other"), "")
-	wrong := &ssh.Certificate{Key: other.PublicKey(), CertType: ssh.UserCert, ValidBefore: ssh.CertTimeInfinity}
-	_ = wrong.SignCert(rand.Reader, ca)
+	wrong := &ssh.Certificate{Key: other.PublicKey(), CertType: ssh.UserCert, ValidPrincipals: []string{"deploy"},
+		ValidBefore: ssh.CertTimeInfinity}
+	if err := wrong.SignCert(rand.Reader, ca); err != nil {
+		t.Fatal(err)
+	}
 	_ = os.WriteFile(filepath.Join(dir, "wrong-cert.pub"), ssh.MarshalAuthorizedKey(wrong), 0o600)
 
 	signers := fileSigners([]string{filepath.Join(dir, "id_ed25519")}, []string{filepath.Join(dir, "wrong-cert.pub")})
