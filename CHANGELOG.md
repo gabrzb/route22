@@ -18,6 +18,8 @@ of this file as the GitHub release notes.
   saving, instead of being deleted.
 - Saving a remote file that someone else changed while it was being edited no
   longer overwrites their version; the edit is kept on this computer.
+- When an edited file cannot be uploaded for lack of permission, the notice says
+  where the edit is kept.
 
 ## [0.3.1] - 2026-12-11
 

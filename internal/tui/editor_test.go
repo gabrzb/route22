@@ -49,3 +49,10 @@ func TestEditNoticesChangesOnTheServer(t *testing.T) {
 		t.Fatal("another size or time means the file changed")
 	}
 }
+
+func TestFailedUploadSaysWhereTheEditIs(t *testing.T) {
+	err := keptEdit(editing{local: "/tmp/route22-edit-1/a.log"}, errors.New("SFTP 3: Permission denied"))
+	if got := plainError(err); got != "your edit is kept at /tmp/route22-edit-1/a.log: permission denied" {
+		t.Fatalf("notice = %q", got)
+	}
+}

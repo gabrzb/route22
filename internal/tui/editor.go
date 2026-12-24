@@ -86,7 +86,7 @@ func (m *Model) finishEditing(msg editorClosed) tea.Cmd {
 	case msg.err != nil && !bytes.Equal(edit.sum[:], sha256Sum(data)):
 		// It may have failed after saving. Uploading is not safe, as vim's :cq
 		// fails on purpose, but neither is dropping the changes.
-		t.report("", fmt.Errorf("the editor failed: %w; your edit is kept at %s", msg.err, edit.local))
+		t.report("", fmt.Errorf("the editor failed, your edit is kept at %s: %w", edit.local, msg.err))
 		return nil
 	case msg.err != nil:
 		cleanup()
@@ -114,15 +114,20 @@ func (m *Model) finishEditing(msg editorClosed) tea.Cmd {
 			if err == nil {
 				cleanup()
 			} else {
-				err = fmt.Errorf("%w; your edit is kept at %s", err, edit.local)
+				err = keptEdit(edit, err)
 			}
 			files, refreshErr := c.Files.ReadDir(edit.remoteDir)
 			return result{dir: edit.remoteDir, entries: files, label: "Saved " + filepath.Base(edit.local), err: err, refreshErr: refreshErr}
 		}})
 	if err != nil {
-		t.report("", fmt.Errorf("%w; your edit is kept at %s", err, edit.local))
+		t.report("", keptEdit(edit, err))
 	}
 	return cmd
+}
+
+// keptEdit names the local copy before the cause, where plainError keeps it.
+func keptEdit(edit editing, err error) error {
+	return fmt.Errorf("your edit is kept at %s: %w", edit.local, err)
 }
 
 func sha256Sum(data []byte) []byte {
