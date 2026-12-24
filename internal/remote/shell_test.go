@@ -145,7 +145,7 @@ func serveTestShell(socket net.Conn, config *ssh.ServerConfig) error {
 			if _, err := io.WriteString(channel, "recebido\r\n"); err != nil {
 				return err
 			}
-			_, err := channel.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{}))
+			_, err := channel.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{130}))
 			return err
 		}
 	}

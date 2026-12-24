@@ -69,6 +69,12 @@ func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, 
 	stop := context.AfterFunc(ctx, s.close)
 	go func() {
 		err := session.Wait()
+		// A shell exits with the status of its last command, which is no failure
+		// of the terminal. One ended by a signal still says so.
+		var exit *ssh.ExitError
+		if errors.As(err, &exit) && exit.Signal() == "" {
+			err = nil
+		}
 		stop()
 		_ = writer.CloseWithError(err)
 		close(s.done)

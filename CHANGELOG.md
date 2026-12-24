@@ -46,6 +46,7 @@ of this file as the GitHub release notes.
   link, and changes the file it points to.
 - Automatic reconnection stops when the server's key changed, instead of trying
   the same server again.
+- Leaving a shell whose last command failed no longer shows an error notice.
 
 ## [0.3.1] - 2026-12-11
 
