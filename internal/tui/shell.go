@@ -341,10 +341,25 @@ func (m *Model) pasteShell(text string) {
 		t.report("", errors.New("the text to paste into the terminal exceeds 64 KiB"))
 		return
 	}
-	if screen.BracketedPaste {
-		text = "\x1b[200~" + strings.ReplaceAll(text, "\x1b[201~", "") + "\x1b[201~"
+	for _, pane := range m.broadcastTargets() {
+		if pane.screen == nil {
+			continue
+		}
+		if err := pane.stream.Send(pastedText(text, pane.screen.BracketedPaste)); err != nil {
+			t.report("", err)
+		}
 	}
-	m.sendShell(text)
+}
+
+// pastedText is what a terminal sends for a paste: line breaks as Enter and no
+// Esc, with which text copied from a web page could end the bracketed paste
+// early and run commands.
+func pastedText(text string, bracketed bool) string {
+	text = strings.NewReplacer("\r\n", "\r", "\n", "\r", "\x1b", "").Replace(text)
+	if bracketed {
+		return "\x1b[200~" + text + "\x1b[201~"
+	}
+	return text
 }
 
 func (m *Model) sendShell(text string) {

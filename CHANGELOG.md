@@ -12,6 +12,16 @@ of this file as the GitHub release notes.
 - Terminal history takes less memory: rows drop their trailing blanks, and a
   full history no longer slows down heavy output.
 
+### Security
+
+- Pasted text can no longer end the terminal's bracketed paste early and run
+  commands, as escape characters are left out.
+
+### Fixed
+
+- Pasting sends line breaks as Enter, as terminals do, and while broadcasting
+  each terminal gets the paste the way its own program asked for.
+
 ## [0.3.1] - 2026-12-11
 
 ### Added
