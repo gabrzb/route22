@@ -43,6 +43,15 @@ func TestScreenInterpretsOutput(t *testing.T) {
 		{"delete lines", 4, 3, "a\r\nb\r\nc\x1b[1;1H\x1b[2M", []string{"c"}},
 		{"reverse index at top", 4, 3, "a\r\nb\x1b[1;1H\x1bM", []string{"", "a", "b"}},
 		{"scroll down", 4, 3, "a\r\nb\r\nc\x1b[2T", []string{"", "", "a"}},
+		{"line drawing", 10, 3, "\x1b(0lqk\x1b(Bq", []string{"┌─┐q"}},
+		{"line drawing in G1", 10, 3, "\x1b)0q\x0eq\x0fq", []string{"q─q"}},
+		{"line drawing after a reset", 10, 3, "\x1b(0\x1bcq", []string{"q"}},
+		{"repeat", 10, 3, "a-\x1b[4bz", []string{"a-----z"}},
+		{"repeat a drawn line", 10, 3, "\x1b(0q\x1b[2b", []string{"───"}},
+		{"repeat nothing", 10, 3, "\x1b[4bz", []string{"z"}},
+		{"no wrap", 4, 3, "\x1b[?7labcdef\x1b[?7h", []string{"abcf"}},
+		{"no wrap of a wide character", 4, 3, "\x1b[?7labc界", []string{"ab界"}},
+		{"restored cursor and character set", 10, 3, "\x1b7\x1b(0q\x1b8x", []string{"x"}},
 		{"control characters dropped", 10, 3, "a\x1b]0;title\x07b", []string{"ab"}},
 	}
 	for _, tt := range tests {
@@ -59,8 +68,8 @@ func TestScreenInterpretsOutput(t *testing.T) {
 func TestScreenAnswersCursorQueries(t *testing.T) {
 	var replies []string
 	s := New(10, 3, func(r string) { replies = append(replies, r) })
-	s.Write([]byte("ab\x1b[6n\x1b[c"))
-	if want := []string{"\x1b[1;3R", "\x1b[?1;2c"}; !slices.Equal(replies, want) {
+	s.Write([]byte("ab\x1b[6n\x1b[c\x1b[5n"))
+	if want := []string{"\x1b[1;3R", "\x1b[?1;2c", "\x1b[0n"}; !slices.Equal(replies, want) {
 		t.Fatalf("replies = %q, want %q", replies, want)
 	}
 }
@@ -111,5 +120,25 @@ func TestScreenKeepsTheWindowTitle(t *testing.T) {
 	}
 	if lines(s)[0] != "$" {
 		t.Fatalf("titles should not print, screen = %q", lines(s))
+	}
+}
+
+func TestClearErasesTheHistoryWhenAsked(t *testing.T) {
+	s := New(10, 2, nil)
+	s.Write([]byte("1\r\n2\r\n3\r\n\x1b[H\x1b[2J"))
+	if s.History() == 0 {
+		t.Fatal("clearing the screen alone keeps the history")
+	}
+	s.Write([]byte("\x1b[3J"))
+	if s.History() != 0 {
+		t.Fatalf("history = %d rows", s.History())
+	}
+}
+
+func TestRestoringTheCursorRestoresItsColors(t *testing.T) {
+	s := New(10, 2, nil)
+	s.Write([]byte("\x1b7\x1b[31m\x1b8x"))
+	if cell := s.grid.CellAt(0, 0); cell.Style.Fg != nil {
+		t.Fatalf("the text after ESC 8 should have the saved colors: %+v", cell.Style)
 	}
 }

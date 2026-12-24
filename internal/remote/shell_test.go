@@ -115,7 +115,7 @@ func serveTestShell(socket net.Conn, config *ssh.ServerConfig) error {
 				Width, Height, X, Y uint32
 				Modes               string
 			}
-			if err := ssh.Unmarshal(req.Payload, &size); err != nil || size.Term != "xterm" ||
+			if err := ssh.Unmarshal(req.Payload, &size); err != nil || size.Term != "xterm-256color" ||
 				size.Width != 70 || size.Height != 15 {
 				return fmt.Errorf("initial PTY = %+v, error = %v", size, err)
 			}

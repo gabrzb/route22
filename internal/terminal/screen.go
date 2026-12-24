@@ -21,9 +21,14 @@ type Screen struct {
 	parser                            *ansi.Parser
 	style                             uv.Style
 	position                          image.Point
-	saved, main                       image.Point
+	saved                             savedCursor
+	main                              image.Point
+	noWrap                            bool // DECAWM off: text past the last column overwrites it
 	top, bottom                       int
 	wrap, hidden                      bool
+	last                              rune    // the last character printed, which CSI b repeats
+	drawing                           [2]bool // whether G0 and G1 hold the line-drawing set
+	charset                           int     // which of them is in use
 	ApplicationCursor, BracketedPaste bool
 	mouse                             MouseMode // what mouse events the remote program asked for
 	mouseSGR                          bool      // and whether it reads them in the SGR encoding
@@ -39,6 +44,14 @@ type Screen struct {
 	title        string
 	log          io.Writer // receives rows as they scroll off, while logging
 	logErr       error
+}
+
+// savedCursor is what ESC 7 saves and ESC 8 restores.
+type savedCursor struct {
+	position image.Point
+	style    uv.Style
+	drawing  [2]bool
+	charset  int
 }
 
 // titleLimit is how many runes of a window title a screen keeps.
@@ -79,6 +92,15 @@ func (s *Screen) move(x, y int) {
 	s.wrap = false
 }
 
+func (s *Screen) saveCursor() {
+	s.saved = savedCursor{s.position, s.style, s.drawing, s.charset}
+}
+
+func (s *Screen) restoreCursor() {
+	s.style, s.drawing, s.charset = s.saved.style, s.saved.drawing, s.saved.charset
+	s.move(s.saved.position.X, s.saved.position.Y)
+}
+
 func (s *Screen) linefeed() {
 	if s.position.Y == s.bottom-1 {
 		s.scroll(s.top, 1)
@@ -96,10 +118,18 @@ var ascii = func() (table [utf8.RuneSelf]string) {
 	return table
 }()
 
+// lineDrawing is the DEC special character set from ` to ~, with which programs
+// such as dialog and mc draw boxes.
+var lineDrawing = []rune("◆▒␉␌␍␊°±␤␋┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·")
+
 func (s *Screen) print(r rune) {
 	if !unicode.IsPrint(r) {
 		return
 	}
+	if s.drawing[s.charset] && r >= '`' && r <= '~' {
+		r = lineDrawing[r-'`']
+	}
+	s.last = r
 	text, width := "", 1
 	if r < utf8.RuneSelf {
 		text = ascii[r]
@@ -123,13 +153,15 @@ func (s *Screen) print(r rune) {
 	if width > s.grid.Width() {
 		return
 	}
-	if s.wrap || s.position.X+width > s.grid.Width() {
+	if s.noWrap {
+		s.position.X = min(s.position.X, s.grid.Width()-width)
+	} else if s.wrap || s.position.X+width > s.grid.Width() {
 		s.position.X = 0
 		s.linefeed()
 	}
 	cell := uv.Cell{Content: text, Width: width, Style: s.style}
 	s.grid.SetCell(s.position.X, s.position.Y, &cell)
-	s.wrap = s.position.X+width == s.grid.Width()
+	s.wrap = !s.noWrap && s.position.X+width == s.grid.Width()
 	s.position.X = min(s.position.X+width, s.grid.Width()-1)
 }
 
@@ -144,18 +176,26 @@ func (s *Screen) execute(b byte) {
 		s.move(x-1, y)
 	case '\t':
 		s.move((x/8+1)*8, y)
+	case 0x0e, 0x0f: // shift out to G1, shift in to G0
+		s.charset = int(0x0f - b)
 	}
 }
 
 func (s *Screen) escape(cmd ansi.Cmd) {
+	switch cmd.Intermediate() {
+	case '(':
+		s.drawing[0] = cmd.Final() == '0'
+	case ')':
+		s.drawing[1] = cmd.Final() == '0'
+	}
 	if cmd.Intermediate() != 0 {
 		return
 	}
 	switch cmd.Final() {
 	case '7':
-		s.saved = s.position
+		s.saveCursor()
 	case '8':
-		s.move(s.saved.X, s.saved.Y)
+		s.restoreCursor()
 	case 'D':
 		s.linefeed()
 	case 'E':
@@ -174,6 +214,8 @@ func (s *Screen) escape(cmd ansi.Cmd) {
 		s.top, s.bottom = 0, s.grid.Height()
 		s.ApplicationCursor, s.BracketedPaste, s.hidden = false, false, false
 		s.mouse, s.mouseSGR = 0, false
+		s.drawing, s.charset = [2]bool{}, 0
+		s.noWrap, s.saved = false, savedCursor{}
 		s.move(0, 0)
 	}
 }
@@ -223,6 +265,9 @@ func (s *Screen) csi(cmd ansi.Cmd, params ansi.Params) {
 			switch param.Param(0) {
 			case 1:
 				s.ApplicationCursor = on
+			case 7:
+				s.noWrap = !on
+				s.wrap = s.wrap && on
 			case 25:
 				s.hidden = !on
 			case 47, 1047, 1049:
@@ -283,6 +328,8 @@ func (s *Screen) csi(cmd ansi.Cmd, params ansi.Params) {
 			s.grid.ClearArea(uv.Rect(0, y, x+1, 1))
 		case 2:
 			s.grid.Clear()
+		case 3: // the history, as clear(1) asks after clearing the screen
+			s.history = nil
 		}
 	case 'K':
 		switch mode {
@@ -315,11 +362,23 @@ func (s *Screen) csi(cmd ansi.Cmd, params ansi.Params) {
 		s.grid.DeleteCell(x, y, n, nil)
 	case 'X':
 		s.grid.ClearArea(uv.Rect(x, y, min(n, w-x), 1))
+	case 'b':
+		if s.last != 0 {
+			drawing := s.drawing
+			s.drawing = [2]bool{} // last is already translated
+			for range n {
+				s.print(s.last)
+			}
+			s.drawing = drawing
+		}
 	case 's':
-		s.saved = s.position
+		s.saveCursor()
 	case 'u':
-		s.move(s.saved.X, s.saved.Y)
+		s.restoreCursor()
 	case 'n':
+		if s.reply != nil && mode == 5 {
+			s.reply("\x1b[0n")
+		}
 		if s.reply != nil && mode == 6 {
 			s.reply(fmt.Sprintf("\x1b[%d;%dR", y+1, x+1))
 		}

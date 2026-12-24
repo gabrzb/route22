@@ -18,6 +18,8 @@ of this file as the GitHub release notes.
 
 ### Changed
 
+- Terminals open as `xterm-256color`, so programs use 256 colors and shells such
+  as Ubuntu's turn on their color prompt.
 - Terminal history takes less memory: rows drop their trailing blanks, and a
   full history no longer slows down heavy output.
 
@@ -58,6 +60,11 @@ of this file as the GitHub release notes.
   commands, as escape characters are left out.
 - A notice says when a remote program changes your clipboard, and from which
   session, so a server cannot swap what you are about to paste unseen.
+- Boxes of programs such as `dialog` and `mc` draw as lines instead of letters
+  such as `lqqk`, and runs of a repeated character no longer lose most of it.
+- `clear` erases the terminal's history too, as in other terminals.
+- Programs that turn off line wrapping, save the cursor with its colors or ask
+  whether the terminal is alive get what they expect.
 
 ## [0.3.1] - 2026-12-11
 
