@@ -16,6 +16,8 @@ of this file as the GitHub release notes.
 
 - An edit is kept on this computer when the editor exits with an error after
   saving, instead of being deleted.
+- Saving a remote file that someone else changed while it was being edited no
+  longer overwrites their version; the edit is kept on this computer.
 
 ## [0.3.1] - 2026-12-11
 

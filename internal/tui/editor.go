@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 
 	tea "charm.land/bubbletea/v2"
@@ -20,6 +21,12 @@ type editing struct {
 	remoteDir string // where it goes back
 	local     string // the copy, named like the remote file
 	sum       [32]byte
+	original  sftp.Entry // the remote file when it was copied
+}
+
+// changedSince reports whether the remote file is no longer the one copied.
+func (e editing) changedSince(now sftp.Entry) bool {
+	return now.Size != e.original.Size || !now.Modified.Equal(e.original.Modified)
 }
 
 type editorClosed struct {
@@ -36,6 +43,10 @@ func (m *Model) editRemote(t *tab, e sftp.Entry, target string) tea.Cmd {
 	}
 	dir := t.browser.dir
 	return t.operation(func(c *remote.Connection) result {
+		original, err := c.Files.Stat(target)
+		if err != nil {
+			return result{err: err}
+		}
 		tmp, err := os.MkdirTemp("", "route22-edit-*")
 		if err != nil {
 			return result{err: err}
@@ -50,7 +61,7 @@ func (m *Model) editRemote(t *tab, e sftp.Entry, target string) tea.Cmd {
 			_ = os.RemoveAll(tmp)
 			return result{err: err}
 		}
-		return result{label: "Editing " + e.Name, edit: &editing{remoteDir: dir, local: local, sum: sha256.Sum256(data)}}
+		return result{label: "Editing " + e.Name, edit: &editing{remoteDir: dir, local: local, sum: sha256.Sum256(data), original: original}}
 	})
 }
 
@@ -93,7 +104,13 @@ func (m *Model) finishEditing(msg editorClosed) tea.Cmd {
 	}
 	cmd, err := m.queueTransfer(t, transferJob{name: filepath.Base(edit.local), upload: true,
 		work: func(c *remote.Connection, progress *remote.Progress) result {
-			err := c.Upload(edit.local, edit.remoteDir, progress, true)
+			now, err := c.Files.Stat(path.Join(edit.remoteDir, filepath.Base(edit.local)))
+			if err == nil && edit.changedSince(now) {
+				err = errors.New("the file changed on the server while you edited it")
+			}
+			if err == nil {
+				err = c.Upload(edit.local, edit.remoteDir, progress, true)
+			}
 			if err == nil {
 				cleanup()
 			} else {

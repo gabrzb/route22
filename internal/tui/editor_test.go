@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/gabrzb/route22/internal/sftp"
 )
 
 func TestFailedEditorKeepsTheChanges(t *testing.T) {
@@ -32,5 +35,17 @@ func TestFailedEditorKeepsTheChanges(t *testing.T) {
 				t.Fatalf("notice = %q", session.notice.text)
 			}
 		})
+	}
+}
+
+func TestEditNoticesChangesOnTheServer(t *testing.T) {
+	at := time.Unix(1_700_000_000, 0)
+	edit := editing{original: sftp.Entry{Name: "a", Size: 3, Modified: at}}
+	if edit.changedSince(sftp.Entry{Name: "a", Size: 3, Modified: at}) {
+		t.Fatal("the same file has not changed")
+	}
+	if !edit.changedSince(sftp.Entry{Name: "a", Size: 4, Modified: at}) ||
+		!edit.changedSince(sftp.Entry{Name: "a", Size: 3, Modified: at.Add(time.Second)}) {
+		t.Fatal("another size or time means the file changed")
 	}
 }
