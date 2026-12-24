@@ -31,6 +31,15 @@ func (m *Model) lock() tea.Cmd {
 	return m.lockInput.Focus()
 }
 
+// lockNow locks when asked, which needs a lock password.
+func (m *Model) lockNow() tea.Cmd {
+	if m.lockHash == "" {
+		m.settingsNotice = newNotice("Set a lock password in the preferences (o) first", nil)
+		return nil
+	}
+	return m.lock()
+}
+
 func (m *Model) lockKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch msg.String() {
 	case "ctrl+c":

@@ -123,3 +123,17 @@ func TestIdleLockNeedsAPassword(t *testing.T) {
 		t.Fatalf("auto lock = %v", m.prefs.autoLock)
 	}
 }
+
+func TestTheAppLocksFromATerminal(t *testing.T) {
+	m, _, _ := shellModel(t)
+	m.lockHash = lockpass.Hash("hunter22")
+	press(m, tea.Key{Code: 'l', Mod: tea.ModCtrl})
+	if m.locked {
+		t.Fatal("Ctrl+L alone belongs to the remote program")
+	}
+	press(m, tea.Key{Code: ']', Mod: tea.ModCtrl})
+	press(m, tea.Key{Code: 'l', Mod: tea.ModCtrl})
+	if !m.locked {
+		t.Fatal("Ctrl+] Ctrl+L should lock the app")
+	}
+}

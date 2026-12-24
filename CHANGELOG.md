@@ -16,6 +16,7 @@ of this file as the GitHub release notes.
 
 - **Lock when idle** in the preferences locks the app after some minutes without
   a key or the mouse.
+- `Ctrl+]` `Ctrl+L` locks the app from a terminal.
 
 ## [0.3.1] - 2026-12-11
 
