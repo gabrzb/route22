@@ -2,6 +2,7 @@ package localfs
 
 import (
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,24 @@ func TestExpandTilde(t *testing.T) {
 	} {
 		if got := ExpandTilde(in, home); got != want {
 			t.Errorf("ExpandTilde(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestJoinInsideKeepsServerNamesInTheFolder(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{".", "a.txt", "sub/b.txt", "..a"} {
+		if got, err := JoinInside(dir, name); err != nil || got != filepath.Join(dir, filepath.FromSlash(name)) {
+			t.Errorf("JoinInside(%q) = %q, %v", name, got, err)
+		}
+	}
+	refused := []string{"../x", "sub/../../x", "/etc/passwd"}
+	if runtime.GOOS == "windows" {
+		refused = append(refused, `..\..\x`, `sub/..\..\x`, `C:\x`, `C:x`, `\\host\share`, "a:stream", "NUL")
+	}
+	for _, name := range refused {
+		if got, err := JoinInside(dir, name); err == nil {
+			t.Errorf("JoinInside(%q) = %q, want it refused", name, got)
 		}
 	}
 }
