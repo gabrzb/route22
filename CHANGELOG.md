@@ -7,6 +7,8 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
 
 - `x` and **Stop reconnecting** end the wait for an automatic reconnection.
@@ -43,11 +45,6 @@ of this file as the GitHub release notes.
   where the edit is kept.
 - Pasting sends line breaks as Enter, as terminals do, and while broadcasting
   each terminal gets the paste the way its own program asked for.
-
-### Security
-
-- On Windows, a server can no longer place downloaded files outside the chosen
-  folder with names that hold a backslash or a drive letter.
 - Deleting marked folders works while a filter hides them from the listing.
 - The confirmation to delete a folder counts the links in it; a folder with
   only links was called empty.
@@ -57,18 +54,23 @@ of this file as the GitHub release notes.
   size, as the one of saved servers does.
 - Forgetting or replacing a server key keeps a `known_hosts` that is a symbolic
   link, and changes the file it points to.
-- Automatic reconnection stops when the server's key changed, instead of trying
-  the same server again.
 - Leaving a shell whose last command failed no longer shows an error notice.
-- Pasted text can no longer end the terminal's bracketed paste early and run
-  commands, as escape characters are left out.
-- A notice says when a remote program changes your clipboard, and from which
-  session, so a server cannot swap what you are about to paste unseen.
 - Boxes of programs such as `dialog` and `mc` draw as lines instead of letters
   such as `lqqk`, and runs of a repeated character no longer lose most of it.
 - `clear` erases the terminal's history too, as in other terminals.
 - Programs that turn off line wrapping, save the cursor with its colors or ask
   whether the terminal is alive get what they expect.
+
+### Security
+
+- On Windows, a server can no longer place downloaded files outside the chosen
+  folder with names that hold a backslash or a drive letter.
+- Automatic reconnection stops when the server's key changed, instead of trying
+  the same server again.
+- Pasted text can no longer end the terminal's bracketed paste early and run
+  commands, as escape characters are left out.
+- A notice says when a remote program changes your clipboard, and from which
+  session, so a server cannot swap what you are about to paste unseen.
 
 ## [0.3.1] - 2026-12-11
 
@@ -211,7 +213,8 @@ The first release.
 - Static binaries for Linux, macOS and Windows on amd64 and arm64, with
   `checksums.txt` and the licenses of the bundled libraries.
 
-[Unreleased]: https://github.com/gabrzb/route22/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/gabrzb/route22/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/gabrzb/route22/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/gabrzb/route22/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/gabrzb/route22/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/gabrzb/route22/compare/v0.2.0...v0.2.1
