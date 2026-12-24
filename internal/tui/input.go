@@ -155,11 +155,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "K":
 		return m.openKnownHosts()
 	case "ctrl+l":
-		if m.lockHash == "" {
-			m.settingsNotice = newNotice("Set a lock password in the preferences (o) first", nil)
-			return nil
-		}
-		return m.lock()
+		return m.lockNow()
 	case "tab", "shift+tab", "[", "]":
 		if t != nil {
 			delta := 1

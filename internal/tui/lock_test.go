@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -87,5 +89,51 @@ func TestSavedServersAreGrouped(t *testing.T) {
 	m.profileSearch.SetValue("staging")
 	if got := m.visibleProfiles(); len(got) != 1 || got[0].Host != "b.example" {
 		t.Fatalf("the search should match the group: %+v", got)
+	}
+}
+
+func TestIdleAppLocksItself(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := &Model{width: 96, height: 24, lockHash: lockpass.Hash("hunter22"), prefs: preferences{autoLock: 2 * time.Minute}}
+		if m.Update(nil); !m.idleWaiting {
+			t.Fatal("the idle timer should run")
+		}
+		time.Sleep(90 * time.Second)
+		m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+		time.Sleep(time.Minute)
+		if m.Update(idleElapsed{}); m.locked || !m.idleWaiting {
+			t.Fatal("a key should start the wait again")
+		}
+		time.Sleep(time.Minute)
+		if m.Update(idleElapsed{}); !m.locked || m.idleWaiting {
+			t.Fatal("two idle minutes should lock the app and stop the timer")
+		}
+	})
+}
+
+func TestIdleLockNeedsAPassword(t *testing.T) {
+	m := &Model{width: 96, height: 24, prefs: defaultPreferences}
+	m.preferencesForm()
+	m.form.Fields[6].SetValue("5")
+	if m.submit(m.form); m.form == nil || m.form.Err == nil {
+		t.Fatal("locking when idle without a password should be refused")
+	}
+	m.form.Fields[4].SetValue("hunter22")
+	if m.submit(m.form); m.form != nil || m.prefs.autoLock != 5*time.Minute {
+		t.Fatalf("auto lock = %v", m.prefs.autoLock)
+	}
+}
+
+func TestTheAppLocksFromATerminal(t *testing.T) {
+	m, _, _ := shellModel(t)
+	m.lockHash = lockpass.Hash("hunter22")
+	press(m, tea.Key{Code: 'l', Mod: tea.ModCtrl})
+	if m.locked {
+		t.Fatal("Ctrl+L alone belongs to the remote program")
+	}
+	press(m, tea.Key{Code: ']', Mod: tea.ModCtrl})
+	press(m, tea.Key{Code: 'l', Mod: tea.ModCtrl})
+	if !m.locked {
+		t.Fatal("Ctrl+] Ctrl+L should lock the app")
 	}
 }

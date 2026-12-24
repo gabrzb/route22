@@ -105,6 +105,8 @@ type Model struct {
 	locked         bool              // the lock screen hides the app
 	lockInput      textinput.Model
 	lockErr        string
+	lastInput      time.Time // when the user last typed or used the mouse
+	idleWaiting    bool      // the timer of the automatic lock is running
 }
 
 func New(ctx context.Context, store *settings.Store, secrets secretStore) (*Model, error) {
@@ -239,6 +241,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(m.updateShell(output), m.noticeTimer())
 	}
 
+	m.noteInput(msg)
 	cmd := m.update(msg)
 	if !m.hasWork() {
 		m.activity = nil
@@ -247,7 +250,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.activity = &activity
 		cmd = tea.Batch(cmd, activity.Tick)
 	}
-	return m, tea.Batch(cmd, m.noticeTimer(), m.loadVisibleLocalMetadata())
+	return m, tea.Batch(cmd, m.noticeTimer(), m.idleTimer(), m.loadVisibleLocalMetadata())
 }
 
 func (m *Model) hasWork() bool {
@@ -292,6 +295,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.countUptime(msg.ID, msg)
 	case timer.TimeoutMsg:
 		return m.retryConnect(msg)
+	case idleElapsed:
+		return m.lockIfIdle()
 	case editorClosed:
 		return m.finishEditing(msg)
 	case result:

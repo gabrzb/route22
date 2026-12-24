@@ -12,6 +12,9 @@ of this file as the GitHub release notes.
 - `x` and **Stop reconnecting** end the wait for an automatic reconnection.
 - Pasting text with line breaks into a program that would run each line at once
   shows the text and asks first.
+- **Lock when idle** in the preferences locks the app after some minutes without
+  a key or the mouse.
+- `Ctrl+]` `Ctrl+L` locks the app from a terminal.
 
 ### Changed
 

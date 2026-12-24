@@ -31,6 +31,7 @@ var shortcutGroups = []components.ShortcutGroup{
 		components.Shortcut("Ctrl+] s", "Snippets: Enter runs a saved command, Tab types it; Ctrl+N new, Ctrl+E edit, Delete"),
 		components.Shortcut("Ctrl+] l", "Start or stop logging the terminal to a file"),
 		components.Shortcut("Ctrl+] b", "Broadcast: type into every open terminal at once"),
+		components.Shortcut("Ctrl+] Ctrl+L", "Lock the app, once a lock password is set in the preferences"),
 		components.Shortcut("Ctrl+] | / o", "Show two terminals side by side / type into the other one"),
 		components.Shortcut("Shift+drag", "Select text in programs that use the mouse"),
 		components.Shortcut("Wheel", "Scroll back through the terminal's history"),

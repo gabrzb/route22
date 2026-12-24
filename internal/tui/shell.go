@@ -307,6 +307,8 @@ func (m *Model) shellCommandKey(t *tab, key string) tea.Cmd {
 	case "esc":
 		t.showShell = false
 		m.focus = sessionPane
+	case "ctrl+l":
+		return m.lockNow()
 	case "ctrl+]":
 		m.sendShell("")
 	}
