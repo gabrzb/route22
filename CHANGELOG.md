@@ -15,6 +15,8 @@ of this file as the GitHub release notes.
 - **Lock when idle** in the preferences locks the app after some minutes without
   a key or the mouse.
 - `Ctrl+]` `Ctrl+L` locks the app from a terminal.
+- When a `ProxyCommand` fails, the notice shows the last thing it said instead of
+  only `EOF`.
 
 ### Changed
 
