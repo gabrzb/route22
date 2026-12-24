@@ -8,7 +8,9 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/gabrzb/route22/internal/sftp"
 )
@@ -82,5 +84,40 @@ func TestReplacingKeepsPermissions(t *testing.T) {
 	}
 	if info, err := os.Stat(src); err != nil || info.Mode().Perm() != 0o640 {
 		t.Fatalf("downloaded mode = %v, %v", info.Mode(), err)
+	}
+}
+
+func TestPartsOfAnOlderVersionAreNotResumed(t *testing.T) {
+	c := openSSHFiles(t, t.TempDir())
+	home, err := c.Files.RealPath(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := t.TempDir()
+	old := time.Now().Add(-time.Hour)
+	src, part := filepath.Join(local, "a.txt"), path.Join(home, ".a.txt"+PartSuffix)
+	writeLocal(t, src, "new content")
+	if err := c.Files.WriteNew(part, strings.NewReader("OLD"), 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Files.Chtimes(part, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Upload(src, home, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := readRemote(t, c, path.Join(home, "a.txt")); got != "new content" {
+		t.Fatalf("uploaded %q", got)
+	}
+	dest := filepath.Join(local, "b.txt")
+	writeLocal(t, dest+PartSuffix, "OLD")
+	if err := os.Chtimes(dest+PartSuffix, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Download(path.Join(home, "a.txt"), dest, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(dest); string(got) != "new content" {
+		t.Fatalf("downloaded %q", got)
 	}
 }

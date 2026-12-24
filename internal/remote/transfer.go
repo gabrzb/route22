@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"time"
 
 	"github.com/gabrzb/route22/internal/localfs"
 	"github.com/gabrzb/route22/internal/sftp"
@@ -84,8 +85,9 @@ func (c *Connection) downloadFile(remotePath, dest string, info sftp.Entry, prog
 		return err
 	}
 	offset, err := file.Seek(0, io.SeekEnd)
-	if err == nil && info.HasSize && offset > int64(info.Size) {
-		// Larger than the file: not a part of it.
+	partInfo, statErr := file.Stat()
+	err = errors.Join(err, statErr)
+	if err == nil && (info.HasSize && offset > int64(info.Size) || !resumable(partInfo.ModTime(), info.Modified)) {
 		offset, err = 0, file.Truncate(0)
 		if err == nil {
 			_, err = file.Seek(0, io.SeekStart)
@@ -116,6 +118,12 @@ func (c *Connection) downloadFile(remotePath, dest string, info sftp.Entry, prog
 	}
 	return nil
 }
+
+// resumable reports whether a part last written at part can belong to a source
+// last changed at source, in the whole seconds SFTP has. A source changed since
+// would leave a file made of two versions.
+// shortcut: compares two computers' clocks, save the source's time with the part if skew causes trouble.
+func resumable(part, source time.Time) bool { return !part.Before(source.Truncate(time.Second)) }
 
 type treeFile struct {
 	rel   string // slash-separated, below the folder transferred
@@ -235,7 +243,8 @@ func (c *Connection) uploadFile(src, dest string, progress *Progress, replace, s
 	}
 	part := path.Join(path.Dir(dest), "."+path.Base(dest)+PartSuffix)
 	var offset int64
-	if existing, err := c.Files.Stat(part); err == nil && existing.HasSize && int64(existing.Size) <= size {
+	if existing, err := c.Files.Stat(part); err == nil && existing.HasSize && int64(existing.Size) <= size &&
+		resumable(existing.Modified, info.ModTime()) {
 		offset = int64(existing.Size)
 	}
 	if _, err := file.Seek(offset, io.SeekStart); err != nil {
