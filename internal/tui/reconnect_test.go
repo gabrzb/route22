@@ -91,3 +91,13 @@ func TestUserDisconnectDoesNotReconnect(t *testing.T) {
 		t.Fatal("a clean close should not reconnect")
 	}
 }
+
+func TestReconnectingStopsWhenTheServerKeyChanged(t *testing.T) {
+	m, session := reconnectModel(t)
+	m.update(disconnected{id: 7, err: errors.New("broken pipe")})
+	m.update(timer.TimeoutMsg{ID: session.reconnect.countdown.ID()})
+	m.update(connected{id: session.generation, err: &remote.ChangedHostError{Host: "h.test:22", Key: fakeKey(t)}})
+	if session.reconnect.waiting != 0 || !strings.Contains(session.notice.text, "needs you") {
+		t.Fatalf("a changed key should stop the attempts, notice = %q", session.notice.text)
+	}
+}

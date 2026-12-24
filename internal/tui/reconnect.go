@@ -107,8 +107,9 @@ func (m *Model) retryConnect(msg timer.TimeoutMsg) tea.Cmd {
 // cannot help, such as when the server wants a password that is not saved.
 func (m *Model) reconnectFailed(t *tab, attempt int, restore restoreState, err error) tea.Cmd {
 	var unknown *remote.UnknownHostError
+	var changed *remote.ChangedHostError
 	if errors.Is(err, remote.ErrPasswordRequired) || errors.Is(err, remote.ErrPassphraseRequired) ||
-		errors.Is(err, remote.ErrSecretRejected) || errors.As(err, &unknown) {
+		errors.Is(err, remote.ErrSecretRejected) || errors.As(err, &unknown) || errors.As(err, &changed) {
 		t.report("", fmt.Errorf("reconnecting needs you: %w; press Enter to connect", err))
 		return nil
 	}
