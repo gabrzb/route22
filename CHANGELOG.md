@@ -17,6 +17,10 @@ of this file as the GitHub release notes.
 - Automatic reconnection stops when the server's key changed, instead of trying
   the same server again.
 
+### Added
+
+- `x` and **Stop reconnecting** end the wait for an automatic reconnection.
+
 ## [0.3.1] - 2026-12-11
 
 ### Added
