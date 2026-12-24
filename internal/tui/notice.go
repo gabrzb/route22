@@ -8,7 +8,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-const noticeDuration = 3 * time.Second
+const (
+	noticeDuration = 3 * time.Second
+	// errorDuration is longer, as errors come unasked and need more reading.
+	errorDuration = 8 * time.Second
+)
 
 type notice struct {
 	text    string
@@ -24,7 +28,11 @@ func newNotice(text string, err error) notice {
 	if text == "" {
 		return notice{}
 	}
-	return notice{text: text, failed: err != nil, expires: time.Now().Add(noticeDuration), shown: time.Now()}
+	duration := noticeDuration
+	if err != nil {
+		duration = errorDuration
+	}
+	return notice{text: text, failed: err != nil, expires: time.Now().Add(duration), shown: time.Now()}
 }
 
 func (n notice) visible(now time.Time) bool {

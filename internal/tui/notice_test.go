@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -60,5 +61,15 @@ func TestNoticesThatOutgrowThePaneDropTheOldest(t *testing.T) {
 	if strings.Contains(stack, "notice 0") || !strings.Contains(stack, "notice 7") ||
 		strings.Index(stack, "notice 6") > strings.Index(stack, "notice 7") {
 		t.Fatalf("the newest should stay at the bottom and the oldest give way:\n%s", stack)
+	}
+}
+
+func TestErrorNoticesStayLonger(t *testing.T) {
+	now := time.Now()
+	if n := newNotice("Done", nil); n.visible(now.Add(5 * time.Second)) {
+		t.Fatal("a plain notice should be gone after three seconds")
+	}
+	if n := newNotice("", errors.New("broken")); !n.visible(now.Add(5*time.Second)) || n.visible(now.Add(9*time.Second)) {
+		t.Fatal("an error should stay for eight seconds")
 	}
 }
