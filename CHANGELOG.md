@@ -16,6 +16,9 @@ of this file as the GitHub release notes.
 
 - Boxes of programs such as `dialog` and `mc` draw as lines instead of letters
   such as `lqqk`, and runs of a repeated character no longer lose most of it.
+- `clear` erases the terminal's history too, as in other terminals.
+- Programs that turn off line wrapping, save the cursor with its colors or ask
+  whether the terminal is alive get what they expect.
 
 ## [0.3.1] - 2026-12-11
 
