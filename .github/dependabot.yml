@@ -1,0 +1,16 @@
+# Actions are pinned to commits, so a moved tag cannot change what runs here.
+# These updates keep them, and the Go modules, from going stale.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
