@@ -100,6 +100,12 @@ func ForgetKnownHosts(entries ...KnownHost) error {
 }
 
 func removeLines(path string, entries []KnownHost) error {
+	// The rename below would replace a link, such as one into a dotfiles
+	// folder, and leave the file it points to unchanged.
+	path, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return err
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err

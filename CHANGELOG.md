@@ -12,6 +12,11 @@ of this file as the GitHub release notes.
 - Terminal history takes less memory: rows drop their trailing blanks, and a
   full history no longer slows down heavy output.
 
+### Fixed
+
+- Forgetting or replacing a server key keeps a `known_hosts` that is a symbolic
+  link, and changes the file it points to.
+
 ## [0.3.1] - 2026-12-11
 
 ### Added
