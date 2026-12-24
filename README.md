@@ -33,7 +33,7 @@ Route22 keeps your servers in a sidebar and gives each one a full workspace: tab
 
 Download the archive for your system from the [Releases](../../releases) page, check it against `checksums.txt`, and put `route22` (or `route22.exe`) somewhere on your `PATH`. It needs nothing else installed.
 
-`checksums.txt` is signed with [cosign](https://docs.sigstore.dev/cosign/) by the release workflow. To verify it:
+`checksums.txt` is signed with [cosign](https://docs.sigstore.dev/cosign/) by the release workflow. To verify it, with cosign 3 or later:
 
 ```sh
 cosign verify-blob checksums.txt   --bundle checksums.txt.sigstore.json   --certificate-identity-regexp '^https://github.com/gabrzb/route22/.github/workflows/release.yml@refs/tags/v'   --certificate-oidc-issuer https://token.actions.githubusercontent.com
