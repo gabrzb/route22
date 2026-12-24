@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/localfs"
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/sftp"
 	"github.com/gabrzb/route22/internal/tui/components"
@@ -177,9 +178,9 @@ func (m *Model) entryKey(t *tab, e sftp.Entry, key string) tea.Cmd {
 		}
 		dest := ""
 		if m.local.dir != "" {
-			candidate := filepath.Join(m.local.dir, e.Name)
+			candidate, err := localfs.JoinInside(m.local.dir, e.Name)
 			// Prefill only when the terminal can present the full path faithfully.
-			if len(candidate) <= 4096 && candidate == components.SafeLine(candidate) && sftp.ValidName(e.Name) {
+			if err == nil && len(candidate) <= 4096 && candidate == components.SafeLine(candidate) && sftp.ValidName(e.Name) {
 				dest = candidate
 			}
 		}

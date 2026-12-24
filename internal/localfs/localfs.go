@@ -6,6 +6,7 @@ package localfs
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -98,6 +99,17 @@ func ReadDir(dir string) ([]os.DirEntry, error) {
 		return strings.Compare(a.Name(), b.Name())
 	})
 	return entries, nil
+}
+
+// JoinInside joins a slash-separated name sent by a server to dir, refusing
+// one that would leave it. A backslash or a drive letter is part of a name on
+// Unix servers, but a path on Windows.
+func JoinInside(dir, name string) (string, error) {
+	local := filepath.FromSlash(name)
+	if !filepath.IsLocal(local) {
+		return "", fmt.Errorf("the name %q cannot be saved on this computer", name)
+	}
+	return filepath.Join(dir, local), nil
 }
 
 // ExpandHome replaces a leading ~ with the user's home folder.

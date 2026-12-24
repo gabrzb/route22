@@ -48,12 +48,20 @@ func (c *Connection) Download(remotePath, localPath string, progress *Progress, 
 		progress.Total.Add(total)
 	}
 	for _, dir := range dirs {
-		if err := os.MkdirAll(filepath.Join(dest, filepath.FromSlash(dir)), 0o700); err != nil {
+		local, err := localfs.JoinInside(dest, dir)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(local, 0o700); err != nil {
 			return err
 		}
 	}
 	for _, f := range files {
-		if err := c.downloadFile(path.Join(remotePath, f.rel), filepath.Join(dest, filepath.FromSlash(f.rel)), f.entry, progress, replace); err != nil {
+		local, err := localfs.JoinInside(dest, f.rel)
+		if err != nil {
+			return err
+		}
+		if err := c.downloadFile(path.Join(remotePath, f.rel), local, f.entry, progress, replace); err != nil {
 			return fmt.Errorf("%s: %w", f.rel, err)
 		}
 	}

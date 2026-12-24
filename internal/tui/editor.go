@@ -51,7 +51,11 @@ func (m *Model) editRemote(t *tab, e sftp.Entry, target string) tea.Cmd {
 		if err != nil {
 			return result{err: err}
 		}
-		local := filepath.Join(tmp, e.Name)
+		local, err := localfs.JoinInside(tmp, e.Name)
+		if err != nil {
+			_ = os.RemoveAll(tmp)
+			return result{err: err}
+		}
 		if err := c.Download(target, local, nil, false); err != nil {
 			_ = os.RemoveAll(tmp)
 			return result{err: err}

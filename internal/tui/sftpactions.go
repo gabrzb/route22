@@ -12,6 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/gabrzb/route22/internal/localfs"
 	"github.com/gabrzb/route22/internal/remote"
 	"github.com/gabrzb/route22/internal/sftp"
 	"github.com/gabrzb/route22/internal/tui/form"
@@ -102,7 +103,11 @@ func (m *Model) markedRemoteKey(t *tab, key string) tea.Cmd {
 			return m.queueTransfer(t, transferJob{name: batchName(names, path.Base),
 				work: func(c *remote.Connection, progress *remote.Progress) result {
 					err := eachTransfer(names, progress, func(name string, p *remote.Progress) error {
-						return c.Download(path.Join(dir, name), filepath.Join(folder, name), p, replace)
+						local, err := localfs.JoinInside(folder, name)
+						if err != nil {
+							return err
+						}
+						return c.Download(path.Join(dir, name), local, p, replace)
 					})
 					return result{label: "Download complete", err: err, refreshLocal: true}
 				}})
