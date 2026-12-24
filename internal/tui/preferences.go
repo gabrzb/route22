@@ -21,6 +21,9 @@ type preferences struct {
 	history   int           // rows each terminal keeps after they scroll off
 	// noLaunch skips the launch animation; its zero value shows it.
 	noLaunch bool
+	// autoLock locks the app after this long without a key or the mouse, when
+	// it has a lock password; 0 never does.
+	autoLock time.Duration
 }
 
 var defaultPreferences = preferences{reconnect: true, history: terminal.HistoryLimit}
@@ -35,7 +38,7 @@ const (
 func loadPreferences(store *settings.Store) (preferences, error) {
 	p := defaultPreferences
 	values := map[string]string{}
-	for _, key := range []string{"reconnect", "keepalive", "history", "launch"} {
+	for _, key := range []string{"reconnect", "keepalive", "history", "launch", "auto_lock"} {
 		value, err := store.Setting(key)
 		if err != nil {
 			return p, err
@@ -48,6 +51,9 @@ func loadPreferences(store *settings.Store) (preferences, error) {
 	p.noLaunch = values["launch"] == "0"
 	if keepalive, err := parseKeepalive(values["keepalive"]); err == nil {
 		p.keepalive = keepalive
+	}
+	if d, err := parseAutoLock(values["auto_lock"]); err == nil {
+		p.autoLock = d
 	}
 	if rows, err := strconv.Atoi(values["history"]); err == nil && rows >= minHistory && rows <= maxHistory {
 		p.history = rows
@@ -67,6 +73,7 @@ func (p preferences) save(store *settings.Store) error {
 		store.SaveSetting("launch", flag(!p.noLaunch)),
 		store.SaveSetting("keepalive", keepaliveField(p.keepalive)),
 		store.SaveSetting("history", strconv.Itoa(p.history)),
+		store.SaveSetting("auto_lock", autoLockField(p.autoLock)),
 	)
 }
 
@@ -96,6 +103,25 @@ func parseKeepalive(value string) (time.Duration, error) {
 	return time.Duration(seconds) * time.Second, nil
 }
 
+// autoLockField shows the idle time in minutes, empty when it is off.
+func autoLockField(d time.Duration) string {
+	if d == 0 {
+		return ""
+	}
+	return strconv.Itoa(int(d / time.Minute))
+}
+
+func parseAutoLock(value string) (time.Duration, error) {
+	if value == "" {
+		return 0, nil
+	}
+	minutes, err := strconv.Atoi(value)
+	if err != nil || minutes < 0 || minutes > 1440 {
+		return 0, errors.New("enter the minutes to lock after, from 1 to 1440, or leave it empty")
+	}
+	return time.Duration(minutes) * time.Minute, nil
+}
+
 func (m *Model) preferencesForm() tea.Cmd {
 	p := m.prefs
 	return m.start(&form.Form{
@@ -108,6 +134,7 @@ func (m *Model) preferencesForm() tea.Cmd {
 			form.Checkbox("Show the launch animation", !p.noLaunch),
 			form.Input("Lock password", "", true).WithPlaceholder(lockPlaceholder(m.lockHash)),
 			form.Checkbox("Remove the lock password", false),
+			form.Input("Lock when idle (min)", autoLockField(p.autoLock), false).WithPlaceholder("Off; needs a lock password"),
 		},
 		OnSubmit: func(values []string) (tea.Cmd, error) {
 			rows, err := strconv.Atoi(strings.TrimSpace(values[0]))
@@ -118,7 +145,11 @@ func (m *Model) preferencesForm() tea.Cmd {
 			if err != nil {
 				return nil, err
 			}
-			next := preferences{history: rows, keepalive: keepalive, reconnect: values[2] != "", noLaunch: values[3] == ""}
+			autoLock, err := parseAutoLock(strings.TrimSpace(values[6]))
+			if err != nil {
+				return nil, err
+			}
+			next := preferences{history: rows, keepalive: keepalive, autoLock: autoLock, reconnect: values[2] != "", noLaunch: values[3] == ""}
 			lockHash := m.lockHash
 			switch {
 			case values[5] != "":
@@ -127,6 +158,9 @@ func (m *Model) preferencesForm() tea.Cmd {
 				return nil, errors.New("the lock password needs at least 4 characters")
 			case values[4] != "":
 				lockHash = lockpass.Hash(values[4])
+			}
+			if autoLock > 0 && lockHash == "" {
+				return nil, errors.New("set a lock password to lock when idle")
 			}
 			if m.store != nil {
 				if err := errors.Join(next.save(m.store), m.store.SaveSetting(lockSetting, lockHash)); err != nil {

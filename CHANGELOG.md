@@ -12,6 +12,11 @@ of this file as the GitHub release notes.
 - Terminal history takes less memory: rows drop their trailing blanks, and a
   full history no longer slows down heavy output.
 
+### Added
+
+- **Lock when idle** in the preferences locks the app after some minutes without
+  a key or the mouse.
+
 ## [0.3.1] - 2026-12-11
 
 ### Added

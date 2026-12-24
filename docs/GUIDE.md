@@ -200,9 +200,9 @@ The export holds each server's destination, alias, group, key path, tunnels, env
 
 ## Preferences and the lock
 
-`o` opens the preferences: terminal history, the keepalive interval (empty follows `~/.ssh/config`, `0` turns it off), automatic reconnection, the launch animation and the lock password.
+`o` opens the preferences: terminal history, the keepalive interval (empty follows `~/.ssh/config`, `0` turns it off), automatic reconnection, the launch animation, the lock password and how long to wait before locking an idle app.
 
-With a **Lock password**, Route22 asks for it when it opens and after `Ctrl+L` (outside terminals, where `Ctrl+L` clears the screen), and shows nothing else until it is typed; connections and transfers keep running behind it. Only an Argon2id hash is saved. The lock keeps someone at your keyboard out of Route22, but it encrypts nothing: saved passwords are protected by the system keychain, and anyone who can use your account can read them there.
+With a **Lock password**, Route22 asks for it when it opens and after `Ctrl+L` (outside terminals, where `Ctrl+L` clears the screen), or after the minutes set in **Lock when idle**, and shows nothing else until it is typed; connections and transfers keep running behind it. Only an Argon2id hash is saved. The lock keeps someone at your keyboard out of Route22, but it encrypts nothing: saved passwords are protected by the system keychain, and anyone who can use your account can read them there.
 
 ## Themes
 

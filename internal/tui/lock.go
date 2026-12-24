@@ -2,6 +2,7 @@ package tui
 
 import (
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -58,4 +59,38 @@ func (m *Model) lockView() string {
 	lines = append(lines, "", theme.Style(p.Muted).Render("Enter unlocks · Ctrl+C quits"))
 	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(1, 3).Render(strings.Join(lines, "\n"))
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
+}
+
+// idleElapsed wakes the app to see whether it has been idle long enough to lock.
+type idleElapsed struct{}
+
+// noteInput remembers when the user last did something.
+func (m *Model) noteInput(msg tea.Msg) {
+	switch msg.(type) {
+	case tea.KeyPressMsg, tea.PasteMsg, tea.MouseMsg:
+		m.lastInput = time.Now()
+	}
+}
+
+// idleTimer waits until the app may have to lock, with one timer at a time.
+// It wakes at least each minute, so a shorter time set later is followed.
+func (m *Model) idleTimer() tea.Cmd {
+	if m.idleWaiting || m.locked || m.lockHash == "" || m.prefs.autoLock == 0 {
+		return nil
+	}
+	if m.lastInput.IsZero() {
+		m.lastInput = time.Now()
+	}
+	m.idleWaiting = true
+	wait := max(0, min(time.Minute, m.prefs.autoLock-time.Since(m.lastInput)))
+	return tea.Tick(wait, func(time.Time) tea.Msg { return idleElapsed{} })
+}
+
+// lockIfIdle locks the app once nothing was typed or clicked for long enough.
+func (m *Model) lockIfIdle() tea.Cmd {
+	m.idleWaiting = false
+	if m.locked || m.lockHash == "" || m.prefs.autoLock == 0 || time.Since(m.lastInput) < m.prefs.autoLock {
+		return nil
+	}
+	return m.lock()
 }
