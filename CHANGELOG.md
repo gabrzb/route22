@@ -53,6 +53,8 @@ of this file as the GitHub release notes.
 - Leaving a shell whose last command failed no longer shows an error notice.
 - Pasted text can no longer end the terminal's bracketed paste early and run
   commands, as escape characters are left out.
+- A notice says when a remote program changes your clipboard, and from which
+  session, so a server cannot swap what you are about to paste unseen.
 
 ## [0.3.1] - 2026-12-11
 

@@ -208,3 +208,12 @@ func TestTerminalHistoryScrollsBack(t *testing.T) {
 		t.Fatal("Esc should return to the live screen and its cursor")
 	}
 }
+
+func TestRemoteCopiesAreAnnounced(t *testing.T) {
+	m, session, pane := shellModel(t)
+	pane.screen.Clipboard = func(text string) { pane.copied = text }
+	m.Update(shellOutput{id: 1, pane: pane, stream: pane.stream, data: []byte("\x1b]52;c;b2zDoQ==\a")}) // "olá"
+	if want := session.name + " copied 3 characters to your clipboard"; m.settingsNotice.text != want {
+		t.Fatalf("notice = %q, want %q", m.settingsNotice.text, want)
+	}
+}

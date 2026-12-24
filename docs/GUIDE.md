@@ -114,7 +114,7 @@ Inside a terminal, every key goes to the remote program except `Ctrl+]`, which s
 
 **History.** Each terminal keeps 1,000 rows that scrolled off the screen (100 to 100,000 in the preferences). Scroll with the wheel or `Ctrl+]` `[`; the view stays still while output arrives, and typing returns to the live screen. Full-screen programs such as `vim` draw on the alternate screen, which keeps no history, as in any terminal.
 
-**Copying.** Drag over the text to select it; releasing copies it, and a double click copies a word. Copying uses OSC 52, so it reaches your clipboard even through tmux or another SSH session, when your terminal allows it (tmux needs `set-clipboard on`). Remote programs can copy the same way, as vim and tmux do when they yank, but they can never read the clipboard.
+**Copying.** Drag over the text to select it; releasing copies it, and a double click copies a word. Copying uses OSC 52, so it reaches your clipboard even through tmux or another SSH session, when your terminal allows it (tmux needs `set-clipboard on`). Remote programs can copy the same way, as vim and tmux do when they yank, with a notice that names the session, but they can never read the clipboard.
 
 **Pasting.** When the program in the terminal does not support bracketed paste, as older shells do not, each pasted line would run at once, so Route22 shows the text and asks first.
 
