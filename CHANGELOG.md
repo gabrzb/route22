@@ -22,6 +22,8 @@ of this file as the GitHub release notes.
   as Ubuntu's turn on their color prompt.
 - Terminal history takes less memory: rows drop their trailing blanks, and a
   full history no longer slows down heavy output.
+- Error notices stay for eight seconds instead of three, so there is time to
+  read them.
 
 ### Fixed
 
