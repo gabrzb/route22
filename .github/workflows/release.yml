@@ -25,8 +25,15 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # On Windows os.File shares one offset between reads and writes, so the race
+      # detector reports every pipe used both ways, as the agent's is. Pipes have
+      # no offset: those tests run without it.
       - name: Test
-        run: go test -race -count=1 ./...
+        run: go test -race -count=1 -skip '^TestAgentPipe' ./...
+
+      - name: Test the agent pipe
+        if: runner.os == 'Windows'
+        run: go test -count=1 -run '^TestAgentPipe' ./internal/remote
 
   release:
     needs: test
