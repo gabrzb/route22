@@ -110,3 +110,79 @@ func TestForgettingAKeyKeepsALinkedKnownHosts(t *testing.T) {
 		t.Fatalf("the linked file = %q", data)
 	}
 }
+
+func TestReplacingAKeyKeepsTheOtherHosts(t *testing.T) {
+	old, ca := hostKey(t), hostKey(t)
+	key := func(k ssh.PublicKey) string { return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k))) }
+	for name, test := range map[string]struct{ host, saved, kept string }{
+		"several names": {"web1.test:22", "web1.test,web2.test " + key(old) + " note", "web2.test " + key(old) + " note"},
+		"port":          {"web1.test:2222", "[web1.test]:2222,web1.test " + key(old), "web1.test " + key(old)},
+		"wildcard":      {"web1.test:22", "*.test " + key(old), "*.test,!web1.test " + key(old)},
+		"IPv6 wildcard": {"[::1]:22", "* " + key(old), "*,!::1 " + key(old)},
+		"hashed":        {"web1.test:22", knownhosts.HashHostname("web1.test") + " " + key(old), ""},
+		"only name":     {"web1.test:22", "web1.test,!web2.test " + key(old), ""},
+		// The entry without a port belongs to the server on port 22.
+		"entry of port 22": {"web1.test:2222", "web1.test " + key(old), "web1.test " + key(old)},
+		"authority":        {"web1.test:22", "@cert-authority *.test " + key(ca), "@cert-authority *.test " + key(ca)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			previous := userHome
+			userHome = func() (string, error) { return home, nil }
+			t.Cleanup(func() { userHome = previous })
+			file := filepath.Join(home, ".ssh", "known_hosts")
+			if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte("# mine\n"+test.saved), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			check := func(k ssh.PublicKey) error {
+				verify, err := verifyHostKeys(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return verify(test.host, &net.TCPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 22}, k)
+			}
+			fresh := hostKey(t)
+			var changed *ChangedHostError
+			if err := check(fresh); !errors.As(err, &changed) {
+				t.Fatalf("err = %v, want a changed key", err)
+			}
+			if err := ReplaceHostKey(changed); err != nil {
+				t.Fatal(err)
+			}
+			data, _ := os.ReadFile(file)
+			lines := strings.Split(string(data), "\n")
+			if test.kept != "" && (len(lines) < 2 || lines[1] != test.kept) || test.kept == "" && len(lines) != 3 || lines[0] != "# mine" {
+				t.Fatalf("known_hosts = %q, want the line %q", data, test.kept)
+			}
+			if err := check(fresh); err != nil {
+				t.Fatalf("the new key should be trusted: %v", err)
+			}
+			if check(old) == nil {
+				t.Fatal("the old key should not be trusted")
+			}
+		})
+	}
+}
+
+func TestReplacingAKeyRefusesAFileThatChanged(t *testing.T) {
+	home := t.TempDir()
+	previous := userHome
+	userHome = func() (string, error) { return home, nil }
+	t.Cleanup(func() { userHome = previous })
+	file := filepath.Join(home, ".ssh", "known_hosts")
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	content := knownhosts.Line([]string{"other.test"}, hostKey(t)) + "\n"
+	if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := ReplaceHostKey(&ChangedHostError{Host: "web.test:22", Key: hostKey(t),
+		Old: []knownhosts.KnownKey{{Key: hostKey(t), Filename: file, Line: 1}}})
+	if data, _ := os.ReadFile(file); err == nil || string(data) != content {
+		t.Fatalf("err = %v, known_hosts = %q", err, data)
+	}
+}
