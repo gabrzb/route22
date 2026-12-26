@@ -52,7 +52,7 @@ func TestTerminalsReceiveTheirEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Connection{socket: clientSocket, ssh: ssh.NewClient(transport, channels, requests),
+	c := &Connection{ssh: ssh.NewClient(transport, channels, requests),
 		env: []string{"LANG=C.UTF-8", "REFUSED=1", "EMPTY="}}
 	defer c.ssh.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

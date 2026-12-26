@@ -64,7 +64,7 @@ func TestShellChannelCarriesPTYInputOutputAndSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Connection{socket: clientSocket, ssh: ssh.NewClient(transport, channels, requests)}
+	c := &Connection{ssh: ssh.NewClient(transport, channels, requests)}
 	defer c.ssh.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

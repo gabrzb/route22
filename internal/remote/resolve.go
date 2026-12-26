@@ -275,7 +275,7 @@ func dialJumps(connect context.Context, cfg *sshConfig, home string, verify ssh.
 }
 
 // timedConn gives a channel through a jump host the deadlines it lacks, by
-// closing it when the deadline passes. Handshakes and shell opening rely on them.
+// closing it when the deadline passes. Handshakes rely on them.
 type timedConn struct {
 	net.Conn
 	mu    sync.Mutex

@@ -53,10 +53,9 @@ var (
 )
 
 type Connection struct {
-	socket net.Conn
-	ssh    *ssh.Client
-	Files  *sftp.Client
-	Home   string
+	ssh   *ssh.Client
+	Files *sftp.Client
+	Home  string
 	// stalled is set when keepalives went unanswered and closed the connection.
 	stalled atomic.Bool
 	// forwardAgent asks each terminal for agent forwarding.
@@ -363,9 +362,10 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 		}
 		return nil, err
 	}
-	c := &Connection{socket: socket, ssh: ssh.NewClient(transport, channels, requests)}
+	_ = socket.SetDeadline(time.Time{})
+	c := &Connection{ssh: ssh.NewClient(transport, channels, requests)}
 	if !o.SkipSFTP {
-		c.Files, c.Home, err = c.openSFTP()
+		c.Files, c.Home, err = c.openSFTP(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -374,7 +374,6 @@ func Dial(ctx context.Context, o Options) (*Connection, error) {
 			err = fmt.Errorf("SFTP unavailable: %w", err)
 		}
 	}
-	_ = socket.SetDeadline(time.Time{})
 	c.ConfigForwards = t.forwards
 	c.env = append(t.env, o.Env...)
 	if o.ForwardAgent || t.forwardAgent {
@@ -421,51 +420,81 @@ func (c *Connection) keepalive(interval time.Duration, max int) {
 	}
 }
 
-// openTimeout bounds opening a channel on a connection that is already up.
-const openTimeout = 15 * time.Second
+// openTimeout bounds opening a channel on a connection that is already up. Tests shorten it.
+var openTimeout = 15 * time.Second
 
 // OpenSFTP opens another SFTP channel, as after the last one failed.
 func (c *Connection) OpenSFTP() (*sftp.Client, string, error) {
-	c.deadline(time.Now().Add(openTimeout))
-	defer c.deadline(time.Time{})
-	return c.openSFTP()
+	return c.openSFTP(context.Background())
 }
 
-func (c *Connection) openSFTP() (*sftp.Client, string, error) {
-	session, err := c.ssh.NewSession()
-	if err != nil {
-		return nil, "", err
+// openSession opens a session channel and runs setup on it. When that takes
+// longer than openTimeout only the channel is given up: the connection's other
+// channels go on. setup may still be running then, so callers must not touch
+// what it sets after an error.
+func (c *Connection) openSession(ctx context.Context, setup func(*ssh.Session) error) (*ssh.Session, error) {
+	ctx, cancel := context.WithTimeoutCause(ctx, openTimeout, fmt.Errorf("the server did not answer within %s", openTimeout))
+	defer cancel()
+	type result struct {
+		session *ssh.Session
+		err     error
 	}
-	ok := false
-	defer func() {
-		if !ok {
-			_ = session.Close()
+	opened := make(chan result) // unbuffered, so a session is either taken or closed
+	go func() {
+		session, err := c.ssh.NewSession()
+		if err == nil {
+			// Closing ends a setup that waits, and frees the channel on the server.
+			stop := context.AfterFunc(ctx, func() { _ = session.Close() })
+			err = setup(session)
+			if stop(); err != nil {
+				_ = session.Close()
+			}
+		}
+		select {
+		case opened <- result{session, err}:
+		case <-ctx.Done():
+			if session != nil {
+				_ = session.Close()
+			}
 		}
 	}()
-	in, err := session.StdinPipe()
-	if err != nil {
-		return nil, "", err
+	select {
+	case r := <-opened:
+		if r.err != nil {
+			return nil, r.err
+		}
+		return r.session, nil
+	case <-ctx.Done():
+		return nil, context.Cause(ctx)
 	}
-	out, err := session.StdoutPipe()
-	if err != nil {
-		return nil, "", err
-	}
-	if err := session.RequestSubsystem("sftp"); err != nil {
-		return nil, "", err
-	}
-	files, err := sftp.New(in, out, session)
-	if err != nil {
-		return nil, "", err
-	}
-	home, err := files.RealPath(".")
-	if err != nil {
-		return nil, "", err
-	}
-	ok = true
-	return files, home, nil
 }
 
-func (c *Connection) deadline(t time.Time) { _ = c.socket.SetDeadline(t) }
+func (c *Connection) openSFTP(ctx context.Context) (*sftp.Client, string, error) {
+	var files *sftp.Client
+	var home string
+	_, err := c.openSession(ctx, func(session *ssh.Session) error {
+		in, err := session.StdinPipe()
+		if err != nil {
+			return err
+		}
+		out, err := session.StdoutPipe()
+		if err != nil {
+			return err
+		}
+		if err := session.RequestSubsystem("sftp"); err != nil {
+			return err
+		}
+		if files, err = sftp.New(in, out, session); err != nil {
+			return err
+		}
+		home, err = files.RealPath(".")
+		return err
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	return files, home, nil
+}
 
 // Wait blocks until the connection ends and says why.
 func (c *Connection) Wait() error {
