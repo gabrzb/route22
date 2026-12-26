@@ -89,7 +89,7 @@ Typed passwords and passphrases go to the `keychain` only after a successful con
 - Folder listings stop at 20,000 entries, local and remote.
 - Previews show at most 64 KiB of UTF-8 text.
 - An SFTP reply that takes more than 30 seconds closes only the SFTP channel. SSH, the terminals and the tunnels keep working.
-- Opening a shell or an SFTP channel times out after 15 seconds.
+- Opening a shell or an SFTP channel times out after 15 seconds and closes only that channel.
 - A folder transfer stops at 100,000 entries; terminal history is kept between 100 and 100,000 lines.
 - `Match exec` and other criteria Route22 does not evaluate make the block not apply.
 

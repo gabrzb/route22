@@ -137,7 +137,7 @@ func tunnelServer(t *testing.T) *Connection {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Connection{socket: clientSocket, ssh: ssh.NewClient(transport, channels, requests)}
+	c := &Connection{ssh: ssh.NewClient(transport, channels, requests)}
 	t.Cleanup(func() { _ = c.ssh.Close() })
 	return c
 }

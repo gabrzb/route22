@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"time"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
@@ -23,41 +22,35 @@ type Shell struct {
 }
 
 func (c *Connection) OpenShell(ctx context.Context, width, height int) (*Shell, error) {
-	c.deadline(time.Now().Add(openTimeout))
-	defer c.deadline(time.Time{})
-
-	session, err := c.ssh.NewSession()
+	var input io.WriteCloser
+	reader, writer := io.Pipe()
+	session, err := c.openSession(ctx, func(session *ssh.Session) (err error) {
+		if input, err = session.StdinPipe(); err != nil {
+			return err
+		}
+		for _, kv := range c.env {
+			// A server that refuses a name, as AcceptEnv decides, still opens the terminal.
+			name, value, _ := strings.Cut(kv, "=")
+			_ = session.Setenv(name, value)
+		}
+		if c.forwardAgent {
+			// A server that refuses it still opens the terminal, as with ssh -A.
+			_ = agent.RequestAgentForwarding(session)
+		}
+		if err := session.RequestPty("xterm-256color", height, width, ssh.TerminalModes{ssh.ECHO: 1}); err != nil {
+			return err
+		}
+		session.Stdout, session.Stderr = writer, writer
+		return session.Shell()
+	})
+	if err != nil {
+		_ = reader.Close() // frees a session that opened too late to be used
+	}
 	var refused *ssh.OpenChannelError
 	if errors.As(err, &refused) {
 		return nil, fmt.Errorf("the server refused another terminal on this connection (%s); OpenSSH limits them with MaxSessions", refused.Message)
 	}
 	if err != nil {
-		return nil, err
-	}
-	input, err := session.StdinPipe()
-	if err != nil {
-		_ = session.Close()
-		return nil, err
-	}
-	for _, kv := range c.env {
-		// A server that refuses a name, as AcceptEnv decides, still opens the terminal.
-		name, value, _ := strings.Cut(kv, "=")
-		_ = session.Setenv(name, value)
-	}
-	if c.forwardAgent {
-		// A server that refuses it still opens the terminal, as with ssh -A.
-		_ = agent.RequestAgentForwarding(session)
-	}
-	if err := session.RequestPty("xterm-256color", height, width, ssh.TerminalModes{ssh.ECHO: 1}); err != nil {
-		_ = session.Close()
-		return nil, err
-	}
-	reader, writer := io.Pipe()
-	session.Stdout, session.Stderr = writer, writer
-	if err := session.Shell(); err != nil {
-		_ = reader.Close()
-		_ = writer.Close()
-		_ = session.Close()
 		return nil, err
 	}
 

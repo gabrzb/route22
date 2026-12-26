@@ -42,7 +42,7 @@ func TestTerminalsSeeTheForwardedAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Connection{socket: clientSocket, ssh: ssh.NewClient(transport, channels, requests)}
+	c := &Connection{ssh: ssh.NewClient(transport, channels, requests)}
 	defer c.ssh.Close()
 	c.forwardAgent = c.serveAgent() == nil
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

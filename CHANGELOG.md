@@ -12,6 +12,11 @@ of this file as the GitHub release notes.
 - A line of `known_hosts` that cannot be read is skipped, as OpenSSH does,
   instead of blocking every connection.
 
+### Fixed
+
+- A terminal or SFTP channel the server does not answer times out alone, without
+  closing the other terminals, tunnels and transfers of the connection.
+
 ### Removed
 
 - DSA (`ssh-dss`) keys no longer work for signing in. OpenSSH dropped them too.

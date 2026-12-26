@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"io"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,6 +17,29 @@ import (
 // when refuse is set, and otherwise accepts the PTY and shell and keeps the
 // channel open until the client closes it.
 func sessionServer(t *testing.T, refuse bool) *Connection {
+	t.Helper()
+	return channelServer(t, func(incoming ssh.NewChannel) {
+		if refuse {
+			_ = incoming.Reject(ssh.Prohibited, "open failed")
+			return
+		}
+		serveSession(incoming)
+	})
+}
+
+func serveSession(incoming ssh.NewChannel) {
+	channel, requests, err := incoming.Accept()
+	if err != nil {
+		return
+	}
+	go func() { _, _ = io.Copy(io.Discard, channel) }()
+	for request := range requests {
+		_ = request.Reply(request.Type == "pty-req" || request.Type == "shell", nil)
+	}
+}
+
+// channelServer connects to a test server that runs serve for each channel.
+func channelServer(t *testing.T, serve func(ssh.NewChannel)) *Connection {
 	t.Helper()
 	serverSocket, clientSocket := socketPair(t)
 	_, key, err := ed25519.GenerateKey(rand.Reader)
@@ -35,20 +59,7 @@ func sessionServer(t *testing.T, refuse bool) *Connection {
 		}
 		go ssh.DiscardRequests(requests)
 		for incoming := range channels {
-			if refuse {
-				_ = incoming.Reject(ssh.Prohibited, "open failed")
-				continue
-			}
-			channel, channelRequests, err := incoming.Accept()
-			if err != nil {
-				return
-			}
-			go func() {
-				for request := range channelRequests {
-					_ = request.Reply(request.Type == "pty-req" || request.Type == "shell", nil)
-				}
-			}()
-			go func() { _, _ = io.Copy(io.Discard, channel) }()
+			go serve(incoming)
 		}
 	}()
 	transport, channels, requests, err := ssh.NewClientConn(clientSocket, "terminal.test:22", &ssh.ClientConfig{
@@ -57,7 +68,7 @@ func sessionServer(t *testing.T, refuse bool) *Connection {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Connection{socket: clientSocket, ssh: ssh.NewClient(transport, channels, requests)}
+	c := &Connection{ssh: ssh.NewClient(transport, channels, requests)}
 	t.Cleanup(func() { _ = c.ssh.Close() })
 	return c
 }
@@ -95,4 +106,70 @@ func TestClosingATerminalKeepsTheConnection(t *testing.T) {
 		t.Fatalf("the connection should still open terminals: %v", err)
 	}
 	second.Close()
+}
+
+func TestAStalledChannelTimesOutAlone(t *testing.T) {
+	previous := openTimeout
+	openTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { openTimeout = previous })
+
+	openShell := func(c *Connection) error {
+		_, err := c.OpenShell(context.Background(), 80, 24)
+		return err
+	}
+	openSFTP := func(c *Connection) error {
+		_, _, err := c.OpenSFTP()
+		return err
+	}
+	for name, test := range map[string]struct {
+		open       func(*Connection) error
+		lateAccept bool
+	}{
+		"terminal never opened":   {openShell, true},
+		"terminal never answered": {openShell, false},
+		"SFTP never opened":       {openSFTP, true},
+		"SFTP never answered":     {openSFTP, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var opened atomic.Int32
+			timedOut, released := make(chan struct{}), make(chan struct{})
+			c := channelServer(t, func(incoming ssh.NewChannel) {
+				if opened.Add(1) != 2 {
+					serveSession(incoming)
+					return
+				}
+				if test.lateAccept {
+					<-timedOut
+				}
+				_, requests, err := incoming.Accept()
+				if err != nil {
+					return
+				}
+				for range requests { // never answered
+				}
+				close(released)
+			})
+			first, err := c.OpenShell(context.Background(), 80, 24)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := test.open(c); err == nil || !strings.Contains(err.Error(), "did not answer") {
+				t.Fatalf("err = %v, want a timeout", err)
+			}
+			close(timedOut)
+			select {
+			case <-first.done:
+				t.Fatal("the other terminal closed")
+			case <-released:
+			case <-time.After(3 * time.Second):
+				t.Fatal("the stalled channel was not closed")
+			}
+			third, err := c.OpenShell(context.Background(), 80, 24)
+			if err != nil {
+				t.Fatalf("the connection should still open terminals: %v", err)
+			}
+			third.Close()
+			first.Close()
+		})
+	}
 }
