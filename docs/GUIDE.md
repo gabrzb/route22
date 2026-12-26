@@ -80,7 +80,7 @@ Route22 reads `~/.ssh/config`. For each connection, what you type wins, then the
 Server keys are checked against `~/.ssh/known_hosts` and the system's (`/etc/ssh/ssh_known_hosts`, or `%ProgramData%\ssh\ssh_known_hosts` on Windows). Like OpenSSH, a server on a port other than 22 is also checked against its host's entry without a port.
 
 - **A new server** shows its key fingerprint and asks whether to trust it. Compare it through a channel you trust, such as the provider's console, before choosing **Yes**, which saves it the way OpenSSH does.
-- **A changed key** is refused, and a dialog shows the saved and the new key, with **No** selected. This happens when a server is reinstalled, but also when someone intercepts the connection: check the new key first. **Yes** replaces it in `~/.ssh/known_hosts`; the system's file is never changed.
+- **A changed key** is refused, and a dialog shows the saved and the new key, with **No** selected. This happens when a server is reinstalled, but also when someone intercepts the connection: check the new key first. **Yes** replaces it in `~/.ssh/known_hosts`, where other servers on the same line keep their key; the system's file is never changed.
 - **A revoked key** is always refused.
 
 `K` lists the saved keys, searchable by host or fingerprint. `Delete` forgets one, keeping the other lines and comments, and the next connection asks again.

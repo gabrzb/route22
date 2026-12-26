@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -18,6 +19,10 @@ type ChangedHostError struct {
 	Host string // host:port as dialed
 	Key  ssh.PublicKey
 	Old  []knownhosts.KnownKey // the keys saved for it, with their file and line
+
+	// otherPort means Old was saved for port 22 and Host uses another one, so
+	// those entries belong to another server and stay.
+	otherPort bool
 }
 
 func (e *ChangedHostError) Error() string {
@@ -100,6 +105,29 @@ func ForgetKnownHosts(entries ...KnownHost) error {
 }
 
 func removeLines(path string, entries []KnownHost) error {
+	return rewriteLines(path, func(lines []string) ([]string, error) {
+		drop := map[int]bool{}
+		for _, e := range entries {
+			if e.Line < 1 || e.Line > len(lines) || lines[e.Line-1] != e.Text {
+				return nil, errKnownHostsChanged
+			}
+			drop[e.Line-1] = true
+		}
+		kept := make([]string, 0, len(lines))
+		for i, line := range lines {
+			if !drop[i] {
+				kept = append(kept, line)
+			}
+		}
+		return kept, nil
+	})
+}
+
+var errKnownHostsChanged = errors.New("known_hosts changed since it was read; try again")
+
+// rewriteLines replaces the file at once with what edit makes of its lines, so
+// a failed write keeps the old one.
+func rewriteLines(path string, edit func([]string) ([]string, error)) error {
 	// The rename below would replace a link, such as one into a dotfiles
 	// folder, and leave the file it points to unchanged.
 	path, err := filepath.EvalSymlinks(path)
@@ -110,26 +138,16 @@ func removeLines(path string, entries []KnownHost) error {
 	if err != nil {
 		return err
 	}
-	lines := strings.Split(string(data), "\n")
-	drop := map[int]bool{}
-	for _, e := range entries {
-		if e.Line < 1 || e.Line > len(lines) || lines[e.Line-1] != e.Text {
-			return errors.New("known_hosts changed since it was read; open the list again")
-		}
-		drop[e.Line-1] = true
-	}
-	kept := make([]string, 0, len(lines))
-	for i, line := range lines {
-		if !drop[i] {
-			kept = append(kept, line)
-		}
+	lines, err := edit(strings.Split(string(data), "\n"))
+	if err != nil {
+		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".known_hosts-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if _, err := tmp.WriteString(strings.Join(kept, "\n")); err != nil {
+	if _, err := tmp.WriteString(strings.Join(lines, "\n")); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -142,30 +160,75 @@ func removeLines(path string, entries []KnownHost) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// ReplaceHostKey trusts the new key of a server whose key changed: it removes
-// the old entries from the user's known_hosts and saves the new key. Entries in
-// the system's known_hosts cannot be replaced from here.
+// ReplaceHostKey trusts the new key of a server whose key changed: in one
+// write, it takes the server out of its old entries in the user's known_hosts
+// and saves the new key. Other hosts of those entries keep them. Entries in the
+// system's known_hosts cannot be replaced from here.
 func ReplaceHostKey(e *ChangedHostError) error {
 	path, err := userKnownHosts()
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
+	if e.otherPort {
+		return trustHost(path, &UnknownHostError{Host: e.Host, Key: e.Key})
 	}
-	lines := strings.Split(string(data), "\n")
-	var old []KnownHost
-	for _, want := range e.Old {
-		if filepath.Clean(want.Filename) != filepath.Clean(path) {
-			return fmt.Errorf("the old key is in %s, which Route22 does not change", want.Filename)
+	host := knownhosts.Normalize(e.Host)
+	return rewriteLines(path, func(lines []string) ([]string, error) {
+		drop := map[int]bool{}
+		for _, old := range e.Old {
+			if filepath.Clean(old.Filename) != filepath.Clean(path) {
+				return nil, fmt.Errorf("the old key is in %s, which Route22 does not change", old.Filename)
+			}
+			if old.Line < 1 || old.Line > len(lines) {
+				return nil, errKnownHostsChanged
+			}
+			line := lines[old.Line-1]
+			marker, names, key, _, _, err := ssh.ParseKnownHosts([]byte(line))
+			if err != nil || !bytes.Equal(key.Marshal(), old.Key.Marshal()) {
+				return nil, errKnownHostsChanged
+			}
+			if marker != "" {
+				continue // an authority signs for other hosts too, and is not the old key
+			}
+			if rest := withoutHost(names, host); rest != "" {
+				lines[old.Line-1] = strings.Replace(line, strings.Join(names, ","), rest, 1)
+			} else {
+				drop[old.Line-1] = true
+			}
 		}
-		if want.Line >= 1 && want.Line <= len(lines) {
-			old = append(old, KnownHost{Line: want.Line, Text: lines[want.Line-1]})
+		var kept []string
+		for i, line := range lines {
+			if !drop[i] {
+				kept = append(kept, line)
+			}
+		}
+		if n := len(kept); n > 0 && kept[n-1] == "" {
+			kept = kept[:n-1]
+		}
+		return append(kept, knownhosts.Line([]string{host}, e.Key), ""), nil
+	})
+}
+
+// withoutHost returns the host patterns of an entry changed to not match host,
+// or "" when they would match nothing else.
+func withoutHost(names []string, host string) string {
+	var rest []string
+	matches, wildcard := false, false
+	for _, name := range names {
+		if strings.HasPrefix(name, "|") || knownhosts.Normalize(name) == host {
+			continue // a hashed entry has a single name
+		}
+		rest = append(rest, name)
+		if !strings.HasPrefix(name, "!") {
+			matches = true
+			wildcard = wildcard || strings.ContainsAny(name, "*?")
 		}
 	}
-	if err := removeLines(path, old); err != nil {
-		return err
+	if !matches {
+		return ""
 	}
-	return trustHost(path, &UnknownHostError{Host: e.Host, Key: e.Key})
+	if wildcard {
+		rest = append(rest, "!"+host)
+	}
+	return strings.Join(rest, ",")
 }

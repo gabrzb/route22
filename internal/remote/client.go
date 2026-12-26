@@ -185,17 +185,19 @@ func verifyHostKeys(files ...string) (ssh.HostKeyCallback, error) {
 	return func(host string, addr net.Addr, key ssh.PublicKey) error {
 		err := verify(host, addr, key)
 		var unknown *knownhosts.KeyError
+		otherPort := false
 		if name, port, splitErr := net.SplitHostPort(host); errors.As(err, &unknown) && len(unknown.Want) == 0 && splitErr == nil && port != "22" {
 			// Like OpenSSH, a host with no entry for its own port is checked
 			// against its entry without a port, so a server moved off port 22
 			// keeps its trusted key.
 			err = verify(net.JoinHostPort(name, "22"), addr, key)
+			otherPort = true
 		}
 		if errors.As(err, &unknown) && len(unknown.Want) == 0 {
 			return &UnknownHostError{Host: host, Key: key}
 		}
 		if errors.As(err, &unknown) {
-			return &ChangedHostError{Host: host, Key: key, Old: unknown.Want}
+			return &ChangedHostError{Host: host, Key: key, Old: unknown.Want, otherPort: otherPort}
 		}
 		if err != nil {
 			return fmt.Errorf("host key for %s rejected (%s): %w", host, ssh.FingerprintSHA256(key), err)

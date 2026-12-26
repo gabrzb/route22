@@ -16,6 +16,8 @@ of this file as the GitHub release notes.
 
 - A terminal or SFTP channel the server does not answer times out alone, without
   closing the other terminals, tunnels and transfers of the connection.
+- Replacing a server's changed key keeps the key of the other servers on the same
+  line of `known_hosts`, and a failed write no longer loses the old key.
 
 ### Removed
 
