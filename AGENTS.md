@@ -18,7 +18,7 @@ else in `internal/`, one package per concern.
 ```sh
 gofmt -l .                  # must print nothing
 go vet ./...
-go test ./...
+go test -race ./...         # needs a C compiler
 go run ./tools/thirdparty   # after changing dependencies
 go mod tidy                 # go.mod and go.sum must not change
 ```

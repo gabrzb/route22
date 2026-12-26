@@ -119,7 +119,7 @@ SFTP uses no external library: `internal/sftp` implements only the subset of SFT
 ```sh
 gofmt -l .
 go vet ./...
-go test ./...
+go test -race ./...         # needs a C compiler
 go run ./tools/thirdparty   # after changing dependencies
 ```
 
