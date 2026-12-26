@@ -11,6 +11,8 @@ of this file as the GitHub release notes.
 
 - A line of `known_hosts` that cannot be read is skipped, as OpenSSH does,
   instead of blocking every connection.
+- A new lock password is hashed with three Argon2id passes instead of one. A
+  password already set keeps working; set it again to use the stronger hash.
 
 ### Fixed
 
