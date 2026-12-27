@@ -1,4 +1,9 @@
-<h1 align="center">Route22</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-dark.svg">
+    <img src="docs/media/logo-light.svg" alt="Route22" width="480">
+  </picture>
+</h1>
 
 <p align="center">
   <img src="docs/media/intro.gif" alt="Route22's launch animation: a desert road at dusk that ends in the Route22 logo" width="800">
