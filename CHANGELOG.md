@@ -7,6 +7,8 @@ of this file as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### Changed
 
 - A line of `known_hosts` that cannot be read is skipped, as OpenSSH does,
@@ -233,7 +235,8 @@ The first release.
 - Static binaries for Linux, macOS and Windows on amd64 and arm64, with
   `checksums.txt` and the licenses of the bundled libraries.
 
-[Unreleased]: https://github.com/gabrzb/route22/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/gabrzb/route22/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/gabrzb/route22/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/gabrzb/route22/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/gabrzb/route22/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/gabrzb/route22/compare/v0.2.1...v0.3.0
